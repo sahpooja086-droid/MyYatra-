@@ -422,8 +422,7 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                   widget.mutationService == null
                       ? 'Read-only: Add, Edit, and Delete are previews; '
                             'changes are not saved to Firestore.'
-                      : 'Using the injected district service. Production '
-                            'Firestore writes remain disconnected.',
+                      : 'District changes are saved to Firestore.',
                   style: const TextStyle(color: maroon, fontSize: 12),
                 ),
               ],

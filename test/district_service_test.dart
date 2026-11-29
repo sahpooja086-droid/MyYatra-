@@ -473,6 +473,9 @@ class _FakeDistrictRepository implements DistrictRepository {
       Stream.value(documents.values.toList());
 
   @override
+  Stream<DistrictModel?> watchById(String id) => Stream.value(documents[id]);
+
+  @override
   Future<DistrictModel?> getById(String id) async => documents[id];
 
   @override

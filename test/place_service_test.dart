@@ -16,7 +16,7 @@ void main() {
   test('PlaceModel serializes required and optional fields safely', () {
     final place = PlaceModel.fromMap('kaski--sarangkot', {
       'name': 'Sarangkot',
-      'category': 'Viewpoint',
+      'category': 'Nature',
       'districtId': 'kaski',
       'description': 'Mountain view',
       'imageUrl': 'https://example.com/sarangkot.jpg',
@@ -25,14 +25,34 @@ void main() {
     final serialized = place.toFirestore();
 
     expect(place.id, 'kaski--sarangkot');
-    expect(place.category, 'Viewpoint');
+    expect(place.category, 'Nature');
     expect(place.imageUrl, 'https://example.com/sarangkot.jpg');
     expect(serialized['name'], 'Sarangkot');
     expect(serialized['districtId'], 'kaski');
-    expect(serialized['category'], 'Viewpoint');
+    expect(serialized['category'], 'Nature');
     expect(serialized['imageUrl'], 'https://example.com/sarangkot.jpg');
     expect(serialized.containsKey('updatedAt'), isTrue);
   });
+
+  test(
+    'visit picker is district-scoped and saved names survive deletion',
+    () async {
+      final repository = _FakePlaceRepository({'kaski': kaski});
+      final service = PlaceService(repository: repository);
+      await service.addPlace(_place(id: '', description: 'Original'));
+      final place = (await service.getPlacesForDistrict('kaski').first).single;
+      final visit = place.toVisitSnapshot();
+      expect(visit, {
+        'placeId': 'kaski--sarangkot',
+        'placeName': 'Sarangkot',
+        'districtId': 'kaski',
+      });
+      expect(await service.getPlacesForDistrict('kathmandu').first, isEmpty);
+      await service.deletePlace(place.id);
+      expect(await service.getPlacesForDistrict('kaski').first, isEmpty);
+      expect(visit['placeName'], 'Sarangkot');
+    },
+  );
 
   test('add uses canonical ID and duplicate add does not overwrite', () async {
     final repository = _FakePlaceRepository({'kaski': kaski});
@@ -57,7 +77,7 @@ void main() {
       await service.updatePlace(
         _place(
           id: 'kaski--sarangkot',
-          category: 'Viewpoint and hiking',
+          category: 'Adventure',
           description: 'Updated details',
           imageUrl: 'https://example.com/new.jpg',
         ),
@@ -66,7 +86,7 @@ void main() {
       final saved = repository.places['kaski--sarangkot']!;
       expect(saved.name, 'Sarangkot');
       expect(saved.districtId, 'kaski');
-      expect(saved.category, 'Viewpoint and hiking');
+      expect(saved.category, 'Adventure');
       expect(saved.description, 'Updated details');
       expect(saved.imageUrl, 'https://example.com/new.jpg');
 
@@ -145,7 +165,7 @@ void main() {
 PlaceModel _place({
   required String id,
   String name = 'Sarangkot',
-  String category = 'Viewpoint',
+  String category = 'Nature',
   String districtId = 'kaski',
   String description = 'Mountain view',
   String? imageUrl,
@@ -169,7 +189,11 @@ class _FakePlaceRepository implements PlaceRepository {
   final Map<String, PlaceModel> places = {};
 
   @override
-  Stream<List<PlaceModel>> watchAll() => Stream.value(places.values.toList());
+  Stream<List<PlaceModel>> watchAll({String? districtId}) => Stream.value(
+    places.values
+        .where((place) => districtId == null || place.districtId == districtId)
+        .toList(),
+  );
 
   @override
   Future<PlaceModel?> getById(String id) async => places[id];

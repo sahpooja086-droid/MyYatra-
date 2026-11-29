@@ -1,0 +1,2505 @@
+[
+  {
+    "id": "bhojpur",
+    "name": "Bhojpur",
+    "province": "Koshi",
+    "description": "The Mundhum Trail is listed as a tourism destination associated with Bhojpur.",
+    "experienceTypes": [
+      "Adventure"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf",
+      "experienceTypes": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "dhankuta",
+    "name": "Dhankuta",
+    "province": "Koshi",
+    "description": "Bhedetar offers hill views and paragliding.",
+    "experienceTypes": [
+      "Nature",
+      "Adventure"
+    ],
+    "bestSeason": "Summer for visiting Bhedetar, according to NTB.",
+    "estimatedCost": "",
+    "transportNotes": "Road transfer from Biratnagar to Bhedetar.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/koshi-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/koshi-province",
+      "experienceTypes": "https://ntb.gov.np/en/koshi-province",
+      "bestSeason": "https://ntb.gov.np/en/koshi-province",
+      "transportNotes": "https://ntb.gov.np/en/koshi-province"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "ilam",
+    "name": "Ilam",
+    "province": "Koshi",
+    "description": "Ilam is a hill destination with tea gardens and forest scenery.",
+    "experienceTypes": [
+      "Nature",
+      "Food"
+    ],
+    "bestSeason": "Spring and autumn for the tea-garden visit.",
+    "estimatedCost": "",
+    "transportNotes": "Continue by road from Bhadrapur or Biratnagar.",
+    "safetyTips": "",
+    "festivals": "Mai Pokhari hosts a Kartik Ekadashi gathering, usually in October or November.",
+    "localFood": "Locally grown tea.",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/koshi-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/koshi-province",
+      "experienceTypes": "https://ntb.gov.np/en/koshi-province",
+      "bestSeason": "https://ntb.gov.np/en/koshi-province",
+      "transportNotes": "https://ntb.gov.np/en/koshi-province",
+      "localFood": "https://ntb.gov.np/en/koshi-province",
+      "festivals": "https://trade.ntb.gov.np/tourist-destination/hill-stations/"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "jhapa",
+    "name": "Jhapa",
+    "province": "Koshi",
+    "description": "The published destination inventory includes the Arjundhara area.",
+    "experienceTypes": [
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "NTB lists Bhadrapur as an air gateway from Kathmandu. Confirm the current flight schedule.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://www.nepalism.com/post/top-new-100-tourist-destinations-in-nepal-when-are-you-visiting",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "transportNotes": "https://ntb.gov.np/en/koshi-province",
+      "description": "https://www.nepalism.com/post/top-new-100-tourist-destinations-in-nepal-when-are-you-visiting",
+      "experienceTypes": "https://www.nepalism.com/post/top-new-100-tourist-destinations-in-nepal-when-are-you-visiting"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    },
+    "reviewNotes": "Secondary reporting of a government inventory. Confirm operating status and access with the municipality."
+  },
+  {
+    "id": "khotang",
+    "name": "Khotang",
+    "province": "Koshi",
+    "description": "Halesi Mahadev is a cave pilgrimage site in Khotang.",
+    "experienceTypes": [
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "NTB describes Halesi as a year-round visit.",
+    "estimatedCost": "",
+    "transportNotes": "Reach Halesi by road from Kathmandu.",
+    "safetyTips": "",
+    "festivals": "Shivaratri draws pilgrims to Halesi. Check its date on the lunar calendar.",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/koshi-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/koshi-province",
+      "experienceTypes": "https://ntb.gov.np/en/koshi-province",
+      "bestSeason": "https://ntb.gov.np/en/koshi-province",
+      "transportNotes": "https://ntb.gov.np/en/koshi-province",
+      "festivals": "https://ntb.gov.np/en/koshi-province"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "morang",
+    "name": "Morang",
+    "province": "Koshi",
+    "description": "The published destination inventory identifies Dhanapalgadhi as a heritage stop.",
+    "experienceTypes": [
+      "Historical"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "Biratnagar is an air and road gateway from Kathmandu. Confirm current schedules.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://www.nepalism.com/post/top-new-100-tourist-destinations-in-nepal-when-are-you-visiting",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "transportNotes": "https://ntb.gov.np/en/koshi-province",
+      "description": "https://www.nepalism.com/post/top-new-100-tourist-destinations-in-nepal-when-are-you-visiting",
+      "experienceTypes": "https://www.nepalism.com/post/top-new-100-tourist-destinations-in-nepal-when-are-you-visiting"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    },
+    "reviewNotes": "Secondary reporting of a government inventory. Confirm operating status and access with the municipality."
+  },
+  {
+    "id": "okhaldhunga",
+    "name": "Okhaldhunga",
+    "province": "Koshi",
+    "description": "The government inventory lists Pokali Waterfall and Tholedamba Hill.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf",
+      "experienceTypes": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "panchthar",
+    "name": "Panchthar",
+    "province": "Koshi",
+    "description": "The government inventory lists the Guru Falgunanda Circuit.",
+    "experienceTypes": [
+      "Culture"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf",
+      "experienceTypes": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "sankhuwasabha",
+    "name": "Sankhuwasabha",
+    "province": "Koshi",
+    "description": "The Makalu Barun area offers high mountain trekking.",
+    "experienceTypes": [
+      "Nature",
+      "Adventure"
+    ],
+    "bestSeason": "Spring and autumn for the Makalu route.",
+    "estimatedCost": "",
+    "transportNotes": "Tumlingtar is an air gateway for the Makalu route.",
+    "safetyTips": "NTB recommends the Makalu Base Camp route for experienced trekkers. Confirm permits and conditions.",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/koshi-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/koshi-province",
+      "experienceTypes": "https://ntb.gov.np/en/koshi-province",
+      "bestSeason": "https://ntb.gov.np/en/koshi-province",
+      "transportNotes": "https://ntb.gov.np/en/koshi-province",
+      "safetyTips": "https://ntb.gov.np/en/koshi-province"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    },
+    "publishedFeeExample": {
+      "site": "Makalu Barun National Park",
+      "currency": "NPR",
+      "basis": "Per person per entry",
+      "nepali": 100,
+      "saarc": 1500,
+      "otherForeign": 3000,
+      "source": "https://ntb.gov.np/en/plan-your-trip/before-you-come/park-entry-fees",
+      "note": "Published tariffs checked on the row review date. Reconfirm before visiting. Excludes all other trip expenses."
+    }
+  },
+  {
+    "id": "solukhumbu",
+    "name": "Solukhumbu",
+    "province": "Koshi",
+    "description": "Sagarmatha National Park provides access to the Everest landscape, trekking routes and Sherpa cultural sites.",
+    "experienceTypes": [
+      "Nature",
+      "Adventure",
+      "Culture"
+    ],
+    "bestSeason": "March to May or October to November for the national park.",
+    "estimatedCost": "",
+    "transportNotes": "Lukla is an air gateway. Confirm departure airport and schedule.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/national-parks-of-nepal",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "experienceTypes": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "bestSeason": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "transportNotes": "https://ntb.gov.np/en/national-parks-of-nepal"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    },
+    "publishedFeeExample": {
+      "site": "Sagarmatha National Park",
+      "currency": "NPR",
+      "basis": "Per person per entry",
+      "nepali": 100,
+      "saarc": 1500,
+      "otherForeign": 3000,
+      "source": "https://ntb.gov.np/en/plan-your-trip/before-you-come/park-entry-fees",
+      "note": "Published tariffs checked on the row review date. Reconfirm before visiting. Excludes all other trip expenses."
+    }
+  },
+  {
+    "id": "sunsari",
+    "name": "Sunsari",
+    "province": "Koshi",
+    "description": "Koshi Tappu Wildlife Reserve spans part of Sunsari and is a site for wetland birdwatching.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "October to March for the reserve, according to NTB.",
+    "estimatedCost": "",
+    "transportNotes": "Road approach from Biratnagar to the reserve.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/national-parks-of-nepal",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "experienceTypes": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "bestSeason": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "transportNotes": "https://ntb.gov.np/en/national-parks-of-nepal"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    },
+    "publishedFeeExample": {
+      "site": "Koshi Tappu Wildlife Reserve",
+      "currency": "NPR",
+      "basis": "Per person per entry",
+      "nepali": 100,
+      "saarc": 750,
+      "otherForeign": 1500,
+      "source": "https://ntb.gov.np/en/plan-your-trip/before-you-come/park-entry-fees",
+      "note": "Published tariffs checked on the row review date. Reconfirm before visiting. Excludes all other trip expenses."
+    }
+  },
+  {
+    "id": "taplejung",
+    "name": "Taplejung",
+    "province": "Koshi",
+    "description": "Pathibhara is a mountain pilgrimage destination in Taplejung.",
+    "experienceTypes": [
+      "Religious/Spiritual",
+      "Adventure"
+    ],
+    "bestSeason": "March to May or September to November for Pathibhara.",
+    "estimatedCost": "",
+    "transportNotes": "NTB describes road access to Taplejung and an onward trek to Pathibhara.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/koshi-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/koshi-province",
+      "experienceTypes": "https://ntb.gov.np/en/koshi-province",
+      "bestSeason": "https://ntb.gov.np/en/koshi-province",
+      "transportNotes": "https://ntb.gov.np/en/koshi-province"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "terhathum",
+    "name": "Terhathum",
+    "province": "Koshi",
+    "description": "The government tourism inventory includes the Tinjure-Milke-Jaljale area.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf",
+      "experienceTypes": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "udayapur",
+    "name": "Udayapur",
+    "province": "Koshi",
+    "description": "Udayapurgadhi appears in the government tourism destination inventory.",
+    "experienceTypes": [
+      "Historical"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf",
+      "experienceTypes": "https://shailungmun.gov.np/sites/shailungmun.gov.np/files/%E0%A4%B6%E0%A5%88%E0%A4%B2%E0%A5%81%E0%A4%99%20%E0%A4%AA%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%9F%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%97%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%AF%E0%A5%8B%E0%A4%9C%E0%A4%A8%E0%A4%BE%20_%20both_0.pdf"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "bara",
+    "name": "Bara",
+    "province": "Madhesh",
+    "description": "Gadhimai Temple in Mahagadhimai is a pilgrimage site associated with a periodic fair.",
+    "experienceTypes": [
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/madhesh-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/madhesh-province",
+      "experienceTypes": "https://ntb.gov.np/en/madhesh-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "dhanusha",
+    "name": "Dhanusha",
+    "province": "Madhesh",
+    "description": "Janakpur offers Janaki Temple and Mithila visual traditions.",
+    "experienceTypes": [
+      "Culture",
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "Janakpur can be reached by air from Kathmandu and by intercity bus.",
+    "safetyTips": "",
+    "festivals": "Chhath usually falls in October or November. Janakpur also observes Vivaha Panchami. Check the event calendar.",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/madhesh-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/madhesh-province",
+      "experienceTypes": "https://ntb.gov.np/en/madhesh-province",
+      "transportNotes": "https://ntb.gov.np/en/madhesh-province",
+      "festivals": "https://ntb.gov.np/en/madhesh-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "mahottari",
+    "name": "Mahottari",
+    "province": "Madhesh",
+    "description": "Jaleshwar Mahadev Temple is a Shiva pilgrimage destination.",
+    "experienceTypes": [
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "Jaleshwar is accessible by road from Janakpur.",
+    "safetyTips": "",
+    "festivals": "Pilgrimage activity increases during Shrawan, which usually overlaps July and August.",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/madhesh-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/madhesh-province",
+      "experienceTypes": "https://ntb.gov.np/en/madhesh-province",
+      "transportNotes": "https://ntb.gov.np/en/madhesh-province",
+      "festivals": "https://ntb.gov.np/en/madhesh-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "parsa",
+    "name": "Parsa",
+    "province": "Madhesh",
+    "description": "Birgunj offers temple visits and Ghadiarwa Pokhari. Parsa also includes part of Parsa National Park.",
+    "experienceTypes": [
+      "Nature",
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "October to March for Parsa National Park.",
+    "estimatedCost": "",
+    "transportNotes": "Continue by road from Simara toward the park headquarters.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/madhesh-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/madhesh-province",
+      "experienceTypes": "https://ntb.gov.np/en/madhesh-province",
+      "bestSeason": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "transportNotes": "https://ntb.gov.np/en/national-parks-of-nepal"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    },
+    "publishedFeeExample": {
+      "site": "Parsa National Park",
+      "currency": "NPR",
+      "basis": "Per person per entry",
+      "nepali": 100,
+      "saarc": 750,
+      "otherForeign": 1500,
+      "source": "https://ntb.gov.np/en/plan-your-trip/before-you-come/park-entry-fees",
+      "note": "Published tariffs checked on the row review date. Reconfirm before visiting. Excludes all other trip expenses."
+    }
+  },
+  {
+    "id": "rautahat",
+    "name": "Rautahat",
+    "province": "Madhesh",
+    "description": "The published destination inventory includes Maraghar wetland and Pataura Temple.",
+    "experienceTypes": [
+      "Nature",
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://www.nepalism.com/post/top-new-100-tourist-destinations-in-nepal-when-are-you-visiting",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://www.nepalism.com/post/top-new-100-tourist-destinations-in-nepal-when-are-you-visiting",
+      "experienceTypes": "https://www.nepalism.com/post/top-new-100-tourist-destinations-in-nepal-when-are-you-visiting"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    },
+    "reviewNotes": "Secondary reporting of a government inventory. Confirm operating status and access with the municipality."
+  },
+  {
+    "id": "saptari",
+    "name": "Saptari",
+    "province": "Madhesh",
+    "description": "Koshi Tappu Wildlife Reserve extends into Saptari and supports birdwatching along the Koshi River.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "October to March for the reserve, according to NTB.",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/national-parks-of-nepal",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "experienceTypes": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "bestSeason": "https://ntb.gov.np/en/national-parks-of-nepal"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "sarlahi",
+    "name": "Sarlahi",
+    "province": "Madhesh",
+    "description": "The published destination inventory includes Nadi Lake in Sarlahi.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://www.nepalism.com/post/top-new-100-tourist-destinations-in-nepal-when-are-you-visiting",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://www.nepalism.com/post/top-new-100-tourist-destinations-in-nepal-when-are-you-visiting",
+      "experienceTypes": "https://www.nepalism.com/post/top-new-100-tourist-destinations-in-nepal-when-are-you-visiting"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    },
+    "reviewNotes": "Secondary reporting of a government inventory. Confirm operating status and access with the municipality."
+  },
+  {
+    "id": "siraha",
+    "name": "Siraha",
+    "province": "Madhesh",
+    "description": "Salhesh Phulbari near Lahan combines gardens and local cultural traditions.",
+    "experienceTypes": [
+      "Nature",
+      "Culture"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "Continue west from Lahan by local road.",
+    "safetyTips": "",
+    "festivals": "Salhesh Phulbari draws visitors on the first day of Baisakh, normally in April.",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/madhesh-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/madhesh-province",
+      "experienceTypes": "https://ntb.gov.np/en/madhesh-province",
+      "transportNotes": "https://ntb.gov.np/en/madhesh-province",
+      "festivals": "https://ntb.gov.np/en/madhesh-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "bhaktapur",
+    "name": "Bhaktapur",
+    "province": "Bagmati",
+    "description": "Bhaktapur Durbar Square and Changunarayan are heritage sites in the Kathmandu Valley.",
+    "experienceTypes": [
+      "Historical",
+      "Culture"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "Yomari is a steamed Newar sweet associated with Yomari Punhi in the Kathmandu Valley.",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/bagmati-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/bagmati-province",
+      "experienceTypes": "https://ntb.gov.np/en/bagmati-province",
+      "localFood": "https://ntb.gov.np/en/yomari-punhi"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "chitwan",
+    "name": "Chitwan",
+    "province": "Bagmati",
+    "description": "Chitwan offers national park visits, with Sauraha as a visitor base.",
+    "experienceTypes": [
+      "Nature",
+      "Culture"
+    ],
+    "bestSeason": "October to March for Chitwan National Park.",
+    "estimatedCost": "",
+    "transportNotes": "Reach Bharatpur by air or road, then continue by road to the chosen park gateway.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "NTB highlights taas and Tharu dishes including dhikri and ghonghi.",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/chitwan",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/chitwan",
+      "experienceTypes": "https://ntb.gov.np/chitwan",
+      "transportNotes": "https://ntb.gov.np/chitwan",
+      "bestSeason": "https://trade.ntb.gov.np/tourist-destination/park-reserves/",
+      "localFood": "https://ntb.gov.np/local-cuisine"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    },
+    "publishedFeeExample": {
+      "site": "Chitwan National Park",
+      "currency": "NPR",
+      "basis": "Per person per entry",
+      "nepali": 150,
+      "saarc": 1000,
+      "otherForeign": 2000,
+      "source": "https://ntb.gov.np/en/plan-your-trip/before-you-come/park-entry-fees",
+      "note": "Published tariffs checked on the row review date. Reconfirm before visiting. Excludes all other trip expenses."
+    }
+  },
+  {
+    "id": "dhading",
+    "name": "Dhading",
+    "province": "Bagmati",
+    "description": "Ruby Valley connects mountain walking routes with Tamang and Gurung cultural sites.",
+    "experienceTypes": [
+      "Adventure",
+      "Culture"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/bagmati-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/bagmati-province",
+      "experienceTypes": "https://ntb.gov.np/en/bagmati-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "dolakha",
+    "name": "Dolakha",
+    "province": "Bagmati",
+    "description": "The district includes Jiri, Dolakha Bhimsen Temple and the Kalinchowk pilgrimage area.",
+    "experienceTypes": [
+      "Nature",
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/bagmati-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/bagmati-province",
+      "experienceTypes": "https://ntb.gov.np/en/bagmati-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "kathmandu",
+    "name": "Kathmandu",
+    "province": "Bagmati",
+    "description": "Kathmandu includes the Durbar Square area, Swayambhunath, Boudhanath and Pashupatinath.",
+    "experienceTypes": [
+      "Historical",
+      "Culture",
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "Indra Jatra is usually observed in September. Dates vary with the festival calendar.",
+    "localFood": "Newar and Thakali cuisine are among the regional food traditions available in Kathmandu.",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/bagmati-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/bagmati-province",
+      "experienceTypes": "https://ntb.gov.np/en/bagmati-province",
+      "festivals": "https://ntb.gov.np/en/festivals",
+      "localFood": "https://ntb.gov.np/dining-in-kathmandu"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "kavrepalanchok",
+    "name": "Kavrepalanchok",
+    "province": "Bagmati",
+    "description": "Dhulikhel and Palanchowk Bhagwati illustrate the district's hill and pilgrimage attractions.",
+    "experienceTypes": [
+      "Nature",
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/bagmati-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/bagmati-province",
+      "experienceTypes": "https://ntb.gov.np/en/bagmati-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "lalitpur",
+    "name": "Lalitpur",
+    "province": "Bagmati",
+    "description": "Patan Durbar Square is a Kathmandu Valley heritage site. Phulchoki and Godavari are hill and garden destinations.",
+    "experienceTypes": [
+      "Historical",
+      "Culture",
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "Yomari is a Newar steamed sweet associated with Yomari Punhi. The tradition is shared across the Kathmandu Valley.",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/bagmati-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/bagmati-province",
+      "experienceTypes": "https://ntb.gov.np/en/bagmati-province",
+      "localFood": "https://ntb.gov.np/en/yomari-punhi"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "makwanpur",
+    "name": "Makwanpur",
+    "province": "Bagmati",
+    "description": "Daman is a hill viewpoint. Kulekhani and the Chitlang area are nearby visitor destinations.",
+    "experienceTypes": [
+      "Nature",
+      "Culture"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "Daman is approached by road on the old Tribhuvan Highway.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/bagmati-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/bagmati-province",
+      "experienceTypes": "https://ntb.gov.np/en/bagmati-province",
+      "transportNotes": "https://ntb.gov.np/en/bagmati-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "nuwakot",
+    "name": "Nuwakot",
+    "province": "Bagmati",
+    "description": "The Nuwakot Durbar complex is a historic palace and shrine site.",
+    "experienceTypes": [
+      "Historical",
+      "Culture"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/bagmati-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/bagmati-province",
+      "experienceTypes": "https://ntb.gov.np/en/bagmati-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "ramechhap",
+    "name": "Ramechhap",
+    "province": "Bagmati",
+    "description": "Part of Gaurishankar Conservation Area extends into Ramechhap.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/new-conservation-areas--",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/new-conservation-areas--",
+      "experienceTypes": "https://ntb.gov.np/en/new-conservation-areas--"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "rasuwa",
+    "name": "Rasuwa",
+    "province": "Bagmati",
+    "description": "Langtang and Gosaikunda offer trekking and pilgrimage routes.",
+    "experienceTypes": [
+      "Nature",
+      "Adventure",
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "March to May or October to November for Langtang, subject to route conditions.",
+    "estimatedCost": "",
+    "transportNotes": "Dhunche is a road gateway. Check route conditions before departure.",
+    "safetyTips": "",
+    "festivals": "The Gosaikunda pilgrimage coincides with Janai Purnima, usually in August.",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/national-parks-of-nepal",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "experienceTypes": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "bestSeason": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "transportNotes": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "festivals": "https://ntb.gov.np/en/national-parks-of-nepal"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    },
+    "publishedFeeExample": {
+      "site": "Langtang National Park",
+      "currency": "NPR",
+      "basis": "Per person per entry",
+      "nepali": 100,
+      "saarc": 1500,
+      "otherForeign": 3000,
+      "source": "https://ntb.gov.np/en/plan-your-trip/before-you-come/park-entry-fees",
+      "note": "Published tariffs checked on the row review date. Reconfirm before visiting. Excludes all other trip expenses."
+    }
+  },
+  {
+    "id": "sindhuli",
+    "name": "Sindhuli",
+    "province": "Bagmati",
+    "description": "Sindhuli Gadhi is a historic fort in the provincial tourism inventory.",
+    "experienceTypes": [
+      "Historical"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/bagmati-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/bagmati-province",
+      "experienceTypes": "https://ntb.gov.np/en/bagmati-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "sindhupalchok",
+    "name": "Sindhupalchok",
+    "province": "Bagmati",
+    "description": "The Bhote Koshi corridor is listed among Bagmati's visitor areas.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/bagmati-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/bagmati-province",
+      "experienceTypes": "https://ntb.gov.np/en/bagmati-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "baglung",
+    "name": "Baglung",
+    "province": "Gandaki",
+    "description": "Dhorpatan Hunting Reserve extends into the Baglung area.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "March to April or October to November for Dhorpatan.",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/national-parks-of-nepal",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "experienceTypes": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "bestSeason": "https://trade.ntb.gov.np/tourist-destination/park-reserves/"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "gorkha",
+    "name": "Gorkha",
+    "province": "Gandaki",
+    "description": "Manakamana Temple is a major pilgrimage destination.",
+    "experienceTypes": [
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/gandaki-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/gandaki-province",
+      "experienceTypes": "https://ntb.gov.np/en/gandaki-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "kaski",
+    "name": "Kaski",
+    "province": "Gandaki",
+    "description": "Pokhara's Phewa and Begnas lakes are bases for lake visits and mountain views.",
+    "experienceTypes": [
+      "Nature",
+      "Adventure"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "Pokhara is accessible by road and air from Kathmandu.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/gandaki-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/gandaki-province",
+      "experienceTypes": "https://ntb.gov.np/en/gandaki-province",
+      "transportNotes": "https://www.tourismdepartment.gov.np/pages/tourism-destination/"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "lamjung",
+    "name": "Lamjung",
+    "province": "Gandaki",
+    "description": "Ghalegaun offers a Gurung village visit and homestay experience.",
+    "experienceTypes": [
+      "Culture",
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/ghalegaun-and-ghanpokhara",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/ghalegaun-and-ghanpokhara",
+      "experienceTypes": "https://ntb.gov.np/ghalegaun-and-ghanpokhara"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "manang",
+    "name": "Manang",
+    "province": "Gandaki",
+    "description": "The Manang area includes the route to Tilicho Lake.",
+    "experienceTypes": [
+      "Nature",
+      "Adventure"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/gandaki-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/gandaki-province",
+      "experienceTypes": "https://ntb.gov.np/en/gandaki-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "mustang",
+    "name": "Mustang",
+    "province": "Gandaki",
+    "description": "Mustang includes Muktinath, a pilgrimage destination in the trans-Himalayan region.",
+    "experienceTypes": [
+      "Religious/Spiritual",
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/gandaki-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/gandaki-province",
+      "experienceTypes": "https://ntb.gov.np/en/gandaki-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "myagdi",
+    "name": "Myagdi",
+    "province": "Gandaki",
+    "description": "The district adjoins Dhorpatan Hunting Reserve below the Dhaulagiri range.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "March to April or October to November for Dhorpatan, subject to the chosen approach.",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/national-parks-of-nepal",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "experienceTypes": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "bestSeason": "https://trade.ntb.gov.np/tourist-destination/park-reserves/"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "nawalparasi-east",
+    "name": "Nawalpur",
+    "province": "Gandaki",
+    "description": "Amaltari is listed by NTB as a village homestay destination in Gandaki.",
+    "experienceTypes": [
+      "Culture"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://trade.ntb.gov.np/wp-content/uploads/2023/08/Traveleres-Information-English-Updated-July-2023.pdf",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://trade.ntb.gov.np/wp-content/uploads/2023/08/Traveleres-Information-English-Updated-July-2023.pdf",
+      "experienceTypes": "https://trade.ntb.gov.np/wp-content/uploads/2023/08/Traveleres-Information-English-Updated-July-2023.pdf"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "parbat",
+    "name": "Parbat",
+    "province": "Gandaki",
+    "description": "Kushma offers bridge crossings and adventure activities near the Kali Gandaki.",
+    "experienceTypes": [
+      "Nature",
+      "Adventure"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/kushma",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/kushma",
+      "experienceTypes": "https://ntb.gov.np/en/kushma"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "syangja",
+    "name": "Syangja",
+    "province": "Gandaki",
+    "description": "Sirubari is a village homestay destination with Himalayan views.",
+    "experienceTypes": [
+      "Culture",
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/sirubari",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/sirubari",
+      "experienceTypes": "https://ntb.gov.np/sirubari"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "tanahun",
+    "name": "Tanahun",
+    "province": "Gandaki",
+    "description": "Bandipur is a ridge settlement above the Marsyangdi River valley.",
+    "experienceTypes": [
+      "Culture",
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "Bandipur is reached by road from the Kathmandu-Pokhara corridor.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://trade.ntb.gov.np/tourist-destination/hill-stations/",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://trade.ntb.gov.np/tourist-destination/hill-stations/",
+      "experienceTypes": "https://trade.ntb.gov.np/tourist-destination/hill-stations/",
+      "transportNotes": "https://trade.ntb.gov.np/tourist-destination/hill-stations/"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "arghakhanchi",
+    "name": "Arghakhanchi",
+    "province": "Lumbini",
+    "description": "The district office lists Supa Deurali Temple and the Panini hermitage area.",
+    "experienceTypes": [
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://dccarghakhanchi.gov.np/pages/1046812576/",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://dccarghakhanchi.gov.np/pages/1046812576/",
+      "experienceTypes": "https://dccarghakhanchi.gov.np/pages/1046812576/"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "banke",
+    "name": "Banke",
+    "province": "Lumbini",
+    "description": "Banke National Park offers wildlife viewing and forest habitats.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "The park headquarters is approached by road from Nepalgunj.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/national-parks-of-nepal",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "experienceTypes": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "transportNotes": "https://ntb.gov.np/en/national-parks-of-nepal"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "bardiya",
+    "name": "Bardiya",
+    "province": "Lumbini",
+    "description": "Bardiya National Park covers forest and river floodplain habitat in western Nepal.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "October to March for Bardiya National Park.",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/lumbini-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/lumbini-province",
+      "experienceTypes": "https://ntb.gov.np/en/lumbini-province",
+      "bestSeason": "https://trade.ntb.gov.np/wp-content/uploads/2023/04/natural-treasures-of-nepal-insides.pdf"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "dang",
+    "name": "Dang",
+    "province": "Lumbini",
+    "description": "Northern sections of the Banke National Park landscape extend into Dang.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/national-parks-of-nepal",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "experienceTypes": "https://ntb.gov.np/en/national-parks-of-nepal"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "gulmi",
+    "name": "Gulmi",
+    "province": "Lumbini",
+    "description": "Ridi and Resunga are listed as pilgrimage destinations in Gulmi.",
+    "experienceTypes": [
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://tdc.lumbini.gov.np/pages/maindestinations",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://tdc.lumbini.gov.np/pages/maindestinations",
+      "experienceTypes": "https://tdc.lumbini.gov.np/pages/maindestinations"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "kapilvastu",
+    "name": "Kapilvastu",
+    "province": "Lumbini",
+    "description": "Kapilvastu includes archaeological sites at Tilaurakot and Kudan, and Jagadishpur Reservoir.",
+    "experienceTypes": [
+      "Historical",
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://tdc.lumbini.gov.np/pages/maindestinations",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://tdc.lumbini.gov.np/pages/maindestinations",
+      "experienceTypes": "https://tdc.lumbini.gov.np/pages/maindestinations"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "nawalparasi-west",
+    "name": "Parasi",
+    "province": "Lumbini",
+    "description": "The provincial planning report lists Ramgram Stupa in Nawalparasi West.",
+    "experienceTypes": [
+      "Historical",
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ppc.lumbini.gov.np/media/publications/Resource_Mapping_and_Growth_Diagnostic_Study_OF_Lumbini_Province.pdf",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ppc.lumbini.gov.np/media/publications/Resource_Mapping_and_Growth_Diagnostic_Study_OF_Lumbini_Province.pdf",
+      "experienceTypes": "https://ppc.lumbini.gov.np/media/publications/Resource_Mapping_and_Growth_Diagnostic_Study_OF_Lumbini_Province.pdf"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "palpa",
+    "name": "Palpa",
+    "province": "Lumbini",
+    "description": "Rani Mahal is a historic riverside palace in Palpa.",
+    "experienceTypes": [
+      "Historical"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/lumbini-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/lumbini-province",
+      "experienceTypes": "https://ntb.gov.np/en/lumbini-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "pyuthan",
+    "name": "Pyuthan",
+    "province": "Lumbini",
+    "description": "Pyuthan includes Swargadwari pilgrimage site and the Naumul waterfall area.",
+    "experienceTypes": [
+      "Religious/Spiritual",
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "The tourism board locates Swargadwari west of Khalanga. Confirm the onward road or walking route locally.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://tdc.lumbini.gov.np/pages/maindestinations",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://tdc.lumbini.gov.np/pages/maindestinations",
+      "experienceTypes": "https://tdc.lumbini.gov.np/pages/maindestinations",
+      "transportNotes": "https://trade.ntb.gov.np/tourist-destination/pilgrimage-sites-2/"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "rolpa",
+    "name": "Rolpa",
+    "province": "Lumbini",
+    "description": "The provincial inventory includes Jaljala and the historic village of Thabang.",
+    "experienceTypes": [
+      "Nature",
+      "Historical"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://tdc.lumbini.gov.np/pages/maindestinations",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://tdc.lumbini.gov.np/pages/maindestinations",
+      "experienceTypes": "https://tdc.lumbini.gov.np/pages/maindestinations"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "rukum-east",
+    "name": "Rukum East",
+    "province": "Lumbini",
+    "description": "The provincial inventory identifies Sisne Himal and Kamal Daha in Rukum East.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://tdc.lumbini.gov.np/pages/maindestinations",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://tdc.lumbini.gov.np/pages/maindestinations",
+      "experienceTypes": "https://tdc.lumbini.gov.np/pages/maindestinations"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "rupandehi",
+    "name": "Rupandehi",
+    "province": "Lumbini",
+    "description": "Lumbini is a Buddhist pilgrimage destination in Rupandehi.",
+    "experienceTypes": [
+      "Historical",
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/lumbini-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/lumbini-province",
+      "experienceTypes": "https://ntb.gov.np/en/lumbini-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "dailekh",
+    "name": "Dailekh",
+    "province": "Karnali",
+    "description": "NTB identifies Dailekh as a destination of historical and archaeological interest.",
+    "experienceTypes": [
+      "Historical"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/karnali-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/karnali-province",
+      "experienceTypes": "https://ntb.gov.np/en/karnali-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "dolpa",
+    "name": "Dolpa",
+    "province": "Karnali",
+    "description": "Shey Phoksundo National Park includes Lake Phoksundo and high-altitude trekking routes.",
+    "experienceTypes": [
+      "Nature",
+      "Adventure"
+    ],
+    "bestSeason": "March to May and September to October for the park, according to NTB.",
+    "estimatedCost": "",
+    "transportNotes": "The route described by NTB starts with a flight from Nepalgunj to Jufal, followed by walking.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/national-parks-of-nepal",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "experienceTypes": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "bestSeason": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "transportNotes": "https://ntb.gov.np/en/national-parks-of-nepal"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "humla",
+    "name": "Humla",
+    "province": "Karnali",
+    "description": "Humla includes Simikot and the Hilsa corridor used by some Kailash pilgrims.",
+    "experienceTypes": [
+      "Adventure",
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "The Department of Tourism lists controlled trekking areas in parts of Simikot and Namkha. Confirm permits and route conditions.",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://tourism.dhm.gov.np/",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://tourism.dhm.gov.np/",
+      "experienceTypes": "https://tourism.dhm.gov.np/",
+      "safetyTips": "https://tourismdepartment.gov.np/pages/trekking-routes/"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "jajarkot",
+    "name": "Jajarkot",
+    "province": "Karnali",
+    "description": "The Karnali tourism plan lists the Khalanga Palace area in Bheri Municipality.",
+    "experienceTypes": [
+      "Historical"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://faolex.fao.org/docs/pdf/nep220153.pdf",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://faolex.fao.org/docs/pdf/nep220153.pdf",
+      "experienceTypes": "https://faolex.fao.org/docs/pdf/nep220153.pdf"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "jumla",
+    "name": "Jumla",
+    "province": "Karnali",
+    "description": "NTB identifies Jumla among Karnali's destinations of historical and spiritual interest.",
+    "experienceTypes": [
+      "Historical",
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/karnali-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/karnali-province",
+      "experienceTypes": "https://ntb.gov.np/en/karnali-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "kalikot",
+    "name": "Kalikot",
+    "province": "Karnali",
+    "description": "The Karnali tourism plan identifies Pachal Waterfall as a destination.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://faolex.fao.org/docs/pdf/nep220153.pdf",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://faolex.fao.org/docs/pdf/nep220153.pdf",
+      "experienceTypes": "https://faolex.fao.org/docs/pdf/nep220153.pdf"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "mugu",
+    "name": "Mugu",
+    "province": "Karnali",
+    "description": "The Karnali tourism plan identifies a Rara-Shey Phoksundo trekking route starting in the Rara area.",
+    "experienceTypes": [
+      "Nature",
+      "Adventure"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "NTB describes air access via Nepalgunj to Talcha with an onward walk to Rara Lake.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://faolex.fao.org/docs/pdf/nep220153.pdf",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://faolex.fao.org/docs/pdf/nep220153.pdf",
+      "experienceTypes": "https://faolex.fao.org/docs/pdf/nep220153.pdf",
+      "transportNotes": "https://trade.ntb.gov.np/tourist-destination/park-reserves/"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "rukum-west",
+    "name": "Rukum West",
+    "province": "Karnali",
+    "description": "Syarpu Lake in Banfikot is a lake site with waterfalls and shrines nearby.",
+    "experienceTypes": [
+      "Nature",
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://www.film.gov.np/media/filmgov/uploads/Filming_in_Nepal_final_low_res-2020_ZVpSwKx.pdf",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://www.film.gov.np/media/filmgov/uploads/Filming_in_Nepal_final_low_res-2020_ZVpSwKx.pdf",
+      "experienceTypes": "https://www.film.gov.np/media/filmgov/uploads/Filming_in_Nepal_final_low_res-2020_ZVpSwKx.pdf"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "salyan",
+    "name": "Salyan",
+    "province": "Karnali",
+    "description": "The Banke National Park landscape extends north into Salyan.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/national-parks-of-nepal",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "experienceTypes": "https://ntb.gov.np/en/national-parks-of-nepal"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "surkhet",
+    "name": "Surkhet",
+    "province": "Karnali",
+    "description": "NTB lists Surkhet among places of archaeological and historical interest in Karnali.",
+    "experienceTypes": [
+      "Historical"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/karnali-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/karnali-province",
+      "experienceTypes": "https://ntb.gov.np/en/karnali-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "achham",
+    "name": "Achham",
+    "province": "Sudurpashchim",
+    "description": "Baidyanath is identified in NTB's visitor information as a pilgrimage destination in the far west.",
+    "experienceTypes": [
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://trade.ntb.gov.np/wp-content/uploads/2023/08/Traveleres-Information-English-Updated-July-2023.pdf",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://trade.ntb.gov.np/wp-content/uploads/2023/08/Traveleres-Information-English-Updated-July-2023.pdf",
+      "experienceTypes": "https://trade.ntb.gov.np/wp-content/uploads/2023/08/Traveleres-Information-English-Updated-July-2023.pdf"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "baitadi",
+    "name": "Baitadi",
+    "province": "Sudurpashchim",
+    "description": "NTB lists Patal Bhumeshwori among Baitadi's visitor sites.",
+    "experienceTypes": [
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://trade.ntb.gov.np/wp-content/uploads/2023/08/Traveleres-Information-English-Updated-July-2023.pdf",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://trade.ntb.gov.np/wp-content/uploads/2023/08/Traveleres-Information-English-Updated-July-2023.pdf",
+      "experienceTypes": "https://trade.ntb.gov.np/wp-content/uploads/2023/08/Traveleres-Information-English-Updated-July-2023.pdf"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "bajhang",
+    "name": "Bajhang",
+    "province": "Sudurpashchim",
+    "description": "Chainpur in Bajhang is one of the access points NTB describes for Khaptad trekking.",
+    "experienceTypes": [
+      "Nature",
+      "Adventure"
+    ],
+    "bestSeason": "March to May or October to November for Khaptad.",
+    "estimatedCost": "",
+    "transportNotes": "NTB describes a route via Chainpur with a multi-day onward walk. Verify current travel options.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/national-parks-of-nepal",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "experienceTypes": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "bestSeason": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "transportNotes": "https://ntb.gov.np/en/national-parks-of-nepal"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "bajura",
+    "name": "Bajura",
+    "province": "Sudurpashchim",
+    "description": "Badimalika is a far-western pilgrimage destination.",
+    "experienceTypes": [
+      "Religious/Spiritual"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/sudurpaschim-province",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/sudurpaschim-province",
+      "experienceTypes": "https://ntb.gov.np/en/sudurpaschim-province"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "dadeldhura",
+    "name": "Dadeldhura",
+    "province": "Sudurpashchim",
+    "description": "Amar Singh Fort and Ajamer Kot are listed as heritage attractions in Dadeldhura.",
+    "experienceTypes": [
+      "Historical"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://trade.ntb.gov.np/wp-content/uploads/2023/08/Traveleres-Information-English-Updated-July-2023.pdf",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://trade.ntb.gov.np/wp-content/uploads/2023/08/Traveleres-Information-English-Updated-July-2023.pdf",
+      "experienceTypes": "https://trade.ntb.gov.np/wp-content/uploads/2023/08/Traveleres-Information-English-Updated-July-2023.pdf"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "darchula",
+    "name": "Darchula",
+    "province": "Sudurpashchim",
+    "description": "Api Nampa Conservation Area protects Himalayan habitats in Darchula.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "",
+    "safetyTips": "The Department of Tourism lists controlled trekking areas in parts of Vyas Rural Municipality. Verify permit requirements for the chosen route.",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/api-nampa-conservation-area",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/api-nampa-conservation-area",
+      "experienceTypes": "https://ntb.gov.np/en/api-nampa-conservation-area",
+      "safetyTips": "https://tourismdepartment.gov.np/pages/trekking-routes/"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "transportNotes": "No district-specific visitor route was established from the reviewed evidence.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "doti",
+    "name": "Doti",
+    "province": "Sudurpashchim",
+    "description": "Silgadhi is a gateway for trekking into Khaptad National Park.",
+    "experienceTypes": [
+      "Nature",
+      "Adventure"
+    ],
+    "bestSeason": "March to May or October to November for Khaptad.",
+    "estimatedCost": "",
+    "transportNotes": "Use the road approach to Silgadhi and continue on foot for the Khaptad route.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/national-parks-of-nepal",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "experienceTypes": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "bestSeason": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "transportNotes": "https://ntb.gov.np/en/national-parks-of-nepal"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "kailali",
+    "name": "Kailali",
+    "province": "Sudurpashchim",
+    "description": "Ghodaghodi Lake is a freshwater wetland in the lowlands of Kailali.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "",
+    "estimatedCost": "",
+    "transportNotes": "Dhangadhi is the road and air gateway described by NTB for onward travel to Shuklaphanta in neighboring Kanchanpur.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/ghodaghodi-lake-area",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "transportNotes": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "description": "https://ntb.gov.np/en/ghodaghodi-lake-area",
+      "experienceTypes": "https://ntb.gov.np/en/ghodaghodi-lake-area"
+    },
+    "gaps": {
+      "bestSeason": "No source-backed season was established for a named district activity.",
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    }
+  },
+  {
+    "id": "kanchanpur",
+    "name": "Kanchanpur",
+    "province": "Sudurpashchim",
+    "description": "Shuklaphanta National Park has grasslands, wetlands and wildlife viewing opportunities.",
+    "experienceTypes": [
+      "Nature"
+    ],
+    "bestSeason": "October to March for Shuklaphanta.",
+    "estimatedCost": "",
+    "transportNotes": "Continue by road from Dhangadhi toward the national park.",
+    "safetyTips": "",
+    "festivals": "",
+    "localFood": "",
+    "lessExplored": null,
+    "source": "https://ntb.gov.np/en/national-parks-of-nepal",
+    "reviewedOn": "2026-11-29",
+    "fieldSources": {
+      "description": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "experienceTypes": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "bestSeason": "https://ntb.gov.np/en/national-parks-of-nepal",
+      "transportNotes": "https://ntb.gov.np/en/national-parks-of-nepal"
+    },
+    "gaps": {
+      "estimatedCost": "No dated district trip budget with a defined itinerary and cost basis was established. Individual fee schedules are not trip estimates.",
+      "safetyTips": "No district-specific safety guidance was established. Check current official advisories independently.",
+      "festivals": "No named district event and recurring period were established from the reviewed evidence.",
+      "localFood": "No district-specific culinary reference was confirmed.",
+      "lessExplored": "The team has not supplied a definition or comparable visitor-volume evidence for this editorial tag."
+    },
+    "publishedFeeExample": {
+      "site": "Shuklaphanta National Park",
+      "currency": "NPR",
+      "basis": "Per person per entry",
+      "nepali": 100,
+      "saarc": 750,
+      "otherForeign": 1500,
+      "source": "https://ntb.gov.np/en/plan-your-trip/before-you-come/park-entry-fees",
+      "note": "Published tariffs checked on the row review date. Reconfirm before visiting. Excludes all other trip expenses."
+    }
+  }
+]
