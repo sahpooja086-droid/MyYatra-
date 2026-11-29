@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -5,9 +6,15 @@ import 'auth_widgets.dart';
 import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.auth, this.notice});
+  const LoginScreen({
+    super.key,
+    this.auth,
+    this.notice,
+    this.useEmulator = false,
+  });
 
   final FirebaseAuth? auth;
+  final bool useEmulator;
 
   /// Optional message shown above the form, for example
   /// "You were signed out because you were inactive."
@@ -33,6 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _signIn() async {
+    if (_isLoading) return;
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
 
@@ -48,9 +56,11 @@ class _LoginScreenState extends State<LoginScreen> {
         password: _passwordController.text,
       );
     } on FirebaseAuthException catch (error) {
-      // Shows the exact Firebase error code in the Run/Debug console.
-      // Handy while you are setting things up.
-      debugPrint('Sign-in failed: ${error.code}');
+      if (kDebugMode && RegExp(r'^[a-z-]+$').hasMatch(error.code)) {
+        debugPrint(
+          'MyYatra ${widget.useEmulator ? 'demo' : 'default'} sign-in failed: ${error.code}',
+        );
+      }
       if (!mounted) return;
       setState(() => _errorMessage = _messageForError(error.code));
     } catch (_) {
@@ -68,13 +78,23 @@ class _LoginScreenState extends State<LoginScreen> {
   String _messageForError(String code) {
     switch (code) {
       case 'network-request-failed':
+        if (widget.useEmulator) {
+          return 'Could not reach the local Auth Emulator. Start the demo emulators and try again.';
+        }
         return 'Connection problem. Check your internet and try again.';
       case 'too-many-requests':
         return 'Too many attempts. Please wait a little and try again.';
-      case 'invalid-credential':
       case 'user-not-found':
+        if (widget.useEmulator) {
+          return 'This account is missing from the local Auth Emulator. Start it with your saved demo data and try again.';
+        }
+        return 'Email or password is incorrect.';
+      case 'invalid-credential':
       case 'wrong-password':
       case 'invalid-email':
+        if (widget.useEmulator) {
+          return 'Local sign-in failed. Check the email and password, and confirm your saved demo accounts were imported.';
+        }
         return 'Email or password is incorrect.';
       case 'user-disabled':
         return 'This account has been disabled. '
@@ -121,6 +141,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 28),
                     Text('Welcome back.', style: authHeadingStyle()),
                     const SizedBox(height: 10),
+                    if (widget.useEmulator) ...[
+                      const AuthInfoBanner(
+                        message: 'Local Firebase Emulator · demo-myyatra',
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     const Text(
                       'Sign in to continue your Nepal story.',
                       style: TextStyle(

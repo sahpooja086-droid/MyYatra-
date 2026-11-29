@@ -6,7 +6,7 @@ import '../models/place_model.dart';
 import 'place_data_validator.dart';
 
 abstract interface class PlaceRepository {
-  Stream<List<PlaceModel>> watchAll();
+  Stream<List<PlaceModel>> watchAll({String? districtId});
 
   Future<PlaceModel?> getById(String id);
 
@@ -63,8 +63,11 @@ class FirestorePlaceRepository implements PlaceRepository {
       _firestore.collection('districtPlaceCounts');
 
   @override
-  Stream<List<PlaceModel>> watchAll() {
-    return _places.snapshots().map(
+  Stream<List<PlaceModel>> watchAll({String? districtId}) {
+    final query = districtId == null
+        ? _places
+        : _places.where('districtId', isEqualTo: districtId);
+    return query.snapshots().map(
       (snapshot) =>
           snapshot.docs.map(PlaceModel.fromFirestore).toList(growable: false),
     );
@@ -154,17 +157,25 @@ class FirestorePlaceRepository implements PlaceRepository {
 
 /// Firebase rules remain the authoritative write boundary.
 class PlaceService {
-  PlaceService({
-    PlaceRepository? repository,
-    this._beforeMutation,
-  }) : _repository = repository ?? FirestorePlaceRepository();
+  PlaceService({PlaceRepository? repository, this._beforeMutation})
+    : _repository = repository ?? FirestorePlaceRepository();
 
   final PlaceRepository _repository;
   final Future<void> Function()? _beforeMutation;
 
-  Stream<List<PlaceModel>> getPlaces() async* {
+  Stream<List<PlaceModel>> getPlaces() => _watchPlaces();
+
+  /// Used by district details and the visit picker for the selected district.
+  Stream<List<PlaceModel>> getPlacesForDistrict(String districtId) {
+    if (NepalDistrictDirectory.byId(districtId) == null) {
+      throw const PlaceValidationException('Select a canonical district.');
+    }
+    return _watchPlaces(districtId: districtId);
+  }
+
+  Stream<List<PlaceModel>> _watchPlaces({String? districtId}) async* {
     try {
-      await for (final places in _repository.watchAll()) {
+      await for (final places in _repository.watchAll(districtId: districtId)) {
         yield places;
       }
     } on PlaceServiceException {
@@ -218,11 +229,6 @@ class PlaceService {
     if (existing == null) throw PlaceNotFoundException(id);
     final districts = await _validatedDistrict(existing.districtId);
     _validateStoredIdentity(existing, districts);
-    PlaceDataValidator.normalize(
-      existing,
-      districts: districts,
-      isCreate: false,
-    );
     await _run('delete', () => _repository.delete(id));
   }
 
@@ -262,6 +268,7 @@ class PlaceService {
         place,
         districts: districts,
         isCreate: false,
+        validateCategory: false,
       );
     } on PlaceValidationException {
       throw PlaceLegacyRecordException(

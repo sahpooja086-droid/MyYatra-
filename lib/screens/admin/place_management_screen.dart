@@ -144,7 +144,7 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
           service == null
               ? 'This is a preview only. ${place.name} will not be deleted or '
                     'changed in Firestore.'
-              : 'Delete ${place.name} from the demo emulator?',
+              : 'Delete ${place.name} from Firestore?',
         ),
         actions: [
           TextButton(
@@ -217,7 +217,7 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
             hasFilters
                 ? 'No places match your search or district filter.'
                 : _placesStream != null
-                ? 'No places found in the demo emulator.'
+                ? 'No places found in Firestore.'
                 : 'No place records are connected yet. Add and Edit are '
                       'available as local previews only.',
             key: const Key('place-empty-state'),
@@ -302,7 +302,7 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Could not load places from the demo emulator.'),
+                const Text('Could not load places from Firestore.'),
                 TextButton.icon(
                   key: const Key('retry-place-list'),
                   onPressed: () => setState(() {
@@ -432,8 +432,8 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
                 _placesStream == null
                     ? 'Preview only: place records are not connected to Firestore.'
                     : _mutations == null
-                    ? 'Demo emulator list. Add, Edit, and Delete are previews.'
-                    : 'Place changes are saved to the demo emulator.',
+                    ? 'Live Firestore list. Add, Edit, and Delete are previews.'
+                    : 'Place changes are saved to Firestore.',
                 style: const TextStyle(color: maroon, fontSize: 12),
               ),
             ),

@@ -24,7 +24,7 @@ void main() {
 
     checker.pendingResult!.complete(true);
     await tester.pumpAndSettle();
-    expect(find.text('Manage Districts'), findsOneWidget);
+    expect(find.text('Admin Dashboard'), findsOneWidget);
   });
 
   testWidgets('shows MyYatra login when signed out', (tester) async {
@@ -54,7 +54,7 @@ void main() {
 
     authEvents.add(true);
     await tester.pumpAndSettle();
-    expect(find.text('Manage Districts'), findsOneWidget);
+    expect(find.text('Admin Dashboard'), findsOneWidget);
 
     authEvents.add(false);
     await tester.pumpAndSettle();
@@ -76,9 +76,9 @@ void main() {
     );
     authEvents.add(true);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('open-place-management')));
+    await tester.tap(find.text('Manage Places'));
     await tester.pumpAndSettle();
-    expect(find.text('Manage Places'), findsOneWidget);
+    expect(find.byKey(const Key('add-place-button')), findsOneWidget);
 
     await tester.tap(find.byTooltip('Log out'));
     await tester.pumpAndSettle();
@@ -86,7 +86,7 @@ void main() {
     expect(find.byKey(const Key('add-place-button')), findsNothing);
   });
 
-  testWidgets('shows district management only for an admin', (tester) async {
+  testWidgets('admin dashboard opens both management screens', (tester) async {
     await tester.pumpWidget(
       _app(
         signedInChanges: Stream<bool>.value(true),
@@ -95,9 +95,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Manage Districts'), findsOneWidget);
+    expect(find.text('Admin Dashboard'), findsOneWidget);
+    await tester.tap(find.text('Manage Districts'));
+    await tester.pumpAndSettle();
     expect(find.text('Add District'), findsOneWidget);
     expect(find.byKey(const Key('district-search-field')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Admin Dashboard'), findsOneWidget);
+    await tester.tap(find.text('Manage Places'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('add-place-button')), findsOneWidget);
   });
 
   testWidgets('authorized admin receives the injected mutation service', (
@@ -114,10 +122,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Manage Districts'));
+    await tester.pumpAndSettle();
     expect(find.byTooltip('Edit district'), findsOneWidget);
     expect(find.byTooltip('Delete district'), findsOneWidget);
     expect(
-      find.textContaining('Using the injected district service'),
+      find.text('District changes are saved to Firestore.'),
       findsOneWidget,
     );
   });
@@ -158,6 +168,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Welcome to MyYatra'), findsOneWidget);
+    expect(find.text('Admin Dashboard'), findsNothing);
+    expect(find.text('Manage Places'), findsNothing);
     expect(find.text('Manage Districts'), findsNothing);
     expect(find.text('Add District'), findsNothing);
     expect(find.byKey(const Key('open-place-management')), findsNothing);
@@ -182,7 +194,7 @@ void main() {
     await tester.tap(find.text('Refresh authorization'));
     await tester.pumpAndSettle();
     expect(checker.refreshRequested, isTrue);
-    expect(find.byKey(const Key('open-place-management')), findsOneWidget);
+    expect(find.text('Admin Dashboard'), findsOneWidget);
   });
 
   testWidgets('shows a retryable message when authorization check fails', (
@@ -260,8 +272,8 @@ void main() {
     );
     authEvents.add(true);
     await tester.pumpAndSettle();
-    expect(find.text('Manage Districts'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('open-place-management')));
+    expect(find.text('Admin Dashboard'), findsOneWidget);
+    await tester.tap(find.text('Manage Places'));
     await tester.pumpAndSettle();
     expect(find.text('Manage Places'), findsOneWidget);
 
@@ -375,7 +387,8 @@ Widget _app({
     home: AuthGate(
       signedInChanges: signedInChanges,
       authorizationChecker: checker,
-      districtsStream: Stream<List<DistrictModel>>.value(districts),
+      districtsStreamFactory: () =>
+          Stream<List<DistrictModel>>.value(districts),
       districtMutationService: mutationService,
       signOut: signOut ?? () async {},
       idleTimeout: idleTimeout ?? defaultIdleTimeout,

@@ -15,7 +15,6 @@ class PlaceDataValidator {
   PlaceDataValidator._();
 
   static const int maxNameLength = 120;
-  static const int maxCategoryLength = 80;
   static const int maxDescriptionLength = 2000;
   static const int maxImageUrlLength = 2048;
 
@@ -32,6 +31,7 @@ class PlaceDataValidator {
     PlaceModel place, {
     required List<DistrictModel> districts,
     required bool isCreate,
+    bool validateCategory = true,
   }) {
     final name = place.name.trim();
     if (name.isEmpty) {
@@ -52,9 +52,10 @@ class PlaceDataValidator {
     if (category.isEmpty) {
       throw const PlaceValidationException('Category is required.');
     }
-    if (category.length > maxCategoryLength) {
+    if (validateCategory &&
+        !NepalDistrictDirectory.experienceCategories.contains(category)) {
       throw const PlaceValidationException(
-        'Category must be 80 characters or fewer.',
+        'Choose one of the six experience categories.',
       );
     }
 

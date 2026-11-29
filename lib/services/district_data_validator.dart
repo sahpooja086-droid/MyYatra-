@@ -85,6 +85,18 @@ class DistrictDataValidator {
       );
     }
 
+    final travelDetails = <String, String>{};
+    for (final entry in DistrictModel.travelDetailLabels.entries) {
+      final value = district.travelDetails[entry.key]?.trim();
+      if (value == null) continue;
+      if (value.isEmpty || value.length > maxDescriptionLength) {
+        throw DistrictValidationException(
+          '${entry.value} must contain 1 to 2000 characters.',
+        );
+      }
+      travelDetails[entry.key] = value;
+    }
+
     return DistrictModel(
       id: district.id,
       name: canonical.name,
@@ -92,6 +104,10 @@ class DistrictDataValidator {
       description: description,
       experienceTypes: experienceTypes,
       updatedAt: district.updatedAt,
+      travelDetails: travelDetails,
+      lessExplored: district.lessExplored,
+      research: district.research,
+      replaceTravelDetails: district.replaceTravelDetails,
     );
   }
 }

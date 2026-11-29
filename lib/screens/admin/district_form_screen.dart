@@ -71,6 +71,8 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _descriptionController;
+  late final Map<String, TextEditingController> _travelFields;
+  bool? _lessExplored;
   String? _province;
   String? _selectedDistrict;
   String? _legacyDistrictIssue;
@@ -85,6 +87,11 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
     _descriptionController = TextEditingController(
       text: district?.description ?? '',
     );
+    _travelFields = {
+      for (final key in DistrictModel.travelDetailLabels.keys)
+        key: TextEditingController(text: district?.travelDetails[key]),
+    };
+    _lessExplored = district?.lessExplored;
     _province = DistrictFormRules.provinces.contains(district?.province)
         ? district?.province
         : null;
@@ -126,6 +133,9 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
   @override
   void dispose() {
     _descriptionController.dispose();
+    for (final controller in _travelFields.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -142,6 +152,13 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
       description: _descriptionController.text.trim(),
       experienceTypes: List<String>.of(_experienceTypes),
       updatedAt: existing?.updatedAt,
+      travelDetails: {
+        for (final entry in _travelFields.entries)
+          if (entry.value.text.trim().isNotEmpty)
+            entry.key: entry.value.text.trim(),
+      },
+      lessExplored: _lessExplored,
+      replaceTravelDetails: true,
     );
 
     // Return the entered data for local preview. The caller must not persist it
@@ -339,6 +356,64 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
+                  ExpansionTile(
+                    key: const Key('district-travel-information'),
+                    title: const Text('Travel information'),
+                    children: [
+                      for (final entry
+                          in DistrictModel.travelDetailLabels.entries)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: TextFormField(
+                            controller: _travelFields[entry.key],
+                            maxLength: 2000,
+                            decoration: InputDecoration(
+                              labelText: entry.value,
+                              hintText: DistrictModel.unavailableInformation,
+                              floatingLabelBehavior:
+                                  FloatingLabelBehavior.always,
+                              border: const OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                      DropdownButtonFormField<String>(
+                        initialValue: switch (_lessExplored) {
+                          true => 'yes',
+                          false => 'no',
+                          null => 'unknown',
+                        },
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Less-explored destination',
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'unknown',
+                            child: Text(DistrictModel.unavailableInformation),
+                          ),
+                          DropdownMenuItem(value: 'yes', child: Text('Yes')),
+                          DropdownMenuItem(value: 'no', child: Text('No')),
+                        ],
+                        onChanged: (value) => _lessExplored = switch (value) {
+                          'yes' => true,
+                          'no' => false,
+                          _ => null,
+                        },
+                      ),
+                      if (widget.district?.research['reviewedOn']
+                          case final String date)
+                        ListTile(
+                          title: const Text('Catalog source review'),
+                          subtitle: Text(date),
+                        ),
+                      if (widget.district?.research['reviewNotes']
+                          case final String note)
+                        ListTile(
+                          title: const Text('Source needs local confirmation'),
+                          subtitle: Text(note),
+                        ),
+                    ],
+                  ),
                   Text(
                     widget.previewOnly
                         ? 'This form only previews the district. Saving to '

@@ -30,14 +30,14 @@ final _places = [
   const PlaceModel(
     id: 'kathmandu--pashupatinath-temple',
     name: 'Pashupatinath Temple',
-    category: 'Temple',
+    category: 'Religious/Spiritual',
     districtId: 'kathmandu',
     description: 'Historic temple',
   ),
   const PlaceModel(
     id: 'kaski--sarangkot',
     name: 'Sarangkot',
-    category: 'Viewpoint',
+    category: 'Nature',
     districtId: 'kaski',
     description: 'Mountain viewpoint',
   ),
@@ -73,10 +73,10 @@ void main() {
         find.byKey(const Key('place-name-field')),
         'QA Place',
       );
-      await tester.enterText(
-        find.byKey(const Key('place-category-field')),
-        'Temple',
-      );
+      await tester.tap(find.byKey(const Key('place-category-field')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Religious/Spiritual').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('place-district-field')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Kathmandu (Bagmati)').last);
@@ -159,10 +159,7 @@ void main() {
 
       snapshots.add([]);
       await tester.pumpAndSettle();
-      expect(
-        find.text('No places found in the demo emulator.'),
-        findsOneWidget,
-      );
+      expect(find.text('No places found in Firestore.'), findsOneWidget);
 
       snapshots.add(_places);
       await tester.pumpAndSettle();
@@ -216,10 +213,7 @@ void main() {
     await tester.pump();
     first.addError(StateError('Connection lost'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Could not load places from the demo emulator.'),
-      findsOneWidget,
-    );
+    expect(find.text('Could not load places from Firestore.'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('retry-place-list')));
     await tester.pump();
@@ -237,7 +231,7 @@ void main() {
         const PlaceModel(
           id: '',
           name: '  Patan Durbar Square  ',
-          category: ' Heritage ',
+          category: ' Historical ',
           districtId: 'kathmandu',
           description: '  Heritage site  ',
         ),
@@ -245,7 +239,7 @@ void main() {
         isCreate: true,
       );
       expect(normalized.name, 'Patan Durbar Square');
-      expect(normalized.category, 'Heritage');
+      expect(normalized.category, 'Historical');
       expect(normalized.id, 'kathmandu--patan-durbar-square');
       expect(normalized.description, 'Heritage site');
 
@@ -254,7 +248,7 @@ void main() {
           const PlaceModel(
             id: '',
             name: '  ',
-            category: 'Heritage',
+            category: 'Historical',
             districtId: 'kathmandu',
             description: 'Valid',
           ),
@@ -271,7 +265,7 @@ void main() {
           const PlaceModel(
             id: '',
             name: 'Place',
-            category: 'Museum',
+            category: 'Historical',
             districtId: 'not-a-district',
             description: 'Details',
           ),
@@ -285,7 +279,7 @@ void main() {
           PlaceModel(
             id: '',
             name: List.filled(121, 'P').join(),
-            category: 'Museum',
+            category: 'Historical',
             districtId: 'kathmandu',
             description: 'Details',
           ),
@@ -316,7 +310,7 @@ void main() {
           const PlaceModel(
             id: '',
             name: 'Patan Museum',
-            category: 'Museum',
+            category: 'Historical',
             districtId: 'kathmandu',
             description: 'Museum details',
             imageUrl: 'http://example.com/image.jpg',
@@ -434,10 +428,11 @@ void main() {
     );
     expect(
       tester
-          .widget<TextFormField>(find.byKey(const Key('place-category-field')))
-          .controller!
-          .text,
-      'Temple',
+          .widget<DropdownButtonFormField<String>>(
+            find.byKey(const Key('place-category-field')),
+          )
+          .initialValue,
+      'Religious/Spiritual',
     );
     expect(
       tester
@@ -485,10 +480,10 @@ void main() {
       find.byKey(const Key('place-name-field')),
       'Patan Durbar Square',
     );
-    await tester.enterText(
-      find.byKey(const Key('place-category-field')),
-      'Heritage',
-    );
+    await tester.tap(find.byKey(const Key('place-category-field')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Historical').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('place-district-field')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kathmandu (Bagmati)'));
@@ -567,6 +562,13 @@ class _WidgetPlaceService implements PlaceService {
 
   @override
   Stream<List<PlaceModel>> getPlaces() => snapshots.stream;
+
+  @override
+  Stream<List<PlaceModel>> getPlacesForDistrict(String districtId) =>
+      getPlaces().map(
+        (places) =>
+            places.where((place) => place.districtId == districtId).toList(),
+      );
 
   @override
   Future<PlaceModel?> getPlace(String id) async =>

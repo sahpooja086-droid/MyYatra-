@@ -30,7 +30,7 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
-  late final TextEditingController _categoryController;
+  String? _category;
   late final TextEditingController _descriptionController;
   late final TextEditingController _imageUrlController;
   String? _districtId;
@@ -41,9 +41,10 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.place?.name ?? '');
-    _categoryController = TextEditingController(
-      text: widget.place?.category ?? '',
-    );
+    final category = widget.place?.category;
+    if (NepalDistrictDirectory.experienceCategories.contains(category)) {
+      _category = category;
+    }
     _descriptionController = TextEditingController(
       text: widget.place?.description ?? '',
     );
@@ -63,7 +64,6 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _categoryController.dispose();
     _descriptionController.dispose();
     _imageUrlController.dispose();
     super.dispose();
@@ -76,7 +76,7 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
         PlaceModel(
           id: widget.place?.id ?? '',
           name: _nameController.text,
-          category: _categoryController.text,
+          category: _category ?? '',
           districtId: _districtId ?? '',
           description: _descriptionController.text,
           imageUrl: _imageUrlController.text,
@@ -148,7 +148,7 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
                 const SizedBox(height: 8),
                 Text(
                   isLive
-                      ? 'Changes are saved to the demo emulator.'
+                      ? 'Changes are saved to Firestore.'
                       : 'Preview only: place data is not saved to Firestore.',
                   style: const TextStyle(color: maroon),
                 ),
@@ -181,22 +181,24 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
                       : null,
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
+                DropdownButtonFormField<String>(
                   key: const Key('place-category-field'),
-                  controller: _categoryController,
-                  enabled: !_saving,
-                  maxLength: PlaceDataValidator.maxCategoryLength,
-                  textCapitalization: TextCapitalization.words,
+                  initialValue: _category,
                   decoration: const InputDecoration(
                     labelText: 'Category',
                     border: OutlineInputBorder(),
                   ),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Category is required.'
-                      : value.trim().length >
-                            PlaceDataValidator.maxCategoryLength
-                      ? 'Category must be 80 characters or fewer.'
-                      : null,
+                  items: NepalDistrictDirectory.experienceCategories
+                      .map(
+                        (category) => DropdownMenuItem(
+                          value: category,
+                          child: Text(category),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: _saving ? null : (value) => _category = value,
+                  validator: (value) =>
+                      value == null ? 'Category is required.' : null,
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(

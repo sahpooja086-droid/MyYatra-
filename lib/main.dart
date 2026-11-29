@@ -12,7 +12,9 @@ import 'package:flutter/services.dart';
 import 'firebase_options.dart';
 import 'models/district_model.dart';
 import 'models/place_model.dart';
+import 'screens/admin/admin_dashboard_screen.dart';
 import 'screens/admin/district_management_screen.dart';
+import 'screens/admin/place_management_screen.dart';
 import 'screens/auth/idle_timeout_gate.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/dashboard/dashboard_screen.dart';
@@ -169,6 +171,24 @@ Future<void> main() async {
         );
       }
       firebaseAuth = FirebaseAuth.instanceFor(app: firebaseApp);
+      final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
+      districtService = DistrictService(
+        repository: FirestoreDistrictRepository(firestore: firestore),
+      );
+      districtMutationService = districtService;
+      final cloudPlaces = PlaceService(
+        repository: FirestorePlaceRepository(firestore: firestore),
+        beforeMutation: () async {
+          if (!await _cloudCatalogReady(firestore)) {
+            throw const PlaceServiceException(
+              'Could not verify the cloud catalog. Try again before saving.',
+            );
+          }
+        },
+      );
+      placeService = cloudPlaces;
+      verifiedPlaceMutations = () async =>
+          await _cloudCatalogReady(firestore) ? cloudPlaces : null;
       debugPrint(
         'MyYatra Firebase project: $_cloudDebugProjectId. Cloud debug sign-in.',
       );
@@ -200,6 +220,19 @@ String? cloudDebugConfigurationError({
     return 'MYYATRA_USE_CLOUD_FIREBASE is available only in Android debug builds.';
   }
   return null;
+}
+
+Future<bool> _cloudCatalogReady(FirebaseFirestore firestore) async {
+  if (firestore.app.options.projectId != _cloudDebugProjectId) return false;
+  try {
+    final index = await firestore
+        .doc('internal/placeReferenceIndex')
+        .get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 5));
+    return index.data()?['initialized'] == true;
+  } catch (_) {
+    return false;
+  }
 }
 
 Future<bool> _verifyPlaceMutations(FirebaseFirestore firestore) async {
@@ -521,6 +554,15 @@ class _AuthGateState extends State<AuthGate> {
     );
   }
 
+  PlaceService? _authorizedPlaceMutations() =>
+      _view == _AuthGateView.administrator ? _placeMutations : null;
+
+  void _openAdminScreen(Widget Function() buildScreen) {
+    if (_view != _AuthGateView.administrator) return;
+    Navigator.of(context)
+        .push<void>(MaterialPageRoute<void>(builder: (_) => buildScreen()));
+  }
+
   Widget _buildScreen() {
     switch (_view) {
       case _AuthGateView.checking:
@@ -551,15 +593,31 @@ class _AuthGateState extends State<AuthGate> {
               : null,
         );
       case _AuthGateView.administrator:
-        return DistrictManagementScreen(
-          districtsStream: widget.districtsStream,
-          districtsStreamFactory: widget.districtsStreamFactory,
-          mutationService: widget.districtMutationService,
-          placesStreamFactory: widget.placesStreamFactory,
-          placeMutations: () =>
-              _view == _AuthGateView.administrator ? _placeMutations : null,
-          signOut: _signOut,
-          isAdministrator: true,
+        return AdminDashboardScreen(
+          onSignOut: _signOut,
+          onManageDistricts: () => _openAdminScreen(
+            () => DistrictManagementScreen(
+              districtsStream: widget.districtsStream,
+              districtsStreamFactory: widget.districtsStreamFactory,
+              mutationService: _useCloudFirebase && _placeMutations == null
+                  ? null
+                  : widget.districtMutationService,
+              placesStreamFactory: widget.placesStreamFactory,
+              placeMutations: _authorizedPlaceMutations,
+              signOut: _signOut,
+              isAdministrator: true,
+            ),
+          ),
+          onManagePlaces: () => _openAdminScreen(
+            () => PlaceManagementScreen(
+              districtsStream: widget.districtsStream,
+              districtsStreamFactory: widget.districtsStreamFactory,
+              placesStreamFactory: widget.placesStreamFactory,
+              placeMutations: _authorizedPlaceMutations,
+              signOut: _signOut,
+              isAdministrator: true,
+            ),
+          ),
         );
       case _AuthGateView.nonAdministrator:
         return DashboardScreen(

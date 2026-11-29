@@ -66,7 +66,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await _submitLogin(tester, 'admin@myyatra.test');
-      expect(find.text('Manage Districts'), findsOneWidget);
+      expect(find.text('Admin Dashboard'), findsOneWidget);
       await tester.tap(find.byTooltip('Log out'));
       await tester.pumpAndSettle();
       expect(find.text('Welcome back.'), findsOneWidget);
