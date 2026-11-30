@@ -458,6 +458,46 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
     }
 
+    match /users/{uid}/travelHabits/{documentId} {
+      allow get, list: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly([
+          'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt'
+        ])
+        && request.resource.data.travelFrequency in [
+          'Frequently', 'Occasionally', 'Rarely'
+        ]
+        && request.resource.data.travelStyle in [
+          'Adventure', 'Cultural', 'Relaxation', 'Historical', 'Nature'
+        ]
+        && request.resource.data.usualCompanions in [
+          'Family', 'Friends', 'Others', 'Solo'
+        ]
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if false;
+    }
+
+    // District visits are a per-user set keyed by the stable district slug.
+    match /users/{uid}/districtVisits/{districtId} {
+      allow get, list: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly([
+          'districtId', 'name', 'visitedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'districtId', 'name', 'visitedAt'
+        ])
+        && request.resource.data.districtId == districtId
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.visitedAt is timestamp;
+      allow delete: if isOwner(uid);
+    }
+
     // Reviews are public, but only the display name is exposed alongside the
     // review content. Email addresses are rejected by validReview().
     match /reviews/{reviewId} {

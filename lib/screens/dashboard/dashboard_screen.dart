@@ -6,7 +6,9 @@ import '../journal/journal_screen.dart';
 import '../photos/photos_screen.dart';
 import '../reviews/my_reviews_screen.dart';
 import '../settings/settings_screen.dart';
+import '../settings/travel_habits_screen.dart';
 import '../visits/visits_screen.dart';
+import '../visits/district_map_screen.dart';
 
 /// The home screen for a signed-in traveller.
 class DashboardScreen extends StatelessWidget {
@@ -31,6 +33,12 @@ class DashboardScreen extends StatelessWidget {
         label: 'My visits',
         subtitle: 'Places you have explored',
         builder: (_) => const VisitsScreen(),
+      ),
+      _Destination(
+        icon: Icons.map_outlined,
+        label: 'District map',
+        subtitle: 'Mark districts you have visited',
+        builder: (_) => const DistrictMapScreen(),
       ),
       _Destination(
         icon: Icons.menu_book_outlined,
@@ -67,6 +75,12 @@ class DashboardScreen extends StatelessWidget {
         label: 'My reviews',
         subtitle: 'Public, display name only',
         builder: (_) => const MyReviewsScreen(),
+      ),
+      _Destination(
+        icon: Icons.luggage_outlined,
+        label: 'Travel habits',
+        subtitle: 'Your frequency, style, and companions',
+        builder: (_) => const TravelHabitsScreen(),
       ),
       _Destination(
         icon: Icons.settings_outlined,
