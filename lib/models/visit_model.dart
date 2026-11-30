@@ -23,6 +23,12 @@ class VisitModel {
     districtName: district.name,
   );
 
+  factory VisitModel.fromDistrictPage(NepalDistrict district) => VisitModel(
+    id: 'district--${district.id}',
+    districtId: district.id,
+    districtName: district.name,
+  );
+
   final String id;
   final String districtId;
   final String? districtName;
@@ -35,6 +41,8 @@ class VisitModel {
   final DateTime? updatedAt;
 
   bool get isOnboardingVisit => id == 'onboarding--$districtId';
+  bool get isDistrictOnlyVisit =>
+      isOnboardingVisit || id == 'district--$districtId';
 
   factory VisitModel.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> document,
@@ -61,7 +69,7 @@ class VisitModel {
     'visitedAt': _timestamp(visitedAt),
     'createdAt': _timestamp(createdAt) ?? FieldValue.serverTimestamp(),
     'updatedAt': FieldValue.serverTimestamp(),
-    if (isOnboardingVisit)
+    if (isDistrictOnlyVisit)
       'districtName': districtName
     else ...{
       'placeId': placeId,

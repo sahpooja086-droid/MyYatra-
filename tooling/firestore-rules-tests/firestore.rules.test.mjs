@@ -54,6 +54,34 @@ beforeEach(async () => {
   });
 });
 
+test('district pages can record a canonical undated visit for the owner only', async () => {
+  const owner = testEnvironment.authenticatedContext('traveler').firestore();
+  const other = testEnvironment.authenticatedContext('other').firestore();
+  const anonymous = testEnvironment.unauthenticatedContext().firestore();
+  const path = ['users', 'traveler', 'visits', 'district--kaski'];
+  const visit = () => ({
+    districtId: 'kaski',
+    districtName: 'Kaski',
+    visitedAt: null,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  await assertFails(setDoc(doc(other, ...path), visit()));
+  await assertFails(setDoc(doc(anonymous, ...path), visit()));
+  await assertFails(setDoc(doc(owner, ...path), { ...visit(), districtName: 'Chitwan' }));
+  await assertFails(setDoc(doc(owner, ...path), { ...visit(), visitedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(owner, ...path), visit()));
+  const saved = await assertSucceeds(getDoc(doc(owner, ...path)));
+  assert.equal(saved.data().visitedAt, null);
+  assert.equal(saved.data().districtId, 'kaski');
+  await assertFails(setDoc(doc(owner, ...path), visit()));
+  await assertFails(getDoc(doc(other, ...path)));
+  const marker = await assertSucceeds(
+    getDoc(doc(owner, 'users', 'traveler', 'onboarding', 'visitedDistricts')),
+  );
+  assert.equal(marker.exists(), false);
+});
+
 function onboardingWrite(context, uid, districts) {
   const db = context.firestore();
   const batch = writeBatch(db);
