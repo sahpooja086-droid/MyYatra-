@@ -18,10 +18,12 @@ import 'screens/admin/place_management_screen.dart';
 import 'screens/auth/idle_timeout_gate.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/dashboard/dashboard_screen.dart';
+import 'screens/onboarding/visited_districts_screen.dart';
 import 'services/admin_authorization_service.dart';
 import 'services/district_mutation_service.dart';
 import 'services/district_service.dart';
 import 'services/place_service.dart';
+import 'services/visited_district_setup_service.dart';
 
 const bool _enableEmulatorDistrictCrud = bool.fromEnvironment(
   'MYYATRA_ENABLE_EMULATOR_DISTRICT_CRUD',
@@ -112,6 +114,7 @@ Future<void> main() async {
   DistrictMutationService? districtMutationService;
   PlaceService? placeService;
   Future<PlaceService?> Function()? verifiedPlaceMutations;
+  VisitedDistrictSetupService? visitedDistrictSetup;
   if (_enableEmulatorDistrictCrud) {
     final firebaseApp = await Firebase.initializeApp(
       name: 'myyatra-demo-emulator',
@@ -127,6 +130,10 @@ Future<void> main() async {
 
     final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
     firestore.useFirestoreEmulator(emulatorHost, 8080);
+    visitedDistrictSetup = VisitedDistrictSetupService(
+      auth: auth,
+      firestore: firestore,
+    );
     debugPrint(
       'MyYatra Firebase project: $_emulatorProjectId. '
       'Local Auth: $emulatorHost:9099. Local Firestore: $emulatorHost:8080.',
@@ -202,6 +209,7 @@ Future<void> main() async {
       districtMutationService: districtMutationService,
       placesStreamFactory: placeService?.getPlaces,
       verifiedPlaceMutations: verifiedPlaceMutations,
+      visitedDistrictSetup: visitedDistrictSetup,
     ),
   );
 }
@@ -334,6 +342,7 @@ class MyApp extends StatelessWidget {
     this.districtMutationService,
     this.placesStreamFactory,
     this.verifiedPlaceMutations,
+    this.visitedDistrictSetup,
   });
 
   final FirebaseAuth? firebaseAuth;
@@ -341,6 +350,7 @@ class MyApp extends StatelessWidget {
   final DistrictMutationService? districtMutationService;
   final Stream<List<PlaceModel>> Function()? placesStreamFactory;
   final Future<PlaceService?> Function()? verifiedPlaceMutations;
+  final VisitedDistrictSetupService? visitedDistrictSetup;
 
   @override
   Widget build(BuildContext context) {
@@ -357,6 +367,7 @@ class MyApp extends StatelessWidget {
         districtMutationService: districtMutationService,
         placesStreamFactory: placesStreamFactory,
         verifiedPlaceMutations: verifiedPlaceMutations,
+        visitedDistrictSetup: visitedDistrictSetup,
       ),
     );
   }
@@ -382,6 +393,7 @@ class AuthGate extends StatefulWidget {
     this.districtMutationService,
     this.placesStreamFactory,
     this.verifiedPlaceMutations,
+    this.visitedDistrictSetup,
     this.signOut,
     this.idleTimeout = defaultIdleTimeout,
   });
@@ -396,6 +408,7 @@ class AuthGate extends StatefulWidget {
   final DistrictMutationService? districtMutationService;
   final Stream<List<PlaceModel>> Function()? placesStreamFactory;
   final Future<PlaceService?> Function()? verifiedPlaceMutations;
+  final VisitedDistrictSetupService? visitedDistrictSetup;
   final Future<void> Function()? signOut;
 
   /// How long nobody can touch the app before the user is signed out.
@@ -416,6 +429,7 @@ class _AuthGateState extends State<AuthGate> {
   bool _hasAuthenticatedUser = false;
   int _requestId = 0;
   PlaceService? _placeMutations;
+  Stream<bool>? _visitedDistrictCompletion;
   bool _signedOutForInactivity = false;
 
   @override
@@ -477,6 +491,8 @@ class _AuthGateState extends State<AuthGate> {
           : null;
       if (!mounted || requestId != _requestId) return;
       if (!isAdministrator) {
+        _visitedDistrictCompletion = widget.visitedDistrictSetup
+            ?.watchCompletion();
         _showAccessScreen(_AuthGateView.nonAdministrator);
         return;
       }
@@ -493,6 +509,9 @@ class _AuthGateState extends State<AuthGate> {
   void _showAccessScreen(_AuthGateView view, {bool closeRoutes = true}) {
     setState(() {
       _placeMutations = null;
+      if (view != _AuthGateView.nonAdministrator) {
+        _visitedDistrictCompletion = null;
+      }
       _view = view;
     });
     if (closeRoutes) {
@@ -563,6 +582,29 @@ class _AuthGateState extends State<AuthGate> {
         .push<void>(MaterialPageRoute<void>(builder: (_) => buildScreen()));
   }
 
+  void _openVisitedDistrictSetup() {
+    final setup = widget.visitedDistrictSetup;
+    if (setup == null || _view != _AuthGateView.nonAdministrator) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (routeContext) {
+          Future<void> finish(Set<String> ids) async {
+            await setup.complete(ids);
+            if (routeContext.mounted &&
+                ModalRoute.of(routeContext)?.isCurrent == true) {
+              Navigator.of(routeContext).pop();
+            }
+          }
+
+          return VisitedDistrictsScreen(
+            onSkip: () => finish(const {}),
+            onFinish: finish,
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildScreen() {
     switch (_view) {
       case _AuthGateView.checking:
@@ -624,6 +666,8 @@ class _AuthGateState extends State<AuthGate> {
           email: _signedInEmail(),
           onSignOut: _signOut,
           onRefreshAuthorization: () => _checkAdministrator(forceRefresh: true),
+          visitedDistrictCompletion: _visitedDistrictCompletion,
+          onVisitedDistrictSetup: _openVisitedDistrictSetup,
         );
       case _AuthGateView.error:
         return _AuthorizationMessage(

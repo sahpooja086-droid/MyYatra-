@@ -9,10 +9,14 @@ class DashboardScreen extends StatelessWidget {
     required this.onSignOut,
     this.email,
     this.onRefreshAuthorization,
+    this.visitedDistrictCompletion,
+    this.onVisitedDistrictSetup,
   });
 
   final VoidCallback onSignOut;
   final VoidCallback? onRefreshAuthorization;
+  final Stream<bool>? visitedDistrictCompletion;
+  final VoidCallback? onVisitedDistrictSetup;
 
   /// Shown as "Signed in as ..." when it is known.
   final String? email;
@@ -68,6 +72,28 @@ class DashboardScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 32),
+                  if (visitedDistrictCompletion != null)
+                    StreamBuilder<bool>(
+                      stream: visitedDistrictCompletion,
+                      builder: (context, completion) {
+                        if (completion.hasError) {
+                          return const Padding(
+                            padding: EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              'Could not check district setup. Refresh authorization to retry.',
+                              textAlign: TextAlign.center,
+                            ),
+                          );
+                        }
+                        if (completion.data != false) {
+                          return const SizedBox.shrink();
+                        }
+                        return TextButton(
+                          onPressed: onVisitedDistrictSetup,
+                          child: const Text('Set up visited districts'),
+                        );
+                      },
+                    ),
                   AuthPrimaryButton(
                     label: 'Sign out',
                     trailingIcon: Icons.logout,
