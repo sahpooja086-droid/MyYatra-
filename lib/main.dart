@@ -18,11 +18,14 @@ import 'screens/admin/place_management_screen.dart';
 import 'screens/auth/idle_timeout_gate.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/dashboard/dashboard_screen.dart';
+import 'screens/districts/district_detail_screen.dart';
+import 'screens/districts/district_map_screen.dart';
 import 'screens/onboarding/visited_districts_screen.dart';
 import 'services/admin_authorization_service.dart';
 import 'services/district_mutation_service.dart';
 import 'services/district_service.dart';
 import 'services/place_service.dart';
+import 'services/traveler_district_catalog.dart';
 import 'services/visited_district_setup_service.dart';
 
 const bool _enableEmulatorDistrictCrud = bool.fromEnvironment(
@@ -115,6 +118,7 @@ Future<void> main() async {
   PlaceService? placeService;
   Future<PlaceService?> Function()? verifiedPlaceMutations;
   VisitedDistrictSetupService? visitedDistrictSetup;
+  TravelerDistrictCatalog? travelerDistrictCatalog;
   if (_enableEmulatorDistrictCrud) {
     final firebaseApp = await Firebase.initializeApp(
       name: 'myyatra-demo-emulator',
@@ -130,6 +134,11 @@ Future<void> main() async {
 
     final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
     firestore.useFirestoreEmulator(emulatorHost, 8080);
+    travelerDistrictCatalog = TravelerDistrictCatalog(
+      auth: auth,
+      firestore: firestore,
+      allowVisitWrites: true,
+    );
     visitedDistrictSetup = VisitedDistrictSetupService(
       auth: auth,
       firestore: firestore,
@@ -171,14 +180,19 @@ Future<void> main() async {
       );
     }
     final firebaseApp = await Firebase.initializeApp(options: options);
+    final auth = FirebaseAuth.instanceFor(app: firebaseApp);
+    final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
+    travelerDistrictCatalog = TravelerDistrictCatalog(
+      auth: auth,
+      firestore: firestore,
+    );
     if (_useCloudFirebase) {
       if (firebaseApp.options.projectId != _cloudDebugProjectId) {
         throw StateError(
           'The Android Firebase app does not match $_cloudDebugProjectId.',
         );
       }
-      firebaseAuth = FirebaseAuth.instanceFor(app: firebaseApp);
-      final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
+      firebaseAuth = auth;
       districtService = DistrictService(
         repository: FirestoreDistrictRepository(firestore: firestore),
       );
@@ -210,6 +224,7 @@ Future<void> main() async {
       placesStreamFactory: placeService?.getPlaces,
       verifiedPlaceMutations: verifiedPlaceMutations,
       visitedDistrictSetup: visitedDistrictSetup,
+      travelerDistrictCatalog: travelerDistrictCatalog,
     ),
   );
 }
@@ -343,6 +358,7 @@ class MyApp extends StatelessWidget {
     this.placesStreamFactory,
     this.verifiedPlaceMutations,
     this.visitedDistrictSetup,
+    this.travelerDistrictCatalog,
   });
 
   final FirebaseAuth? firebaseAuth;
@@ -351,6 +367,7 @@ class MyApp extends StatelessWidget {
   final Stream<List<PlaceModel>> Function()? placesStreamFactory;
   final Future<PlaceService?> Function()? verifiedPlaceMutations;
   final VisitedDistrictSetupService? visitedDistrictSetup;
+  final TravelerDistrictCatalog? travelerDistrictCatalog;
 
   @override
   Widget build(BuildContext context) {
@@ -368,6 +385,7 @@ class MyApp extends StatelessWidget {
         placesStreamFactory: placesStreamFactory,
         verifiedPlaceMutations: verifiedPlaceMutations,
         visitedDistrictSetup: visitedDistrictSetup,
+        travelerDistrictCatalog: travelerDistrictCatalog,
       ),
     );
   }
@@ -394,6 +412,7 @@ class AuthGate extends StatefulWidget {
     this.placesStreamFactory,
     this.verifiedPlaceMutations,
     this.visitedDistrictSetup,
+    this.travelerDistrictCatalog,
     this.signOut,
     this.idleTimeout = defaultIdleTimeout,
   });
@@ -409,6 +428,7 @@ class AuthGate extends StatefulWidget {
   final Stream<List<PlaceModel>> Function()? placesStreamFactory;
   final Future<PlaceService?> Function()? verifiedPlaceMutations;
   final VisitedDistrictSetupService? visitedDistrictSetup;
+  final TravelerDistrictCatalog? travelerDistrictCatalog;
   final Future<void> Function()? signOut;
 
   /// How long nobody can touch the app before the user is signed out.
@@ -605,6 +625,38 @@ class _AuthGateState extends State<AuthGate> {
     );
   }
 
+  void _openDistrictMap() {
+    final catalog = widget.travelerDistrictCatalog;
+    if (catalog == null || _view != _AuthGateView.nonAdministrator) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (mapContext) => DistrictMapScreen(
+          watchDistricts: catalog.districts.getDistricts,
+          watchVisited: catalog.watchVisitedIds,
+          watchRecommendations: catalog.recommendations,
+          onOpenDistrict: (district) {
+            if (_view != _AuthGateView.nonAdministrator) return;
+            Navigator.of(mapContext).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => DistrictDetailScreen(
+                  district: district,
+                  watchDistrict: () =>
+                      catalog.districts.watchDistrict(district.id),
+                  watchPlaces: () =>
+                      catalog.places.getPlacesForDistrict(district.id),
+                  watchVisited: catalog.watchVisitedIds,
+                  onMarkVisited: catalog.allowVisitWrites
+                      ? () => catalog.markVisited(district.id)
+                      : null,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _buildScreen() {
     switch (_view) {
       case _AuthGateView.checking:
@@ -668,6 +720,9 @@ class _AuthGateState extends State<AuthGate> {
           onRefreshAuthorization: () => _checkAdministrator(forceRefresh: true),
           visitedDistrictCompletion: _visitedDistrictCompletion,
           onVisitedDistrictSetup: _openVisitedDistrictSetup,
+          onExploreDistricts: widget.travelerDistrictCatalog == null
+              ? null
+              : _openDistrictMap,
         );
       case _AuthGateView.error:
         return _AuthorizationMessage(

@@ -194,7 +194,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: maroon.withOpacity(0.15)),
+          borderSide: BorderSide(color: maroon.withValues(alpha: 0.15)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -268,7 +268,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       Card(
                         color: Colors.white,
                         elevation: 4,
-                        shadowColor: maroon.withOpacity(0.15),
+                        shadowColor: maroon.withValues(alpha: 0.15),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
                         ),

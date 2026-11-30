@@ -452,17 +452,21 @@ service cloud.firestore {
 
     // Personal travel records live under the owner's account document, so no
     // other user has a readable path to them.
-    function validOnboardingVisit(uid, visitId, data) {
-      let marker = /databases/$(database)/documents/users/$(uid)/onboarding/visitedDistricts;
+    function validDistrictOnlyVisit(visitId, data, prefix) {
       let expected = canonicalDistricts().get(data.get('districtName', ''), {});
       return data.keys().hasOnly(['districtId', 'districtName', 'visitedAt', 'createdAt', 'updatedAt'])
         && data.keys().hasAll(['districtId', 'districtName', 'visitedAt', 'createdAt', 'updatedAt'])
         && expected.keys().hasAll(['id'])
         && data.districtId == expected.id
-        && visitId == 'onboarding--' + expected.id
+        && visitId == prefix + expected.id
         && data.visitedAt == null
         && data.createdAt == request.time
-        && data.updatedAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function validOnboardingVisit(uid, visitId, data) {
+      let marker = /databases/$(database)/documents/users/$(uid)/onboarding/visitedDistricts;
+      return validDistrictOnlyVisit(visitId, data, 'onboarding--')
         && !exists(marker)
         && getAfter(marker).data.completedAt == request.time;
     }
@@ -479,8 +483,10 @@ service cloud.firestore {
       allow create: if isOwner(uid)
         && (visitId.matches('^onboarding--.*')
           ? validOnboardingVisit(uid, visitId, request.resource.data)
-          : validVisit(request.resource.data));
-      allow update: if isOwner(uid) && !visitId.matches('^onboarding--.*')
+          : (visitId.matches('^district--.*')
+            ? validDistrictOnlyVisit(visitId, request.resource.data, 'district--')
+            : validVisit(request.resource.data)));
+      allow update: if isOwner(uid) && !visitId.matches('^(onboarding|district)--.*')
         && validVisit(request.resource.data);
       allow delete: if isOwner(uid);
     }

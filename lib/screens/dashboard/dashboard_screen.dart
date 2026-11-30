@@ -11,12 +11,14 @@ class DashboardScreen extends StatelessWidget {
     this.onRefreshAuthorization,
     this.visitedDistrictCompletion,
     this.onVisitedDistrictSetup,
+    this.onExploreDistricts,
   });
 
   final VoidCallback onSignOut;
   final VoidCallback? onRefreshAuthorization;
   final Stream<bool>? visitedDistrictCompletion;
   final VoidCallback? onVisitedDistrictSetup;
+  final VoidCallback? onExploreDistricts;
 
   /// Shown as "Signed in as ..." when it is known.
   final String? email;
@@ -93,6 +95,11 @@ class DashboardScreen extends StatelessWidget {
                           child: const Text('Set up visited districts'),
                         );
                       },
+                    ),
+                  if (onExploreDistricts != null)
+                    TextButton(
+                      onPressed: onExploreDistricts,
+                      child: const Text('Explore district map'),
                     ),
                   AuthPrimaryButton(
                     label: 'Sign out',
