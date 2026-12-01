@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myyatra/data/nepal_district_boundaries.dart';
@@ -27,8 +29,8 @@ void main() {
   testWidgets(
     'the map offers district selection, status and detail navigation',
     (tester) async {
-      tester.view.physicalSize = const Size(800, 1000);
-      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       String? opened;
@@ -45,7 +47,10 @@ void main() {
       final boundaries = (await tester.runAsync(NepalDistrictBoundaries.load))!;
       await tester.pumpAndSettle();
       expect(find.byType(InteractiveViewer), findsOneWidget);
-      expect(find.text('Both'), findsOneWidget);
+      expect(find.text('1 of 77 districts visited'), findsOneWidget);
+      for (final label in ['Visited', 'Recommended', 'Unexplored']) {
+        expect(find.text(label), findsOneWidget);
+      }
       final map = tester.getRect(find.byType(InteractiveViewer));
       final transform = tester
           .widget<InteractiveViewer>(find.byType(InteractiveViewer))
@@ -94,6 +99,8 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final district = NepalDistrictDirectory.byId('kaski')!;
+      final visits = StreamController<Set<String>>();
+      addTearDown(visits.close);
       var saves = 0;
       await tester.pumpWidget(
         MaterialApp(
@@ -106,7 +113,7 @@ void main() {
                 province: district.province,
                 description: 'Walk beside the lake.',
                 experienceTypes: const ['Nature'],
-                updatedAt: DateTime(2026, 10, 1),
+                estimatedCostUpdatedAt: DateTime(2026, 10, 1),
                 travelDetails: const {
                   'estimatedCost': '1,000 to 2,000',
                   'transportNotes': 'Local bus',
@@ -115,17 +122,19 @@ void main() {
               ),
             ),
             watchPlaces: () => Stream.value(const []),
-            watchVisited: () => Stream.value(const {}),
+            watchVisited: () => visits.stream,
             onMarkVisited: () async {
               saves++;
+              visits.add({'kaski'});
             },
           ),
         ),
       );
+      visits.add({});
       await tester.pumpAndSettle();
       expect(find.text('Walk beside the lake.'), findsOneWidget);
       expect(find.text('Nature'), findsOneWidget);
-      expect(find.textContaining('Catalog updated'), findsOneWidget);
+      expect(find.textContaining('Cost updated'), findsOneWidget);
       expect(find.text('Local bus'), findsOneWidget);
       expect(find.text('Festival in October'), findsOneWidget);
       expect(find.text('Local food'), findsNothing);
@@ -134,6 +143,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(saves, 1);
       expect(find.text('Visited'), findsOneWidget);
+      visits.add({});
+      await tester.pumpAndSettle();
+      expect(find.text('Mark as visited'), findsOneWidget);
     },
   );
 }

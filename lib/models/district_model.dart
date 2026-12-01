@@ -7,6 +7,7 @@ class DistrictModel {
   final String description;
   final List<String> experienceTypes;
   final DateTime? updatedAt;
+  final DateTime? estimatedCostUpdatedAt;
   final Map<String, String> travelDetails;
   final bool? lessExplored;
   final Map<String, dynamic> research;
@@ -30,6 +31,7 @@ class DistrictModel {
     required this.description,
     required this.experienceTypes,
     this.updatedAt,
+    this.estimatedCostUpdatedAt,
     this.travelDetails = const {},
     this.lessExplored,
     this.research = const {},
@@ -70,6 +72,11 @@ class DistrictModel {
           ? Map.unmodifiable(values['research'] as Map<String, dynamic>)
           : const {},
       updatedAt: switch (rawUpdatedAt) {
+        Timestamp timestamp => timestamp.toDate(),
+        DateTime dateTime => dateTime,
+        _ => null,
+      },
+      estimatedCostUpdatedAt: switch (values['estimatedCostUpdatedAt']) {
         Timestamp timestamp => timestamp.toDate(),
         DateTime dateTime => dateTime,
         _ => null,

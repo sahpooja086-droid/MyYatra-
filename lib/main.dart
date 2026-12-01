@@ -185,6 +185,7 @@ Future<void> main() async {
     travelerDistrictCatalog = TravelerDistrictCatalog(
       auth: auth,
       firestore: firestore,
+      allowVisitWrites: firebaseApp.options.projectId == _cloudDebugProjectId,
     );
     if (_useCloudFirebase) {
       if (firebaseApp.options.projectId != _cloudDebugProjectId) {

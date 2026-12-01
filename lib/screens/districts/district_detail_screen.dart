@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/nepal_district_directory.dart';
@@ -30,7 +31,6 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
   late var _places = widget.watchPlaces();
   late var _visited = widget.watchVisited();
   bool _saving = false;
-  bool _marked = false;
 
   Future<void> _markVisited() async {
     final save = widget.onMarkVisited;
@@ -38,12 +38,15 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
     setState(() => _saving = true);
     try {
       await save();
-      if (mounted) setState(() => _marked = true);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not record the visit. Try again.'),
+          SnackBar(
+            content: Text(
+              error is FirebaseException && error.code == 'permission-denied'
+                  ? 'Your account does not have permission to record this visit.'
+                  : 'Could not record the visit. Try again.',
+            ),
           ),
         );
       }
@@ -85,7 +88,7 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
               if (!snapshot.hasData) {
                 return const Text('Checking visit status…');
               }
-              if (_marked || snapshot.data!.contains(district.id)) {
+              if (snapshot.data!.contains(district.id)) {
                 return const Text(
                   'Visited',
                   style: TextStyle(
@@ -126,9 +129,10 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
               final item = snapshot.data;
               final details = item?.travelDetails ?? const <String, String>{};
               final cost = details['estimatedCost'];
-              final updated = item?.updatedAt;
+              final updated = item?.estimatedCostUpdatedAt;
+              final hasCost = cost?.trim().isNotEmpty == true;
               return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _DistrictFact(title: 'About', value: item?.description),
                   _DistrictFact(
@@ -141,9 +145,11 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
                   ),
                   _DistrictFact(
                     title: 'Estimated cost range (NPR)',
-                    value: cost,
-                    note: cost?.trim().isNotEmpty == true && updated != null
-                        ? 'Catalog updated ${MaterialLocalizations.of(context).formatMediumDate(updated.toLocal())}'
+                    value: updated == null ? null : cost,
+                    note: hasCost
+                        ? updated == null
+                              ? 'Cost update date unavailable'
+                              : 'Cost updated ${MaterialLocalizations.of(context).formatMediumDate(updated.toLocal())}'
                         : null,
                   ),
                   _DistrictFact(
@@ -172,14 +178,16 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
               }
               final places = snapshot.data;
               if (places == null) return const Text('Loading places…');
-              if (places.isEmpty) return const SizedBox.shrink();
               return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
                     'Places to visit',
                     style: authHeadingStyle(fontSize: 22),
                   ),
+                  const SizedBox(height: 8),
+                  if (places.isEmpty)
+                    const Text('No places are listed for this district yet.'),
                   for (final place in places)
                     _DistrictFact(title: place.name, value: place.description),
                 ],
@@ -200,7 +208,7 @@ class DistrictCultureDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (details['festivals']?.trim().isNotEmpty == true)
         _DistrictFact(title: 'Local festivals', value: details['festivals']),
@@ -218,27 +226,31 @@ class _DistrictFact extends StatelessWidget {
   final String? note;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 18),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: AuthPalette.maroon,
-            fontWeight: FontWeight.bold,
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(bottom: 12),
+    color: Colors.white,
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: AuthPalette.maroon,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value?.trim().isNotEmpty == true
-              ? value!
-              : DistrictModel.unavailableInformation,
-        ),
-        if (note != null)
-          Text(note!, style: const TextStyle(color: AuthPalette.mutedText)),
-      ],
+          const SizedBox(height: 4),
+          Text(
+            value?.trim().isNotEmpty == true
+                ? value!
+                : DistrictModel.unavailableInformation,
+          ),
+          if (note != null)
+            Text(note!, style: const TextStyle(color: AuthPalette.mutedText)),
+        ],
+      ),
     ),
   );
 }

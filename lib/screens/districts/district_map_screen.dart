@@ -26,9 +26,8 @@ class DistrictMapScreen extends StatefulWidget {
 
 class _DistrictMapScreenState extends State<DistrictMapScreen> {
   static const _unmarked = Color(0xFFEADCCE);
-  static const _visitedColor = Color(0xFF287B69);
-  static const _recommendedColor = AuthPalette.maroon;
-  static const _both = Color(0xFF724586);
+  static const _visitedColor = AuthPalette.maroon;
+  static const _recommendedColor = Color(0xFFE4B548);
 
   final _transform = TransformationController();
   late final _districts = [...NepalDistrictDirectory.districts]
@@ -72,16 +71,26 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
             builder: (context, recommendations) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (visited.hasData && !visited.hasError)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      '${visited.data!.length} of ${_districts.length} districts visited',
+                      style: const TextStyle(
+                        color: AuthPalette.maroon,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 _buildMap(visited.data ?? {}, recommendations.data ?? {}),
                 const SizedBox(height: 8),
                 const Wrap(
                   spacing: 14,
                   runSpacing: 8,
                   children: [
-                    _Legend(_unmarked, 'Unmarked'),
                     _Legend(_visitedColor, 'Visited'),
                     _Legend(_recommendedColor, 'Recommended'),
-                    _Legend(_both, 'Both'),
+                    _Legend(_unmarked, 'Unexplored'),
                   ],
                 ),
                 if (visited.hasError)
@@ -119,6 +128,7 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
                 if (_selected case final district?)
                   _buildSummary(
                     district,
+                    visited.data?.contains(district.id) == true,
                     recommendations.data?.contains(district.id) == true,
                   ),
               ],
@@ -197,15 +207,11 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
                             selected: _selected?.id,
                             colors: {
                               for (final id in _paths.keys)
-                                id: switch ((
-                                  visited.contains(id),
-                                  recommended.contains(id),
-                                )) {
-                                  (true, true) => _both,
-                                  (true, false) => _visitedColor,
-                                  (false, true) => _recommendedColor,
-                                  _ => _unmarked,
-                                },
+                                id: visited.contains(id)
+                                    ? _visitedColor
+                                    : recommended.contains(id)
+                                    ? _recommendedColor
+                                    : _unmarked,
                             },
                           ),
                         ),
@@ -221,8 +227,13 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
     ),
   );
 
-  Widget _buildSummary(NepalDistrict district, bool recommended) => Card(
+  Widget _buildSummary(
+    NepalDistrict district,
+    bool visited,
+    bool recommended,
+  ) => Card(
     margin: const EdgeInsets.only(top: 12),
+    color: Colors.white,
     child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -230,6 +241,19 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
         children: [
           Text(district.name, style: authHeadingStyle(fontSize: 22)),
           Text(district.province),
+          if (visited || recommended)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 12,
+                children: [
+                  if (visited) const _Legend(_visitedColor, 'Visited'),
+                  if (recommended)
+                    const _Legend(_recommendedColor, 'Recommended'),
+                ],
+              ),
+            ),
+          const SizedBox(height: 8),
           StreamBuilder<List<DistrictModel>>(
             stream: _catalog,
             builder: (context, snapshot) {
@@ -239,6 +263,9 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
                       setState(() => _catalog = widget.watchDistricts()),
                   child: const Text('Summary unavailable. Retry'),
                 );
+              }
+              if (!snapshot.hasData) {
+                return const LinearProgressIndicator();
               }
               final item = snapshot.data
                   ?.where((d) => d.id == district.id)
@@ -266,9 +293,21 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
               );
             },
           ),
-          TextButton(
-            onPressed: () => widget.onOpenDistrict(district),
-            child: const Text('View district page'),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AuthPalette.maroon,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: () => widget.onOpenDistrict(district),
+              child: const Text(
+                'View district page',
+                textAlign: TextAlign.center,
+              ),
+            ),
           ),
         ],
       ),
@@ -311,8 +350,8 @@ class _DistrictPainter extends CustomPainter {
       ..strokeWidth = 0.65;
     for (final entry in paths.entries) {
       final color = colors[entry.key]!;
-      canvas.drawPath(entry.value, fill..color = color.withValues(alpha: 0.35));
-      canvas.drawPath(entry.value, border..color = color);
+      canvas.drawPath(entry.value, fill..color = color);
+      canvas.drawPath(entry.value, border);
     }
     final outline = paths[selected];
     if (outline != null) {
