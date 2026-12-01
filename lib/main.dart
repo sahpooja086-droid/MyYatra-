@@ -27,6 +27,7 @@ import 'services/district_service.dart';
 import 'services/place_service.dart';
 import 'services/traveler_district_catalog.dart';
 import 'services/visited_district_setup_service.dart';
+import 'widgets/myyatra_logo.dart';
 
 const bool _enableEmulatorDistrictCrud = bool.fromEnvironment(
   'MYYATRA_ENABLE_EMULATOR_DISTRICT_CRUD',
@@ -185,6 +186,7 @@ Future<void> main() async {
     travelerDistrictCatalog = TravelerDistrictCatalog(
       auth: auth,
       firestore: firestore,
+      allowVisitWrites: firebaseApp.options.projectId == _cloudDebugProjectId,
     );
     if (_useCloudFirebase) {
       if (firebaseApp.options.projectId != _cloudDebugProjectId) {
@@ -374,6 +376,10 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'MyYatra',
       debugShowCheckedModeBanner: false,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark,
+        child: child!,
+      ),
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8E2442)),
         useMaterial3: true,
@@ -667,6 +673,8 @@ class _AuthGateState extends State<AuthGate> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                const MyYatraLogo(size: MyYatraLogoSize.medium),
+                const SizedBox(height: 24),
                 const CircularProgressIndicator(color: maroon),
                 const SizedBox(height: 16),
                 Text(

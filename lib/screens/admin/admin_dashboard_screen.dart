@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/myyatra_logo.dart';
 import '../auth/auth_widgets.dart';
 
 class AdminDashboardScreen extends StatelessWidget {
@@ -39,7 +40,7 @@ class AdminDashboardScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: AuthBrandHeader()),
+                  const Center(child: MyYatraLogo()),
                   const SizedBox(height: 32),
                   AuthPrimaryButton(
                     label: 'Manage Districts',

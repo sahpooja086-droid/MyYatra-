@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/myyatra_logo.dart';
 import 'auth_widgets.dart';
 
 /// Signature of the function that sends the reset email.
@@ -150,7 +151,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Center(child: AuthBrandHeader(size: 84, showTagline: false)),
+          const Center(child: MyYatraLogo(size: MyYatraLogoSize.medium)),
           const SizedBox(height: 28),
           Text('Forgot your password?', style: authHeadingStyle(fontSize: 30)),
           const SizedBox(height: 10),

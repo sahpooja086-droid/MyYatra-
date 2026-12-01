@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../data/nepal_district_directory.dart';
+import '../../widgets/myyatra_logo.dart';
 import '../auth/auth_widgets.dart';
 
 class VisitedDistrictsScreen extends StatefulWidget {
@@ -67,7 +68,13 @@ class _VisitedDistrictsScreenState extends State<VisitedDistrictsScreen> {
     return Scaffold(
       backgroundColor: AuthPalette.cream,
       appBar: AppBar(
-        title: const Text('Set up MyYatra'),
+        title: const Row(
+          children: [
+            MyYatraLogo(size: MyYatraLogoSize.compact, decorative: true),
+            SizedBox(width: 10),
+            Flexible(child: Text('Set up MyYatra')),
+          ],
+        ),
         backgroundColor: AuthPalette.maroon,
         foregroundColor: Colors.white,
       ),

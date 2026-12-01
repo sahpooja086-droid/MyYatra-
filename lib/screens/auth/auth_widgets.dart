@@ -92,62 +92,6 @@ class AuthFieldLabel extends StatelessWidget {
   }
 }
 
-/// MyYatra logo badge, with the optional tagline underneath.
-///
-/// It tries to load `assets/images/logo.png`. If that file has not been added
-/// to the project yet, it shows the existing Explore icon instead, so the
-/// screen works either way.
-class AuthBrandHeader extends StatelessWidget {
-  const AuthBrandHeader({super.key, this.size = 96, this.showTagline = true});
-
-  final double size;
-  final bool showTagline;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Semantics(
-          label: 'MyYatra logo',
-          image: true,
-          child: Container(
-            width: size,
-            height: size,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: AuthPalette.logoBackground,
-              borderRadius: BorderRadius.circular(size * 0.27),
-            ),
-            child: Image.asset(
-              'assets/images/logo.png',
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Icon(
-                Icons.explore,
-                color: AuthPalette.maroon,
-                size: size * 0.5,
-              ),
-            ),
-          ),
-        ),
-        if (showTagline) ...[
-          const SizedBox(height: 14),
-          const Text(
-            'YOUR NEXT CHAPTER STARTS HERE',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AuthPalette.maroon,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
 /// Soft red box used to show an error message above a button.
 class AuthErrorBanner extends StatelessWidget {
   const AuthErrorBanner({super.key, required this.message});

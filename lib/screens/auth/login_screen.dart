@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/myyatra_logo.dart';
 import 'auth_widgets.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
@@ -144,7 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Center(child: AuthBrandHeader()),
+                    const Center(child: MyYatraLogo()),
                     const SizedBox(height: 28),
                     Text('Welcome back.', style: authHeadingStyle()),
                     const SizedBox(height: 10),

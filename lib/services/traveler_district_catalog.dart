@@ -28,12 +28,15 @@ class TravelerDistrictCatalog {
       );
     }
     if (allowVisitWrites &&
+        firestore.app.options.projectId != 'myyatra-8ebf0' &&
         (!RegExp(r'^demo-myyatra(?:-[a-z0-9-]+)?$')
                 .hasMatch(firestore.app.options.projectId) ||
             firestore.settings.sslEnabled != false ||
             !RegExp(r'^(127\.0\.0\.1|localhost|10\.0\.2\.2|::1|\[::1\]):\d+$')
                 .hasMatch(firestore.settings.host ?? ''))) {
-      throw ArgumentError('District visit writes require the demo emulator.');
+      throw ArgumentError(
+        'District visit writes require MyYatra Firebase or the local demo.',
+      );
     }
   }
 
@@ -44,9 +47,9 @@ class TravelerDistrictCatalog {
   final bool allowVisitWrites;
   final Stream<Set<String>> Function()? recommendations;
 
-  Stream<Set<String>> watchVisitedIds() {
+  Stream<Set<String>> watchVisitedIds() async* {
     final uid = _requireUid();
-    return _firestore
+    yield* _firestore
         .collection('users/$uid/visits')
         .snapshots()
         .map(
