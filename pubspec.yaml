@@ -61,9 +61,10 @@ flutter:
   uses-material-design: true
   assets:
     - firestore.rules
+    - assets/images/myyatra_logo.png
+    - assets/images/myyatra_symbol.png
     - assets/maps/nepal_district_boundaries.json
     - assets/maps/LICENSE.nepal-geojson
-#    - assets/images/
 
 
 

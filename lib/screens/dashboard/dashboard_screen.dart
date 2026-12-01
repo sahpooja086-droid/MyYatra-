@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/myyatra_logo.dart';
 import '../auth/auth_widgets.dart';
 
 /// The simplest possible home screen for a signed-in user.
@@ -42,10 +43,8 @@ class DashboardScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
-                    Icons.explore,
-                    color: AuthPalette.maroon,
-                    size: 64,
+                  const Center(
+                    child: MyYatraLogo(size: MyYatraLogoSize.medium),
                   ),
                   const SizedBox(height: 16),
                   Text(
