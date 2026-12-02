@@ -18,10 +18,16 @@ import 'screens/admin/place_management_screen.dart';
 import 'screens/auth/idle_timeout_gate.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/dashboard/dashboard_screen.dart';
+import 'screens/districts/district_detail_screen.dart';
+import 'screens/districts/district_map_screen.dart';
+import 'screens/onboarding/visited_districts_screen.dart';
 import 'services/admin_authorization_service.dart';
 import 'services/district_mutation_service.dart';
 import 'services/district_service.dart';
 import 'services/place_service.dart';
+import 'services/traveler_district_catalog.dart';
+import 'services/visited_district_setup_service.dart';
+import 'widgets/myyatra_logo.dart';
 
 const bool _enableEmulatorDistrictCrud = bool.fromEnvironment(
   'MYYATRA_ENABLE_EMULATOR_DISTRICT_CRUD',
@@ -112,6 +118,8 @@ Future<void> main() async {
   DistrictMutationService? districtMutationService;
   PlaceService? placeService;
   Future<PlaceService?> Function()? verifiedPlaceMutations;
+  VisitedDistrictSetupService? visitedDistrictSetup;
+  TravelerDistrictCatalog? travelerDistrictCatalog;
   if (_enableEmulatorDistrictCrud) {
     final firebaseApp = await Firebase.initializeApp(
       name: 'myyatra-demo-emulator',
@@ -127,6 +135,15 @@ Future<void> main() async {
 
     final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
     firestore.useFirestoreEmulator(emulatorHost, 8080);
+    travelerDistrictCatalog = TravelerDistrictCatalog(
+      auth: auth,
+      firestore: firestore,
+      allowVisitWrites: true,
+    );
+    visitedDistrictSetup = VisitedDistrictSetupService(
+      auth: auth,
+      firestore: firestore,
+    );
     debugPrint(
       'MyYatra Firebase project: $_emulatorProjectId. '
       'Local Auth: $emulatorHost:9099. Local Firestore: $emulatorHost:8080.',
@@ -164,14 +181,20 @@ Future<void> main() async {
       );
     }
     final firebaseApp = await Firebase.initializeApp(options: options);
+    final auth = FirebaseAuth.instanceFor(app: firebaseApp);
+    final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
+    travelerDistrictCatalog = TravelerDistrictCatalog(
+      auth: auth,
+      firestore: firestore,
+      allowVisitWrites: firebaseApp.options.projectId == _cloudDebugProjectId,
+    );
     if (_useCloudFirebase) {
       if (firebaseApp.options.projectId != _cloudDebugProjectId) {
         throw StateError(
           'The Android Firebase app does not match $_cloudDebugProjectId.',
         );
       }
-      firebaseAuth = FirebaseAuth.instanceFor(app: firebaseApp);
-      final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
+      firebaseAuth = auth;
       districtService = DistrictService(
         repository: FirestoreDistrictRepository(firestore: firestore),
       );
@@ -202,6 +225,8 @@ Future<void> main() async {
       districtMutationService: districtMutationService,
       placesStreamFactory: placeService?.getPlaces,
       verifiedPlaceMutations: verifiedPlaceMutations,
+      visitedDistrictSetup: visitedDistrictSetup,
+      travelerDistrictCatalog: travelerDistrictCatalog,
     ),
   );
 }
@@ -334,6 +359,8 @@ class MyApp extends StatelessWidget {
     this.districtMutationService,
     this.placesStreamFactory,
     this.verifiedPlaceMutations,
+    this.visitedDistrictSetup,
+    this.travelerDistrictCatalog,
   });
 
   final FirebaseAuth? firebaseAuth;
@@ -341,12 +368,18 @@ class MyApp extends StatelessWidget {
   final DistrictMutationService? districtMutationService;
   final Stream<List<PlaceModel>> Function()? placesStreamFactory;
   final Future<PlaceService?> Function()? verifiedPlaceMutations;
+  final VisitedDistrictSetupService? visitedDistrictSetup;
+  final TravelerDistrictCatalog? travelerDistrictCatalog;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'MyYatra',
       debugShowCheckedModeBanner: false,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark,
+        child: child!,
+      ),
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8E2442)),
         useMaterial3: true,
@@ -357,6 +390,8 @@ class MyApp extends StatelessWidget {
         districtMutationService: districtMutationService,
         placesStreamFactory: placesStreamFactory,
         verifiedPlaceMutations: verifiedPlaceMutations,
+        visitedDistrictSetup: visitedDistrictSetup,
+        travelerDistrictCatalog: travelerDistrictCatalog,
       ),
     );
   }
@@ -382,6 +417,8 @@ class AuthGate extends StatefulWidget {
     this.districtMutationService,
     this.placesStreamFactory,
     this.verifiedPlaceMutations,
+    this.visitedDistrictSetup,
+    this.travelerDistrictCatalog,
     this.signOut,
     this.idleTimeout = defaultIdleTimeout,
   });
@@ -396,6 +433,8 @@ class AuthGate extends StatefulWidget {
   final DistrictMutationService? districtMutationService;
   final Stream<List<PlaceModel>> Function()? placesStreamFactory;
   final Future<PlaceService?> Function()? verifiedPlaceMutations;
+  final VisitedDistrictSetupService? visitedDistrictSetup;
+  final TravelerDistrictCatalog? travelerDistrictCatalog;
   final Future<void> Function()? signOut;
 
   /// How long nobody can touch the app before the user is signed out.
@@ -416,6 +455,7 @@ class _AuthGateState extends State<AuthGate> {
   bool _hasAuthenticatedUser = false;
   int _requestId = 0;
   PlaceService? _placeMutations;
+  Stream<bool>? _visitedDistrictCompletion;
   bool _signedOutForInactivity = false;
 
   @override
@@ -477,6 +517,8 @@ class _AuthGateState extends State<AuthGate> {
           : null;
       if (!mounted || requestId != _requestId) return;
       if (!isAdministrator) {
+        _visitedDistrictCompletion = widget.visitedDistrictSetup
+            ?.watchCompletion();
         _showAccessScreen(_AuthGateView.nonAdministrator);
         return;
       }
@@ -493,6 +535,9 @@ class _AuthGateState extends State<AuthGate> {
   void _showAccessScreen(_AuthGateView view, {bool closeRoutes = true}) {
     setState(() {
       _placeMutations = null;
+      if (view != _AuthGateView.nonAdministrator) {
+        _visitedDistrictCompletion = null;
+      }
       _view = view;
     });
     if (closeRoutes) {
@@ -563,6 +608,61 @@ class _AuthGateState extends State<AuthGate> {
         .push<void>(MaterialPageRoute<void>(builder: (_) => buildScreen()));
   }
 
+  void _openVisitedDistrictSetup() {
+    final setup = widget.visitedDistrictSetup;
+    if (setup == null || _view != _AuthGateView.nonAdministrator) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (routeContext) {
+          Future<void> finish(Set<String> ids) async {
+            await setup.complete(ids);
+            if (routeContext.mounted &&
+                ModalRoute.of(routeContext)?.isCurrent == true) {
+              Navigator.of(routeContext).pop();
+            }
+          }
+
+          return VisitedDistrictsScreen(
+            onSkip: () => finish(const {}),
+            onFinish: finish,
+          );
+        },
+      ),
+    );
+  }
+
+  void _openDistrictMap() {
+    final catalog = widget.travelerDistrictCatalog;
+    if (catalog == null || _view != _AuthGateView.nonAdministrator) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (mapContext) => DistrictMapScreen(
+          watchDistricts: catalog.districts.getDistricts,
+          watchVisited: catalog.watchVisitedIds,
+          watchRecommendations: catalog.recommendations,
+          onOpenDistrict: (district) {
+            if (_view != _AuthGateView.nonAdministrator) return;
+            Navigator.of(mapContext).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => DistrictDetailScreen(
+                  district: district,
+                  watchDistrict: () =>
+                      catalog.districts.watchDistrict(district.id),
+                  watchPlaces: () =>
+                      catalog.places.getPlacesForDistrict(district.id),
+                  watchVisited: catalog.watchVisitedIds,
+                  onMarkVisited: catalog.allowVisitWrites
+                      ? () => catalog.markVisited(district.id)
+                      : null,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _buildScreen() {
     switch (_view) {
       case _AuthGateView.checking:
@@ -573,6 +673,8 @@ class _AuthGateState extends State<AuthGate> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                const MyYatraLogo(size: MyYatraLogoSize.medium),
+                const SizedBox(height: 24),
                 const CircularProgressIndicator(color: maroon),
                 const SizedBox(height: 16),
                 Text(
@@ -624,6 +726,11 @@ class _AuthGateState extends State<AuthGate> {
           email: _signedInEmail(),
           onSignOut: _signOut,
           onRefreshAuthorization: () => _checkAdministrator(forceRefresh: true),
+          visitedDistrictCompletion: _visitedDistrictCompletion,
+          onVisitedDistrictSetup: _openVisitedDistrictSetup,
+          onExploreDistricts: widget.travelerDistrictCatalog == null
+              ? null
+              : _openDistrictMap,
         );
       case _AuthGateView.error:
         return _AuthorizationMessage(

@@ -15,6 +15,10 @@ import {
   doc,
   getDoc,
   getDocs,
+  orderBy,
+  query,
+  runTransaction,
+  serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
@@ -48,6 +52,113 @@ beforeEach(async () => {
       initialized: true,
     });
   });
+});
+
+test('district pages can record a canonical undated visit for the owner only', async () => {
+  const owner = testEnvironment.authenticatedContext('traveler').firestore();
+  const other = testEnvironment.authenticatedContext('other').firestore();
+  const anonymous = testEnvironment.unauthenticatedContext().firestore();
+  const path = ['users', 'traveler', 'visits', 'district--kaski'];
+  const visit = () => ({
+    districtId: 'kaski',
+    districtName: 'Kaski',
+    visitedAt: null,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  await assertFails(setDoc(doc(other, ...path), visit()));
+  await assertFails(setDoc(doc(anonymous, ...path), visit()));
+  await assertFails(setDoc(doc(owner, ...path), { ...visit(), districtName: 'Chitwan' }));
+  await assertFails(setDoc(doc(owner, ...path), { ...visit(), visitedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(owner, ...path), visit()));
+  const saved = await assertSucceeds(getDoc(doc(owner, ...path)));
+  assert.equal(saved.data().visitedAt, null);
+  assert.equal(saved.data().districtId, 'kaski');
+  await assertFails(setDoc(doc(owner, ...path), visit()));
+  await assertFails(getDoc(doc(other, ...path)));
+  const marker = await assertSucceeds(
+    getDoc(doc(owner, 'users', 'traveler', 'onboarding', 'visitedDistricts')),
+  );
+  assert.equal(marker.exists(), false);
+});
+
+function onboardingWrite(context, uid, districts) {
+  const db = context.firestore();
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'users', uid, 'onboarding', 'visitedDistricts'), {
+    completedAt: serverTimestamp(),
+  });
+  for (const district of districts) {
+    batch.set(doc(db, 'users', uid, 'visits', 'onboarding--' + district.id), {
+      districtId: district.id, districtName: district.name, visitedAt: null,
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    });
+  }
+  return batch.commit();
+}
+
+test('onboarding saves all 77 undated visits atomically and ordered history includes them', async () => {
+  const context = testEnvironment.authenticatedContext('traveler');
+  const db = context.firestore();
+  const districts = JSON.parse(readFileSync(new URL('./district-content-review.json', import.meta.url), 'utf8'));
+  await assertSucceeds(onboardingWrite(context, 'traveler', districts));
+  const visits = await getDocs(query(collection(db, 'users', 'traveler', 'visits'), orderBy('visitedAt', 'desc')));
+  assert.equal(visits.size, 77);
+  assert.equal(new Set(visits.docs.map(visit => visit.get('districtId'))).size, 77);
+  assert.ok(visits.docs.every(visit => visit.get('visitedAt') === null &&
+    visit.get('createdAt') instanceof Timestamp && visit.get('rating') === undefined));
+  await assertFails(onboardingWrite(context, 'traveler', districts.slice(0, 1)));
+});
+
+test('onboarding is owner-only and an invalid visit leaves setup incomplete', async () => {
+  const owner = testEnvironment.authenticatedContext('traveler');
+  const other = testEnvironment.authenticatedContext('another');
+  const anonymous = testEnvironment.unauthenticatedContext();
+  const path = ['users', 'traveler', 'onboarding', 'visitedDistricts'];
+  const kaski = { id: 'kaski', name: 'Kaski' };
+  await assertFails(onboardingWrite(owner, 'traveler', [kaski, {id: 'invalid', name: 'Invalid'}]));
+  assert.equal((await getDoc(doc(owner.firestore(), ...path))).exists(), false);
+  assert.equal((await getDocs(collection(owner.firestore(), 'users', 'traveler', 'visits'))).size, 0);
+  await assertFails(onboardingWrite(other, 'traveler', [kaski]));
+  await assertFails(onboardingWrite(anonymous, 'traveler', []));
+  await assertFails(setDoc(doc(owner.firestore(), 'users', 'traveler', 'visits', 'onboarding--kaski'), {
+    districtId: 'kaski', districtName: 'Kaski', visitedAt: null,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(onboardingWrite(owner, 'traveler', []));
+  assert.equal((await getDocs(collection(owner.firestore(), 'users', 'traveler', 'visits'))).size, 0);
+  await assertFails(getDoc(doc(other.firestore(), ...path)));
+});
+
+test('concurrent setup transactions finish once and retain dated visits', async () => {
+  const db = testEnvironment.authenticatedContext('traveler').firestore();
+  const marker = doc(db, 'users', 'traveler', 'onboarding', 'visitedDistricts');
+  const visits = collection(db, 'users', 'traveler', 'visits');
+  const dated = {
+    districtId: 'kaski', placeId: 'kaski--sarangkot', placeName: 'Sarangkot',
+    notes: '', rating: 4, visitedAt: Timestamp.fromMillis(1700000000000),
+    createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
+  };
+  await assertSucceeds(setDoc(doc(visits, 'existing-visit'), dated));
+  const save = async () => runTransaction(db, async (tx) => {
+    if ((await tx.get(marker)).exists()) return false;
+    tx.set(doc(visits, 'onboarding--kaski'), {
+      districtId: 'kaski', districtName: 'Kaski', visitedAt: null,
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    });
+    tx.set(marker, { completedAt: serverTimestamp() });
+    return true;
+  }).catch(async (error) => {
+    if (error.code === 'permission-denied' && (await getDoc(marker)).exists()) return false;
+    throw error;
+  });
+  const commits = await Promise.all([save(), save()]);
+  assert.equal(commits.filter(Boolean).length, 1);
+  assert.equal(await save(), false);
+  const history = await getDocs(query(visits, orderBy('visitedAt', 'desc')));
+  assert.deepEqual(history.docs.map((visit) => visit.id), ['existing-visit', 'onboarding--kaski']);
+  assert.equal(history.docs[0].get('visitedAt').toMillis(), dated.visitedAt.toMillis());
+  assert.equal(new Set(history.docs.map((visit) => visit.get('districtId'))).size, 1);
 });
 
 test('unauthenticated users can read public districts', async () => {

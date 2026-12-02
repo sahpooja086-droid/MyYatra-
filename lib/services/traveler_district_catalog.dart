@@ -1,0 +1,95 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../data/nepal_district_directory.dart';
+import '../models/visit_model.dart';
+import 'district_service.dart';
+import 'place_service.dart';
+
+/// Shares the published catalog and the existing owner-private visit collection.
+class TravelerDistrictCatalog {
+  TravelerDistrictCatalog({
+    required FirebaseAuth auth,
+    required FirebaseFirestore firestore,
+    this.allowVisitWrites = false,
+    this.recommendations,
+  }) : _auth = auth,
+       _firestore = firestore,
+       districts = DistrictService(
+         repository: FirestoreDistrictRepository(firestore: firestore),
+       ),
+       places = PlaceService(
+         repository: FirestorePlaceRepository(firestore: firestore),
+       ) {
+    if (auth.app.name != firestore.app.name ||
+        auth.app.options.projectId != firestore.app.options.projectId) {
+      throw ArgumentError(
+        'District catalog Auth and Firestore must share an app.',
+      );
+    }
+    if (allowVisitWrites &&
+        firestore.app.options.projectId != 'myyatra-8ebf0' &&
+        (!RegExp(r'^demo-myyatra(?:-[a-z0-9-]+)?$')
+                .hasMatch(firestore.app.options.projectId) ||
+            firestore.settings.sslEnabled != false ||
+            !RegExp(r'^(127\.0\.0\.1|localhost|10\.0\.2\.2|::1|\[::1\]):\d+$')
+                .hasMatch(firestore.settings.host ?? ''))) {
+      throw ArgumentError(
+        'District visit writes require MyYatra Firebase or the local demo.',
+      );
+    }
+  }
+
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
+  final DistrictService districts;
+  final PlaceService places;
+  final bool allowVisitWrites;
+  final Stream<Set<String>> Function()? recommendations;
+
+  Stream<Set<String>> watchVisitedIds() async* {
+    final uid = _requireUid();
+    yield* _firestore
+        .collection('users/$uid/visits')
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map((document) => document.data()['districtId'])
+              .whereType<String>()
+              .where((id) => NepalDistrictDirectory.byId(id) != null)
+              .toSet(),
+        );
+  }
+
+  Future<void> markVisited(String districtId) async {
+    if (!allowVisitWrites) {
+      throw StateError('District visit recording is unavailable.');
+    }
+    final uid = _requireUid();
+    final district = NepalDistrictDirectory.byId(districtId);
+    if (district == null) throw ArgumentError('Select a canonical district.');
+    final visit = VisitModel.fromDistrictPage(district);
+    final document = _firestore.doc('users/$uid/visits/${visit.id}');
+    try {
+      await _firestore.runTransaction<void>((transaction) async {
+        final saved = await transaction.get(document);
+        if (_requireUid() != uid) {
+          throw StateError('The signed-in user changed.');
+        }
+        if (!saved.exists) transaction.set(document, visit.toFirestore());
+      });
+    } on FirebaseException catch (error) {
+      if (error.code != 'permission-denied' || _auth.currentUser?.uid != uid) {
+        rethrow;
+      }
+      final saved = await document.get(const GetOptions(source: Source.server));
+      if (_auth.currentUser?.uid != uid || !saved.exists) rethrow;
+    }
+  }
+
+  String _requireUid() {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) throw StateError('Sign in to view your district visits.');
+    return uid;
+  }
+}

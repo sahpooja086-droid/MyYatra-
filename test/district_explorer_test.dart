@@ -1,0 +1,151 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:myyatra/data/nepal_district_boundaries.dart';
+import 'package:myyatra/data/nepal_district_directory.dart';
+import 'package:myyatra/models/district_model.dart';
+import 'package:myyatra/screens/districts/district_detail_screen.dart';
+import 'package:myyatra/screens/districts/district_map_screen.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'the bundled map has usable paths for every canonical district',
+    () async {
+      final boundaries = await NepalDistrictBoundaries.load();
+      final paths = boundaries.project(const Size(360, 260));
+      expect(
+        paths.keys,
+        unorderedEquals(
+          NepalDistrictDirectory.districts.map((district) => district.id),
+        ),
+      );
+      expect(paths.values.every((path) => !path.getBounds().isEmpty), isTrue);
+    },
+  );
+
+  testWidgets(
+    'the map offers district selection, status and detail navigation',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      String? opened;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DistrictMapScreen(
+            watchDistricts: () => Stream.value(const []),
+            watchVisited: () => Stream.value({'kaski'}),
+            watchRecommendations: () => Stream.value({'kaski'}),
+            onOpenDistrict: (district) => opened = district.id,
+          ),
+        ),
+      );
+      final boundaries = (await tester.runAsync(NepalDistrictBoundaries.load))!;
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(find.text('1 of 77 districts visited'), findsOneWidget);
+      for (final label in ['Visited', 'Recommended', 'Unexplored']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      final map = tester.getRect(find.byType(InteractiveViewer));
+      final transform = tester
+          .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+          .transformationController!;
+      final left = await tester.startGesture(map.center - const Offset(30, 0));
+      final right = await tester.startGesture(map.center + const Offset(30, 0));
+      await left.moveBy(const Offset(-60, 0));
+      await right.moveBy(const Offset(60, 0));
+      await tester.pump();
+      expect(transform.value.getMaxScaleOnAxis(), greaterThan(1));
+      await left.up();
+      await right.up();
+      await tester.pumpAndSettle();
+      final beforeDrag = transform.value.getTranslation().x;
+      final drag = await tester.startGesture(map.center);
+      for (var step = 0; step < 8; step++) {
+        await drag.moveBy(const Offset(12, 0));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(transform.value.getTranslation().x, isNot(beforeDrag));
+      await drag.up();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Reset map view'));
+      await tester.pumpAndSettle();
+      final path = boundaries.project(map.size)['kaski']!;
+      final bounds = path.getBounds();
+      final point = [
+        for (var y = bounds.top; y < bounds.bottom; y++)
+          for (var x = bounds.left; x < bounds.right; x++) Offset(x, y),
+      ].firstWhere(path.contains);
+      await tester.tapAt(map.topLeft + point);
+      await tester.pumpAndSettle();
+      final open = find.text('View district page');
+      await tester.ensureVisible(open);
+      await tester.pumpAndSettle();
+      await tester.tap(open);
+      expect(opened, 'kaski');
+    },
+  );
+
+  testWidgets(
+    'district detail shows catalog travel fields and records visits',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final district = NepalDistrictDirectory.byId('kaski')!;
+      final visits = StreamController<Set<String>>();
+      addTearDown(visits.close);
+      var saves = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DistrictDetailScreen(
+            district: district,
+            watchDistrict: () => Stream.value(
+              DistrictModel(
+                id: district.id,
+                name: district.name,
+                province: district.province,
+                description: 'Walk beside the lake.',
+                experienceTypes: const ['Nature'],
+                estimatedCostUpdatedAt: DateTime(2026, 10, 1),
+                travelDetails: const {
+                  'estimatedCost': '1,000 to 2,000',
+                  'transportNotes': 'Local bus',
+                  'festivals': 'Festival in October',
+                },
+              ),
+            ),
+            watchPlaces: () => Stream.value(const []),
+            watchVisited: () => visits.stream,
+            onMarkVisited: () async {
+              saves++;
+              visits.add({'kaski'});
+            },
+          ),
+        ),
+      );
+      visits.add({});
+      await tester.pumpAndSettle();
+      expect(find.text('Walk beside the lake.'), findsOneWidget);
+      expect(find.text('Nature'), findsOneWidget);
+      expect(find.textContaining('Cost updated'), findsOneWidget);
+      expect(find.text('Local bus'), findsOneWidget);
+      expect(find.text('Festival in October'), findsOneWidget);
+      expect(find.text('Local food'), findsNothing);
+      expect(find.text(DistrictModel.unavailableInformation), findsOneWidget);
+      await tester.tap(find.text('Mark as visited'));
+      await tester.pumpAndSettle();
+      expect(saves, 1);
+      expect(find.text('Visited'), findsOneWidget);
+      visits.add({});
+      await tester.pumpAndSettle();
+      expect(find.text('Mark as visited'), findsOneWidget);
+    },
+  );
+}

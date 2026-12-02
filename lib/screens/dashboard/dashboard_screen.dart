@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/myyatra_logo.dart';
 import '../auth/auth_widgets.dart';
 
 /// The simplest possible home screen for a signed-in user.
@@ -9,10 +10,16 @@ class DashboardScreen extends StatelessWidget {
     required this.onSignOut,
     this.email,
     this.onRefreshAuthorization,
+    this.visitedDistrictCompletion,
+    this.onVisitedDistrictSetup,
+    this.onExploreDistricts,
   });
 
   final VoidCallback onSignOut;
   final VoidCallback? onRefreshAuthorization;
+  final Stream<bool>? visitedDistrictCompletion;
+  final VoidCallback? onVisitedDistrictSetup;
+  final VoidCallback? onExploreDistricts;
 
   /// Shown as "Signed in as ..." when it is known.
   final String? email;
@@ -36,10 +43,8 @@ class DashboardScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
-                    Icons.explore,
-                    color: AuthPalette.maroon,
-                    size: 64,
+                  const Center(
+                    child: MyYatraLogo(size: MyYatraLogoSize.medium),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -68,6 +73,33 @@ class DashboardScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 32),
+                  if (visitedDistrictCompletion != null)
+                    StreamBuilder<bool>(
+                      stream: visitedDistrictCompletion,
+                      builder: (context, completion) {
+                        if (completion.hasError) {
+                          return const Padding(
+                            padding: EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              'Could not check district setup. Refresh authorization to retry.',
+                              textAlign: TextAlign.center,
+                            ),
+                          );
+                        }
+                        if (completion.data != false) {
+                          return const SizedBox.shrink();
+                        }
+                        return TextButton(
+                          onPressed: onVisitedDistrictSetup,
+                          child: const Text('Set up visited districts'),
+                        );
+                      },
+                    ),
+                  if (onExploreDistricts != null)
+                    TextButton(
+                      onPressed: onExploreDistricts,
+                      child: const Text('Explore district map'),
+                    ),
                   AuthPrimaryButton(
                     label: 'Sign out',
                     trailingIcon: Icons.logout,

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../widgets/myyatra_logo.dart';
+
 const Color maroon = Color(0xFF8E2442);
 const Color cream = Color(0xFFFFF8EF);
 const Color purple = Color(0xFFA482B7);
@@ -194,7 +196,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: maroon.withOpacity(0.15)),
+          borderSide: BorderSide(color: maroon.withValues(alpha: 0.15)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -228,19 +230,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Logo OUTSIDE the white Card
-                      Image.asset(
-                        'assets/images/myyatra_logo.png',
-                        height: 115,
-                        width: 180,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Icon(
-                              Icons.travel_explore,
-                              size: 72,
-                              color: maroon,
-                            ),
-                      ),
+                      const MyYatraLogo(),
 
                       const SizedBox(height: 8),
 
@@ -268,7 +258,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       Card(
                         color: Colors.white,
                         elevation: 4,
-                        shadowColor: maroon.withOpacity(0.15),
+                        shadowColor: maroon.withValues(alpha: 0.15),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
                         ),
