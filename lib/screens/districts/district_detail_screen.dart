@@ -189,7 +189,13 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
                   if (places.isEmpty)
                     const Text('No places are listed for this district yet.'),
                   for (final place in places)
-                    _DistrictFact(title: place.name, value: place.description),
+                    _DistrictFact(
+                      title: place.name,
+                      value: place.description,
+                      note: place.category.trim().isEmpty
+                          ? null
+                          : place.category,
+                    ),
                 ],
               );
             },

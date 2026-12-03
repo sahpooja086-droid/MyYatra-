@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:myyatra/data/nepal_district_boundaries.dart';
 import 'package:myyatra/data/nepal_district_directory.dart';
 import 'package:myyatra/models/district_model.dart';
+import 'package:myyatra/models/place_model.dart';
 import 'package:myyatra/screens/districts/district_detail_screen.dart';
 import 'package:myyatra/screens/districts/district_map_screen.dart';
 
@@ -121,7 +122,15 @@ void main() {
                 },
               ),
             ),
-            watchPlaces: () => Stream.value(const []),
+            watchPlaces: () => Stream.value(const [
+              PlaceModel(
+                id: 'kaski--phewa-lake',
+                name: 'Phewa Lake',
+                category: 'Adventure',
+                districtId: 'kaski',
+                description: 'A lake in Pokhara.',
+              ),
+            ]),
             watchVisited: () => visits.stream,
             onMarkVisited: () async {
               saves++;
@@ -146,6 +155,9 @@ void main() {
       visits.add({});
       await tester.pumpAndSettle();
       expect(find.text('Mark as visited'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Phewa Lake'), 250);
+      expect(find.text('A lake in Pokhara.'), findsOneWidget);
+      expect(find.text('Adventure'), findsOneWidget);
     },
   );
 }
