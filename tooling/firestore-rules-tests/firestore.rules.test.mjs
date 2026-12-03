@@ -15,6 +15,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   orderBy,
   query,
   runTransaction,
@@ -89,7 +90,7 @@ function onboardingWrite(context, uid, districts) {
     completedAt: serverTimestamp(),
   });
   for (const district of districts) {
-    batch.set(doc(db, 'users', uid, 'visits', 'onboarding--' + district.id), {
+    batch.set(doc(db, 'users', uid, 'visits', 'district--' + district.id), {
       districtId: district.id, districtName: district.name, visitedAt: null,
       createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
     });
@@ -130,7 +131,7 @@ test('onboarding is owner-only and an invalid visit leaves setup incomplete', as
   await assertFails(getDoc(doc(other.firestore(), ...path)));
 });
 
-test('concurrent setup transactions finish once and retain dated visits', async () => {
+test('concurrent onboarding and District Page saves share one record and retain dated visits', async () => {
   const db = testEnvironment.authenticatedContext('traveler').firestore();
   const marker = doc(db, 'users', 'traveler', 'onboarding', 'visitedDistricts');
   const visits = collection(db, 'users', 'traveler', 'visits');
@@ -140,25 +141,34 @@ test('concurrent setup transactions finish once and retain dated visits', async 
     createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
   };
   await assertSucceeds(setDoc(doc(visits, 'existing-visit'), dated));
+  const districtVisit = doc(visits, 'district--chitwan');
+  const undated = () => ({
+    districtId: 'chitwan', districtName: 'Chitwan', visitedAt: null,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  });
   const save = async () => runTransaction(db, async (tx) => {
     if ((await tx.get(marker)).exists()) return false;
-    tx.set(doc(visits, 'onboarding--kaski'), {
-      districtId: 'kaski', districtName: 'Kaski', visitedAt: null,
-      createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-    });
+    const history = await getDocsFromServer(visits);
+    assert.ok(history.docs.some((visit) => visit.get('districtId') === 'kaski'));
+    if (!(await tx.get(districtVisit)).exists()) tx.set(districtVisit, undated());
     tx.set(marker, { completedAt: serverTimestamp() });
     return true;
   }).catch(async (error) => {
     if (error.code === 'permission-denied' && (await getDoc(marker)).exists()) return false;
     throw error;
   });
-  const commits = await Promise.all([save(), save()]);
+  const fromDistrictPage = () => runTransaction(db, async (tx) => {
+    if (!(await tx.get(districtVisit)).exists()) tx.set(districtVisit, undated());
+  }).catch(async (error) => {
+    if (error.code !== 'permission-denied' || !(await getDoc(districtVisit)).exists()) throw error;
+  });
+  const commits = (await Promise.all([save(), save(), fromDistrictPage()])).slice(0, 2);
   assert.equal(commits.filter(Boolean).length, 1);
   assert.equal(await save(), false);
   const history = await getDocs(query(visits, orderBy('visitedAt', 'desc')));
-  assert.deepEqual(history.docs.map((visit) => visit.id), ['existing-visit', 'onboarding--kaski']);
+  assert.deepEqual(history.docs.map((visit) => visit.id), ['existing-visit', 'district--chitwan']);
   assert.equal(history.docs[0].get('visitedAt').toMillis(), dated.visitedAt.toMillis());
-  assert.equal(new Set(history.docs.map((visit) => visit.get('districtId'))).size, 1);
+  assert.equal(new Set(history.docs.map((visit) => visit.get('districtId'))).size, 2);
 });
 
 test('unauthenticated users can read public districts', async () => {

@@ -67,6 +67,26 @@ void main() {
     expect(submitted, {'kaski', 'nawalparasi-east'});
   });
 
+  testWidgets('Finish Setup submits all 77 selected districts exactly once', (
+    tester,
+  ) async {
+    final submissions = <Set<String>>[];
+    await openPicker(tester, onFinish: submissions.add);
+    final search = find.byType(TextField);
+    for (final district in NepalDistrictDirectory.districts) {
+      await tester.enterText(search, district.name);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey(district.id)));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('77 of 77 selected'), findsOneWidget);
+    await tester.tap(find.text('Finish Setup'));
+    expect(submissions, [
+      NepalDistrictDirectory.districts.map((d) => d.id).toSet(),
+    ]);
+  });
+
   testWidgets('shows an empty result and can clear it', (tester) async {
     await openPicker(tester);
     await tester.enterText(find.byType(TextField), 'no such district');
