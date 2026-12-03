@@ -452,23 +452,16 @@ service cloud.firestore {
 
     // Personal travel records live under the owner's account document, so no
     // other user has a readable path to them.
-    function validDistrictOnlyVisit(visitId, data, prefix) {
+    function validDistrictOnlyVisit(visitId, data) {
       let expected = canonicalDistricts().get(data.get('districtName', ''), {});
       return data.keys().hasOnly(['districtId', 'districtName', 'visitedAt', 'createdAt', 'updatedAt'])
         && data.keys().hasAll(['districtId', 'districtName', 'visitedAt', 'createdAt', 'updatedAt'])
         && expected.keys().hasAll(['id'])
         && data.districtId == expected.id
-        && visitId == prefix + expected.id
+        && visitId == 'district--' + expected.id
         && data.visitedAt == null
         && data.createdAt == request.time
         && data.updatedAt == request.time;
-    }
-
-    function validOnboardingVisit(uid, visitId, data) {
-      let marker = /databases/$(database)/documents/users/$(uid)/onboarding/visitedDistricts;
-      return validDistrictOnlyVisit(visitId, data, 'onboarding--')
-        && !exists(marker)
-        && getAfter(marker).data.completedAt == request.time;
     }
 
     match /users/{uid}/onboarding/visitedDistricts {
@@ -481,12 +474,12 @@ service cloud.firestore {
     match /users/{uid}/visits/{visitId} {
       allow get, list: if isOwner(uid);
       allow create: if isOwner(uid)
-        && (visitId.matches('^onboarding--.*')
-          ? validOnboardingVisit(uid, visitId, request.resource.data)
-          : (visitId.matches('^district--.*')
-            ? validDistrictOnlyVisit(visitId, request.resource.data, 'district--')
-            : validVisit(request.resource.data)));
-      allow update: if isOwner(uid) && !visitId.matches('^(onboarding|district)--.*')
+        && !visitId.matches('^onboarding--.*')
+        && (visitId.matches('^district--.*')
+          ? validDistrictOnlyVisit(visitId, request.resource.data)
+          : validVisit(request.resource.data));
+      allow update: if isOwner(uid)
+        && (!visitId.matches('^(onboarding|district)--.*') || validVisit(resource.data))
         && validVisit(request.resource.data);
       allow delete: if isOwner(uid);
     }

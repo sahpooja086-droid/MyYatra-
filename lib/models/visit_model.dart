@@ -23,7 +23,11 @@ class VisitModel {
     districtName: district.name,
   );
 
-  factory VisitModel.fromDistrictPage(NepalDistrict district) => VisitModel(
+  factory VisitModel.fromDistrictPage(NepalDistrict district) =>
+      VisitModel.districtOnly(district);
+
+  /// The shared record for undated visits made from onboarding or a district page.
+  factory VisitModel.districtOnly(NepalDistrict district) => VisitModel(
     id: 'district--${district.id}',
     districtId: district.id,
     districtName: district.name,

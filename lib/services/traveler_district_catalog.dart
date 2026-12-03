@@ -68,9 +68,18 @@ class TravelerDistrictCatalog {
     final uid = _requireUid();
     final district = NepalDistrictDirectory.byId(districtId);
     if (district == null) throw ArgumentError('Select a canonical district.');
-    final visit = VisitModel.fromDistrictPage(district);
-    final document = _firestore.doc('users/$uid/visits/${visit.id}');
+    final visit = VisitModel.districtOnly(district);
+    final visits = _firestore.collection('users/$uid/visits');
+    final document = visits.doc(visit.id);
     try {
+      final existing = await visits
+          .where('districtId', isEqualTo: districtId)
+          .limit(1)
+          .get(const GetOptions(source: Source.server));
+      if (_requireUid() != uid) {
+        throw StateError('The signed-in user changed.');
+      }
+      if (existing.docs.isNotEmpty) return;
       await _firestore.runTransaction<void>((transaction) async {
         final saved = await transaction.get(document);
         if (_requireUid() != uid) {

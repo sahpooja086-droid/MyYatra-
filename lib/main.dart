@@ -183,11 +183,19 @@ Future<void> main() async {
     final firebaseApp = await Firebase.initializeApp(options: options);
     final auth = FirebaseAuth.instanceFor(app: firebaseApp);
     final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
+    final isMyYatraCloud =
+        firebaseApp.options.projectId == _cloudDebugProjectId;
     travelerDistrictCatalog = TravelerDistrictCatalog(
       auth: auth,
       firestore: firestore,
-      allowVisitWrites: firebaseApp.options.projectId == _cloudDebugProjectId,
+      allowVisitWrites: isMyYatraCloud,
     );
+    if (isMyYatraCloud) {
+      visitedDistrictSetup = VisitedDistrictSetupService(
+        auth: auth,
+        firestore: firestore,
+      );
+    }
     if (_useCloudFirebase) {
       if (firebaseApp.options.projectId != _cloudDebugProjectId) {
         throw StateError(
