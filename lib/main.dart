@@ -662,6 +662,14 @@ class _AuthGateState extends State<AuthGate> {
                   onMarkVisited: catalog.allowVisitWrites
                       ? () => catalog.markVisited(district.id)
                       : null,
+                  onRecordPlaceVisit: catalog.allowVisitWrites
+                      ? (placeId, date, rating) => catalog.recordPlaceVisit(
+                          districtId: district.id,
+                          placeId: placeId,
+                          visitedAt: date,
+                          rating: rating,
+                        )
+                      : null,
                 ),
               ),
             );

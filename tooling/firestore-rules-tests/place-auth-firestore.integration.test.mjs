@@ -3,12 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { deleteApp as deleteAdminApp, initializeApp as initializeAdminApp } from 'firebase-admin/app';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
-import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
 import { deleteApp, initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from 'firebase/auth';
 import {
   collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getDoc,
-  getFirestore, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+  getFirestore, onSnapshot, query, runTransaction, serverTimestamp, setDoc, Timestamp,
+  updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 
 const projectId = 'demo-myyatra-place-crud-qa';
@@ -39,6 +39,7 @@ test('isolated demo Auth and Firestore exercise Place CRUD and district protecti
 
     const admin = await signIn(true);
     const traveler = await signIn(false);
+    const travelerUid = getAuth(traveler.app).currentUser.uid;
     const district = doc(admin, 'districts', 'kaski');
     const place = doc(admin, 'places', 'kaski--qa-viewpoint');
     const placeData = {
@@ -73,10 +74,18 @@ test('isolated demo Auth and Firestore exercise Place CRUD and district protecti
     add.set(doc(admin, 'districtPlaceCounts', 'kaski'), {count: 1, placeId: place.id});
     await add.commit();
     await added;
-    // Model the teammate's saved visit shape without granting new client access
-    // to private collections in this catalog change.
-    const visit = getAdminFirestore(adminApp).doc('users/fixture-traveler/visits/original');
-    await visit.create({ placeId: place.id, placeName: placeData.name, districtId: 'kaski' });
+    const visit = doc(traveler, 'users', travelerUid, 'visits', 'dated-visit');
+    await runTransaction(traveler, async (transaction) => {
+      const selected = await transaction.get(doc(traveler, place.path));
+      assert.equal(selected.get('districtId'), 'kaski');
+      transaction.set(visit, {
+        placeId: selected.id, placeName: selected.get('name'), districtId: 'kaski',
+        visitedAt: Timestamp.fromDate(new Date('2026-12-01T12:00:00Z')),
+        notes: '', rating: 4, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      });
+    });
+    await assert.rejects(getDoc(doc(admin, visit.path)), { code: 'permission-denied' });
+    assert.equal((await getDoc(visit)).get('rating'), 4);
 
     await assert.rejects(deleteDoc(district), { code: 'permission-denied' });
     await assert.rejects(updateDoc(doc(traveler, place.path), { description: 'Unauthorized' }), { code: 'permission-denied' });
@@ -89,7 +98,7 @@ test('isolated demo Auth and Firestore exercise Place CRUD and district protecti
     await updateDoc(place, { description: 'Edited description', imageUrl: deleteField(), updatedAt: serverTimestamp() });
     await edited;
     assert.equal(Object.hasOwn((await getDoc(place)).data(), 'imageUrl'), false);
-    assert.equal((await visit.get()).get('placeName'), placeData.name);
+    assert.equal((await getDoc(visit)).get('placeName'), placeData.name);
 
     const deleted = waitForPlaces(districtPlaces, (docs) => docs.length === 0);
     const remove = writeBatch(admin);
@@ -97,7 +106,7 @@ test('isolated demo Auth and Firestore exercise Place CRUD and district protecti
     remove.set(doc(admin, 'districtPlaceCounts', 'kaski'), {count: 0, placeId: place.id});
     await remove.commit();
     await deleted;
-    assert.equal((await visit.get()).get('placeName'), placeData.name);
+    assert.equal((await getDoc(visit)).get('placeName'), placeData.name);
     await deleteDoc(district);
     assert.equal((await getDoc(district)).exists(), false);
   } finally {
