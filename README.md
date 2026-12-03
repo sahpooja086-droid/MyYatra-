@@ -84,4 +84,3 @@ MyYatra follows the **Agile Scrum methodology**, allowing the development team t
 **Team YatraCrew**
 
 MyYatra is developed as an academic software development project focused on combining artificial intelligence and mobile technology to improve personalized travel discovery experiences in Nepal.
-
