@@ -1,26 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Colours shared by the sign-in and password-recovery screens.
-///
-/// The first three (maroon, cream, purple) are the same colours the app
-/// already uses. The rest are soft supporting shades for text, borders and
-/// error messages.
-class AuthPalette {
-  static const Color maroon = Color(0xFF8E2442);
-  static const Color cream = Color(0xFFFFF9E9);
-  static const Color purple = Color(0xFFA482B7);
-
-  static const Color ink = Color(0xFF2B2024);
-  static const Color mutedText = Color(0xFF6F6468);
-  static const Color fieldBorder = Color(0xFFE6D9D2);
-  static const Color logoBackground = Color(0xFFFFEFCF);
-
-  static const Color errorText = Color(0xFFB3261E);
-  static const Color errorFill = Color(0xFFFDECEA);
-  static const Color errorBorder = Color(0xFFF4C7C3);
-
-  static const Color disabledButton = Color(0xFFB36A80);
-}
+import '../../theme/app_theme.dart';
 
 /// Returns true when [value] looks like `name@domain.tld`.
 ///
@@ -36,7 +16,7 @@ TextStyle authHeadingStyle({double fontSize = 34}) {
     fontFamily: 'serif',
     fontSize: fontSize,
     fontWeight: FontWeight.w700,
-    color: AuthPalette.ink,
+    color: AppColors.ink,
     height: 1.15,
   );
 }
@@ -47,26 +27,11 @@ InputDecoration authInputDecoration({
   required IconData icon,
   Widget? suffixIcon,
 }) {
-  OutlineInputBorder border(Color color, [double width = 1]) {
-    return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(18),
-      borderSide: BorderSide(color: color, width: width),
-    );
-  }
-
   return InputDecoration(
     hintText: hint,
-    hintStyle: const TextStyle(color: AuthPalette.mutedText),
-    prefixIcon: Icon(icon, color: AuthPalette.purple),
+    hintStyle: const TextStyle(color: AppColors.mutedText),
+    prefixIcon: Icon(icon, color: AppColors.purple),
     suffixIcon: suffixIcon,
-    filled: true,
-    fillColor: Colors.white,
-    contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
-    border: border(AuthPalette.fieldBorder),
-    enabledBorder: border(AuthPalette.fieldBorder),
-    focusedBorder: border(AuthPalette.maroon, 1.6),
-    errorBorder: border(AuthPalette.errorText),
-    focusedErrorBorder: border(AuthPalette.errorText, 1.6),
   );
 }
 
@@ -83,7 +48,7 @@ class AuthFieldLabel extends StatelessWidget {
       child: Text(
         text,
         style: const TextStyle(
-          color: AuthPalette.ink,
+          color: AppColors.ink,
           fontSize: 15,
           fontWeight: FontWeight.w600,
         ),
@@ -105,16 +70,16 @@ class AuthErrorBanner extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: AuthPalette.errorFill,
+          color: AppColors.errorFill,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AuthPalette.errorBorder),
+          border: Border.all(color: AppColors.errorBorder),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Icon(
               Icons.error_outline,
-              color: AuthPalette.errorText,
+              color: AppColors.errorText,
               size: 20,
             ),
             const SizedBox(width: 10),
@@ -122,7 +87,7 @@ class AuthErrorBanner extends StatelessWidget {
               child: Text(
                 message,
                 style: const TextStyle(
-                  color: AuthPalette.errorText,
+                  color: AppColors.errorText,
                   fontSize: 14,
                   height: 1.3,
                 ),
@@ -148,20 +113,20 @@ class AuthInfoBanner extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFFF4EDF8),
+          color: AppColors.lavender,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFDCCBE6)),
+          border: Border.all(color: AppColors.fieldBorder),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.info_outline, color: AuthPalette.purple, size: 20),
+            const Icon(Icons.info_outline, color: AppColors.purple, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 message,
                 style: const TextStyle(
-                  color: AuthPalette.ink,
+                  color: AppColors.ink,
                   fontSize: 14,
                   height: 1.3,
                 ),
@@ -196,24 +161,14 @@ class AuthPrimaryButton extends StatelessWidget {
       width: double.infinity,
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AuthPalette.maroon,
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: AuthPalette.disabledButton,
-          disabledForegroundColor: Colors.white,
-          elevation: 4,
-          shadowColor: const Color(0x668E2442),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-        ),
+        style: AppTheme.primaryButton,
         child: isLoading
             ? const SizedBox(
                 height: 22,
                 width: 22,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.4,
-                  color: Colors.white,
+                  color: AppColors.surface,
                 ),
               )
             : Row(

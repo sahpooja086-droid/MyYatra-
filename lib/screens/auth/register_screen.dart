@@ -2,11 +2,42 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../theme/app_theme.dart';
+
 import '../../widgets/myyatra_logo.dart';
 
-const Color maroon = Color(0xFF8E2442);
-const Color cream = Color(0xFFFFF8EF);
-const Color purple = Color(0xFFA482B7);
+const Color maroon = AppColors.maroon;
+const Color purple = AppColors.purple;
+
+Future<void> showPrivacyPolicy(BuildContext context) async {
+  await showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text(
+        'Privacy Policy & Terms',
+        style: TextStyle(color: maroon, fontWeight: FontWeight.bold),
+      ),
+      content: const SingleChildScrollView(
+        child: Text(
+          'MyYatra Privacy Policy\n\n'
+          'By creating an account, you agree that MyYatra '
+          'may collect and store your name and email address '
+          'to provide its services.\n\n'
+          'Your information will be used for account management '
+          'and improving your experience.\n\n'
+          'Please review the official privacy policy before '
+          'using the application.',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close', style: TextStyle(color: maroon)),
+        ),
+      ],
+    ),
+  );
+}
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -37,36 +68,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  Future<void> _showPrivacyPolicy() async {
-    await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text(
-          'Privacy Policy & Terms',
-          style: TextStyle(color: maroon, fontWeight: FontWeight.bold),
-        ),
-        content: const SingleChildScrollView(
-          child: Text(
-            'MyYatra Privacy Policy\n\n'
-            'By creating an account, you agree that MyYatra '
-            'may collect and store your name and email address '
-            'to provide its services.\n\n'
-            'Your information will be used for account management '
-            'and improving your experience.\n\n'
-            'Please review the official privacy policy before '
-            'using the application.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close', style: TextStyle(color: maroon)),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -76,7 +77,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please accept the Privacy Policy & Terms.'),
-          backgroundColor: maroon,
+          backgroundColor: AppColors.errorText,
         ),
       );
       return;
@@ -140,16 +141,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message), backgroundColor: maroon));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: AppColors.errorText),
+      );
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Registration failed: $e'),
-          backgroundColor: maroon,
+          backgroundColor: AppColors.errorText,
         ),
       );
     } finally {
@@ -188,20 +189,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 onPressed: toggleVisibility,
               )
             : null,
-        filled: true,
-        fillColor: cream,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: maroon.withValues(alpha: 0.15)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: maroon, width: 1.5),
-        ),
       ),
     );
   }
@@ -211,15 +198,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFFFFF8EF), Color(0xFFFFE9DE)],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-          ),
+          const Positioned.fill(child: ColoredBox(color: AppColors.cream)),
 
           SafeArea(
             child: Center(
@@ -249,18 +228,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       const Text(
                         'Create your account and explore Nepal',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.black54, fontSize: 13),
+                        style: TextStyle(
+                          color: AppColors.mutedText,
+                          fontSize: 13,
+                        ),
                       ),
 
                       const SizedBox(height: 22),
 
                       // White Card starts here
                       Card(
-                        color: Colors.white,
-                        elevation: 4,
+                        color: AppColors.surface,
+                        elevation: 1,
                         shadowColor: maroon.withValues(alpha: 0.15),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: AppShape.card,
                         ),
                         child: Padding(
                           padding: const EdgeInsets.all(22),
@@ -371,7 +353,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                             style: TextStyle(fontSize: 12),
                                           ),
                                           GestureDetector(
-                                            onTap: _showPrivacyPolicy,
+                                            onTap: () =>
+                                                showPrivacyPolicy(context),
                                             child: const Text(
                                               'Privacy Policy & Terms',
                                               style: TextStyle(
@@ -395,20 +378,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   height: 50,
                                   child: ElevatedButton(
                                     onPressed: _isLoading ? null : _register,
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: maroon,
-                                      foregroundColor: Colors.white,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      elevation: 2,
-                                    ),
+                                    style: AppTheme.primaryButton,
                                     child: _isLoading
                                         ? const SizedBox(
                                             height: 21,
                                             width: 21,
                                             child: CircularProgressIndicator(
-                                              color: Colors.white,
+                                              color: AppColors.surface,
                                               strokeWidth: 2,
                                             ),
                                           )
@@ -435,7 +411,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           const Text(
                             'Already have an account? ',
                             style: TextStyle(
-                              color: Colors.black54,
+                              color: AppColors.mutedText,
                               fontSize: 13,
                             ),
                           ),
@@ -485,7 +461,7 @@ class MountainPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     final paint2 = Paint()
-      ..color = const Color(0xFFA482B7)
+      ..color = AppColors.purple
       ..style = PaintingStyle.fill;
 
     final path1 = Path()

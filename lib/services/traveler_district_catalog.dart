@@ -48,6 +48,20 @@ class TravelerDistrictCatalog {
   final bool allowVisitWrites;
   final Stream<Set<String>> Function()? recommendations;
 
+  Stream<String?> watchProfileName() async* {
+    final uid = _requireUid();
+    yield* _firestore.doc('users/$uid').snapshots().map((snapshot) {
+      final data = snapshot.data();
+      for (final field in ['fullName', 'displayName']) {
+        final name = data?[field];
+        if (name is String && name.trim().isNotEmpty && !name.contains('@')) {
+          return name.trim();
+        }
+      }
+      return null;
+    });
+  }
+
   Stream<Set<String>> watchVisitedIds() async* {
     final uid = _requireUid();
     yield* _firestore

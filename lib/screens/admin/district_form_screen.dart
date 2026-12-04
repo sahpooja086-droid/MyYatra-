@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
+
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 
@@ -65,9 +67,9 @@ class DistrictFormScreen extends StatefulWidget {
 }
 
 class _DistrictFormScreenState extends State<DistrictFormScreen> {
-  static const Color maroon = Color(0xFF8E2442);
-  static const Color cream = Color(0xFFFFF9E9);
-  static const Color purple = Color(0xFFA482B7);
+  static const Color maroon = AppColors.maroon;
+  static const Color cream = AppColors.cream;
+  static const Color purple = AppColors.purple;
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _descriptionController;
@@ -190,7 +192,6 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Province',
                       prefixIcon: Icon(Icons.map, color: purple),
-                      border: OutlineInputBorder(),
                     ),
                     items: NepalDistrictDirectory.provinces
                         .map(
@@ -233,7 +234,6 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                     decoration: const InputDecoration(
                       labelText: 'District name',
                       prefixIcon: Icon(Icons.location_on, color: purple),
-                      border: OutlineInputBorder(),
                     ),
                     hint: const Text('Select a district'),
                     items:
@@ -266,7 +266,6 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Description',
                       alignLabelWithHint: true,
-                      border: OutlineInputBorder(),
                     ),
                     validator: (value) =>
                         DistrictFormRules.validateRequiredText(
@@ -286,7 +285,7 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                   const SizedBox(height: 4),
                   const Text(
                     'Choose one or more categories.',
-                    style: TextStyle(color: Colors.black54),
+                    style: TextStyle(color: AppColors.mutedText),
                   ),
                   const SizedBox(height: 8),
                   FormField<List<String>>(
@@ -317,7 +316,7 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                                     });
                                     field.didChange(_experienceTypes);
                                   },
-                                  selectedColor: const Color(0xFFF1DCE4),
+                                  selectedColor: AppColors.rose,
                                   checkmarkColor: maroon,
                                 ),
                               )
@@ -372,7 +371,6 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                               hintText: DistrictModel.unavailableInformation,
                               floatingLabelBehavior:
                                   FloatingLabelBehavior.always,
-                              border: const OutlineInputBorder(),
                             ),
                           ),
                         ),
@@ -420,7 +418,7 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                               'Firestore is disabled in the current app runtime.'
                         : 'This form submits through the injected district '
                               'service.',
-                    style: TextStyle(color: Colors.black54, fontSize: 13),
+                    style: TextStyle(color: AppColors.mutedText, fontSize: 13),
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton(
