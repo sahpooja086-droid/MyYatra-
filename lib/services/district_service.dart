@@ -123,6 +123,11 @@ class FirestoreDistrictRepository implements DistrictRepository {
       if (!existing.exists) throw DistrictNotFoundException(district.id);
       transaction.update(reference, {
         ...district.toFirestore(),
+        if (district.estimatedCostMin == null)
+          'estimatedCostMin': FieldValue.delete(),
+        if (district.estimatedCostMax == null)
+          'estimatedCostMax': FieldValue.delete(),
+        if (district.seasonTags.isEmpty) 'seasonTags': FieldValue.delete(),
         if (district.replaceTravelDetails && district.lessExplored == null)
           'lessExplored': FieldValue.delete(),
         if (district.replaceTravelDetails)

@@ -27,6 +27,12 @@ mutations, canonical place IDs, canonical district references, required place
 fields, optional HTTPS image URLs, prohibited extra fields, and immutable place
 identity.
 
+The suite also covers trip-planning preferences at
+`users/{uid}/preferences/planning` (owner-only reads/writes, budget and enum
+validation, canonical starting-district pairs, and full replacement on save)
+and the optional structured district fields `estimatedCostMin`,
+`estimatedCostMax`, and `seasonTags`. See `trip-planning.md`.
+
 Place documents use `places/{districtId}--{normalized-place-name}` IDs and the
 fields `name`, `category`, `districtId`, `description`, `updatedAt`, and
 optional `imageUrl`. Name/category/description limits are validated in Flutter

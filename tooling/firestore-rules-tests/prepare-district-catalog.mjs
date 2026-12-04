@@ -17,6 +17,8 @@ const travelFields = [
   'description', 'bestSeason', 'estimatedCost', 'transportNotes',
   'safetyTips', 'festivals', 'localFood',
 ];
+const structuredFields = ['estimatedCostMin', 'estimatedCostMax', 'seasonTags'];
+const seasonOptions = new Set(['spring', 'monsoon', 'summer', 'winter']);
 const rows = JSON.parse(await readFile(dataset, 'utf8'));
 const seen = new Set();
 if (catalog.size !== 77 || !Array.isArray(rows) || rows.length !== 77) {
@@ -72,6 +74,22 @@ for (const row of rows) {
       (typeof row.reviewNotes !== 'string' || !row.reviewNotes.trim() || row.reviewNotes.length > 2000)) {
     throw new Error(`Invalid review note for ${row.id}.`);
   }
+  const hasMin = row.estimatedCostMin !== undefined && row.estimatedCostMin !== null;
+  const hasMax = row.estimatedCostMax !== undefined && row.estimatedCostMax !== null;
+  if (hasMin !== hasMax) {
+    throw new Error(`Both estimated costs or neither are required for ${row.id}.`);
+  }
+  if (hasMin && (!Number.isInteger(row.estimatedCostMin) || row.estimatedCostMin < 0 ||
+      !Number.isInteger(row.estimatedCostMax) || row.estimatedCostMax < row.estimatedCostMin ||
+      row.estimatedCostMax > 1000000)) {
+    throw new Error(`Invalid structured cost for ${row.id}.`);
+  }
+  if (row.seasonTags !== undefined &&
+      (!Array.isArray(row.seasonTags) || row.seasonTags.length > 4 ||
+       new Set(row.seasonTags).size !== row.seasonTags.length ||
+       row.seasonTags.some((season) => !seasonOptions.has(season)))) {
+    throw new Error(`Invalid season tags for ${row.id}.`);
+  }
 }
 console.log(JSON.stringify({ canonicalDistricts: seen.size, missing }));
 if (!offline) {
@@ -125,8 +143,13 @@ if (!offline) {
           const details = Object.fromEntries(
             travelFields.filter((key) => row[key] !== '').map((key) => [key, row[key]]),
           );
+          const structured = Object.fromEntries(
+            structuredFields.filter((key) => row[key] !== undefined && row[key] !== null)
+              .filter((key) => key !== 'seasonTags' || row[key].length)
+              .map((key) => [key, row[key]]),
+          );
           tx.create(db.doc(`districts/${id}`), {
-            name, province, experienceTypes, ...details,
+            name, province, experienceTypes, ...details, ...structured,
             ...(lessExplored === null ? {} : { lessExplored }),
             research: {
               source: row.source,

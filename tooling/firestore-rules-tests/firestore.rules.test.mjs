@@ -161,6 +161,57 @@ test('concurrent setup transactions finish once and retain dated visits', async 
   assert.equal(new Set(history.docs.map((visit) => visit.get('districtId'))).size, 1);
 });
 
+function planningData(overrides = {}) {
+  return {
+    budgetMin: 1000,
+    budgetMax: 5000,
+    distance: 'near',
+    season: 'any',
+    startingDistrictId: 'kaski',
+    startingDistrictName: 'Kaski',
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+test('planning preferences are owner-private, validated, and replace in place', async () => {
+  const owner = testEnvironment.authenticatedContext('traveler');
+  const other = testEnvironment.authenticatedContext('other');
+  const anonymous = testEnvironment.unauthenticatedContext();
+  const path = ['users', 'traveler', 'preferences', 'planning'];
+
+  await assertFails(setDoc(doc(other.firestore(), ...path), planningData()));
+  await assertFails(setDoc(doc(anonymous.firestore(), ...path), planningData()));
+  await assertFails(setDoc(doc(owner.firestore(), ...path),
+    planningData({ startingDistrictId: 'chitwan' })));
+  await assertFails(setDoc(doc(owner.firestore(), ...path),
+    planningData({ budgetMin: 9000, budgetMax: 100 })));
+  await assertFails(setDoc(doc(owner.firestore(), ...path),
+    planningData({ distance: 'orbit' })));
+  await assertFails(setDoc(doc(owner.firestore(), ...path),
+    planningData({ season: 'autumn' })));
+  await assertFails(setDoc(doc(owner.firestore(), ...path),
+    planningData({ extra: true })));
+
+  await assertSucceeds(setDoc(doc(owner.firestore(), ...path), planningData()));
+  const first = (await getDoc(doc(owner.firestore(), ...path))).data();
+  assert.equal(first.budgetMin, 1000);
+  assert.equal(first.season, 'any');
+
+  await assertSucceeds(setDoc(doc(owner.firestore(), ...path), planningData({
+    budgetMin: 2000, budgetMax: 3000, distance: 'far', season: 'winter',
+  })));
+  const replaced = (await getDoc(doc(owner.firestore(), ...path))).data();
+  assert.equal(replaced.budgetMin, 2000);
+  assert.equal(replaced.budgetMax, 3000);
+  assert.equal(replaced.distance, 'far');
+  assert.equal(replaced.season, 'winter');
+
+  await assertFails(getDoc(doc(other.firestore(), ...path)));
+  await assertFails(setDoc(doc(owner.firestore(), 'users', 'traveler', 'preferences', 'other'),
+    planningData()));
+});
+
 test('unauthenticated users can read public districts', async () => {
   await seedDistrict('kaski', districtData('Kaski', 'Gandaki'));
   const context = testEnvironment.unauthenticatedContext();
@@ -273,6 +324,25 @@ test('district travel fields are validated and only boolean admin can write', as
   await assertFails(setDoc(ref, { ...record, bestSeason: ' ' }));
   await assertFails(setDoc(ref, { ...record, lessExplored: 'false' }));
   await assertSucceeds(setDoc(ref, record));
+});
+
+test('district structured cost and season fields are validated', async () => {
+  const admin = testEnvironment.authenticatedContext('admin', { admin: true });
+  const ref = doc(admin.firestore(), 'districts', 'kaski');
+  const record = {
+    ...districtData('Kaski', 'Gandaki'),
+    estimatedCostMin: 1000,
+    estimatedCostMax: 3000,
+    seasonTags: ['spring', 'winter'],
+  };
+  await assertSucceeds(setDoc(ref, record));
+  await assertFails(setDoc(ref, { ...record, estimatedCostMin: -1 }));
+  await assertFails(setDoc(ref, { ...record, estimatedCostMax: 500 }));
+  await assertFails(setDoc(ref, { ...record, estimatedCostMin: '1000' }));
+  await assertFails(setDoc(ref, { ...record, seasonTags: ['monsoon', 'autumn'] }));
+  await assertFails(setDoc(ref, { ...record, seasonTags: ['winter', 'winter'] }));
+  await assertFails(updateDoc(ref, { seasonTags: ['spring', 'spring'] }));
+  await assertSucceeds(updateDoc(ref, { seasonTags: deleteField() }));
 });
 
 test('normal authenticated users can read public districts', async () => {

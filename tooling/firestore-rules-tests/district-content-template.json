@@ -12,7 +12,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "dhankuta",
@@ -27,7 +30,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "ilam",
@@ -42,7 +48,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "jhapa",
@@ -57,7 +66,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "khotang",
@@ -72,7 +84,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "morang",
@@ -87,7 +102,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "okhaldhunga",
@@ -102,7 +120,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "panchthar",
@@ -117,7 +138,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "sankhuwasabha",
@@ -132,7 +156,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "solukhumbu",
@@ -147,7 +174,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "sunsari",
@@ -162,7 +192,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "taplejung",
@@ -177,7 +210,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "terhathum",
@@ -192,7 +228,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "udayapur",
@@ -207,7 +246,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "bara",
@@ -222,7 +264,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "dhanusha",
@@ -237,7 +282,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "mahottari",
@@ -252,7 +300,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "parsa",
@@ -267,7 +318,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "rautahat",
@@ -282,7 +336,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "saptari",
@@ -297,7 +354,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "sarlahi",
@@ -312,7 +372,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "siraha",
@@ -327,7 +390,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "bhaktapur",
@@ -342,7 +408,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "chitwan",
@@ -357,7 +426,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "dhading",
@@ -372,7 +444,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "dolakha",
@@ -387,7 +462,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "kathmandu",
@@ -402,7 +480,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "kavrepalanchok",
@@ -417,7 +498,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "lalitpur",
@@ -432,7 +516,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "makwanpur",
@@ -447,7 +534,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "nuwakot",
@@ -462,7 +552,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "ramechhap",
@@ -477,7 +570,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "rasuwa",
@@ -492,7 +588,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "sindhuli",
@@ -507,7 +606,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "sindhupalchok",
@@ -522,7 +624,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "baglung",
@@ -537,7 +642,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "gorkha",
@@ -552,7 +660,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "kaski",
@@ -567,7 +678,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "lamjung",
@@ -582,7 +696,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "manang",
@@ -597,7 +714,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "mustang",
@@ -612,7 +732,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "myagdi",
@@ -627,7 +750,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "nawalparasi-east",
@@ -642,7 +768,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "parbat",
@@ -657,7 +786,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "syangja",
@@ -672,7 +804,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "tanahun",
@@ -687,7 +822,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "arghakhanchi",
@@ -702,7 +840,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "banke",
@@ -717,7 +858,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "bardiya",
@@ -732,7 +876,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "dang",
@@ -747,7 +894,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "gulmi",
@@ -762,7 +912,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "kapilvastu",
@@ -777,7 +930,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "nawalparasi-west",
@@ -792,7 +948,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "palpa",
@@ -807,7 +966,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "pyuthan",
@@ -822,7 +984,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "rolpa",
@@ -837,7 +1002,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "rukum-east",
@@ -852,7 +1020,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "rupandehi",
@@ -867,7 +1038,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "dailekh",
@@ -882,7 +1056,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "dolpa",
@@ -897,7 +1074,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "humla",
@@ -912,7 +1092,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "jajarkot",
@@ -927,7 +1110,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "jumla",
@@ -942,7 +1128,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "kalikot",
@@ -957,7 +1146,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "mugu",
@@ -972,7 +1164,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "rukum-west",
@@ -987,7 +1182,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "salyan",
@@ -1002,7 +1200,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "surkhet",
@@ -1017,7 +1218,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "achham",
@@ -1032,7 +1236,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "baitadi",
@@ -1047,7 +1254,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "bajhang",
@@ -1062,7 +1272,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "bajura",
@@ -1077,7 +1290,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "dadeldhura",
@@ -1092,7 +1308,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "darchula",
@@ -1107,7 +1326,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "doti",
@@ -1122,7 +1344,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "kailali",
@@ -1137,7 +1362,10 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   },
   {
     "id": "kanchanpur",
@@ -1152,6 +1380,9 @@
     "festivals": "",
     "localFood": "",
     "lessExplored": null,
-    "source": ""
+    "source": "",
+    "estimatedCostMin": null,
+    "estimatedCostMax": null,
+    "seasonTags": []
   }
 ]

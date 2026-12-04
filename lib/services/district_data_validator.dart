@@ -79,6 +79,42 @@ class DistrictDataValidator {
       );
     }
 
+    final estimatedCostMin = district.estimatedCostMin;
+    final estimatedCostMax = district.estimatedCostMax;
+    if ((estimatedCostMin == null) != (estimatedCostMax == null)) {
+      throw const DistrictValidationException(
+        'Enter both the minimum and maximum estimated cost, or leave both blank.',
+      );
+    }
+    if (estimatedCostMin != null && estimatedCostMax != null) {
+      if (estimatedCostMin < 0 ||
+          estimatedCostMax > DistrictModel.maxEstimatedCost) {
+        throw const DistrictValidationException(
+          'Estimated costs must stay between 0 and 1,000,000 NPR.',
+        );
+      }
+      if (estimatedCostMax < estimatedCostMin) {
+        throw const DistrictValidationException(
+          'The maximum estimated cost must be greater than or equal to the minimum.',
+        );
+      }
+    }
+
+    final seasonTags = district.seasonTags
+        .map((season) => season.trim().toLowerCase())
+        .toList(growable: false);
+    final unsupportedSeasons = seasonTags.where(
+      (season) => !DistrictModel.seasonOptions.contains(season),
+    );
+    if (unsupportedSeasons.isNotEmpty) {
+      throw DistrictValidationException(
+        'Unsupported season: ${unsupportedSeasons.first}.',
+      );
+    }
+    if (seasonTags.toSet().length != seasonTags.length) {
+      throw const DistrictValidationException('Remove duplicate seasons.');
+    }
+
     if (isCreate && district.id != canonical.id) {
       throw DistrictValidationException(
         'The district ID must be the canonical ID “${canonical.id}”.',
@@ -104,6 +140,9 @@ class DistrictDataValidator {
       description: description,
       experienceTypes: experienceTypes,
       updatedAt: district.updatedAt,
+      estimatedCostMin: estimatedCostMin,
+      estimatedCostMax: estimatedCostMax,
+      seasonTags: seasonTags,
       travelDetails: travelDetails,
       lessExplored: district.lessExplored,
       research: district.research,

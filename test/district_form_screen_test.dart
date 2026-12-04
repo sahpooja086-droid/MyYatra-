@@ -254,6 +254,179 @@ void main() {
     );
   });
 
+  testWidgets('edit form saves structured cost and season values', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final district = DistrictModel(
+      id: 'kaski',
+      name: 'Kaski',
+      province: 'Gandaki',
+      description: 'Lake and mountain scenery',
+      experienceTypes: const ['Nature'],
+      estimatedCostMin: 1500,
+      estimatedCostMax: 3000,
+      seasonTags: const ['spring', 'winter'],
+    );
+
+    DistrictModel? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () {
+                Navigator.of(context)
+                    .push<DistrictModel>(
+                      MaterialPageRoute(
+                        builder: (_) => DistrictFormScreen(district: district),
+                      ),
+                    )
+                    .then((value) => submitted = value);
+              },
+              child: const Text('Open form'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open form'));
+    await tester.pumpAndSettle();
+
+    final travel = find.byKey(const Key('district-travel-information'));
+    await tester.ensureVisible(travel);
+    await tester.pumpAndSettle();
+    await tester.tap(travel);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const Key('district-cost-min-field')),
+          )
+          .controller!
+          .text,
+      '1500',
+    );
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const Key('district-cost-max-field')),
+          )
+          .controller!
+          .text,
+      '3000',
+    );
+    expect(
+      tester
+          .widget<FilterChip>(find.widgetWithText(FilterChip, 'Spring'))
+          .selected,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<FilterChip>(find.widgetWithText(FilterChip, 'Winter'))
+          .selected,
+      isTrue,
+    );
+
+    await _tapPreviewButton(tester);
+    expect(submitted, isNotNull);
+    expect(submitted!.estimatedCostMin, 1500);
+    expect(submitted!.estimatedCostMax, 3000);
+    expect(submitted!.seasonTags, ['spring', 'winter']);
+  });
+
+  testWidgets('structured cost requires both bounds and an ordered range', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    DistrictModel? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () {
+                Navigator.of(context)
+                    .push<DistrictModel>(
+                      MaterialPageRoute(
+                        builder: (_) => const DistrictFormScreen(),
+                      ),
+                    )
+                    .then((value) => submitted = value);
+              },
+              child: const Text('Open form'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open form'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('district-description-field')),
+      '  A sample description.  ',
+    );
+    final provinceField = find.byKey(const Key('district-province-field'));
+    await tester.ensureVisible(provinceField);
+    await tester.tap(provinceField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gandaki').last);
+    await tester.pumpAndSettle();
+    final districtDropdown = find.byKey(
+      const ValueKey('district-dropdown-Gandaki'),
+    );
+    await tester.ensureVisible(districtDropdown);
+    await tester.tap(districtDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kaski').last);
+    await tester.pumpAndSettle();
+    final natureChip = find.widgetWithText(FilterChip, 'Nature');
+    await tester.ensureVisible(natureChip);
+    await tester.tap(natureChip);
+    await tester.pumpAndSettle();
+
+    final travel = find.byKey(const Key('district-travel-information'));
+    await tester.ensureVisible(travel);
+    await tester.pumpAndSettle();
+    await tester.tap(travel);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('district-cost-min-field')),
+      '5000',
+    );
+    await _tapPreviewButton(tester);
+    expect(submitted, isNull);
+    expect(
+      find.text('Enter both the minimum and maximum estimated cost.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('district-cost-max-field')),
+      '1000',
+    );
+    await _tapPreviewButton(tester);
+    expect(submitted, isNull);
+    expect(
+      find.text('The maximum estimated cost must be at least the minimum.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('legacy province and district mismatch shows validation notice', (
     tester,
   ) async {

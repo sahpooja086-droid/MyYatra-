@@ -271,7 +271,8 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'name', 'province', 'description', 'experienceTypes', 'updatedAt',
           'bestSeason', 'estimatedCost', 'transportNotes', 'safetyTips',
-          'festivals', 'localFood', 'lessExplored', 'research'
+          'festivals', 'localFood', 'lessExplored', 'research',
+          'estimatedCostMin', 'estimatedCostMax', 'seasonTags'
         ])
         && data.keys().hasAll([
           'name', 'province', 'description', 'experienceTypes', 'updatedAt'
@@ -293,6 +294,21 @@ service cloud.firestore {
         && validOptionalDistrictText(data, 'safetyTips')
         && validOptionalDistrictText(data, 'festivals')
         && validOptionalDistrictText(data, 'localFood')
+        && (!('estimatedCostMin' in data)
+          || (data.estimatedCostMin is int
+            && data.estimatedCostMin >= 0
+            && data.estimatedCostMin <= 1000000))
+        && (!('estimatedCostMax' in data)
+          || (data.estimatedCostMax is int
+            && data.estimatedCostMax >= 0
+            && data.estimatedCostMax <= 1000000))
+        && (!('estimatedCostMin' in data && 'estimatedCostMax' in data)
+          || data.estimatedCostMin <= data.estimatedCostMax)
+        && (!('seasonTags' in data)
+          || (data.seasonTags is list
+            && data.seasonTags.size() <= 4
+            && data.seasonTags.hasOnly(['spring', 'monsoon', 'summer', 'winter'])
+            && data.seasonTags.toSet().size() == data.seasonTags.size()))
         && (!('lessExplored' in data) || data.lessExplored is bool)
         && (!('research' in data) || data.research is map)
         && data.updatedAt is timestamp;
@@ -438,6 +454,39 @@ service cloud.firestore {
         && validPlaceData(placeId, resource.data)
         && isCanonicalDistrictReference(resource.data.districtId)
         && changesPlaceCount(resource.data.districtId, placeId, -1);
+    }
+
+    // Trip-planning filters are private to the account. Saving replaces the
+    // whole document so stale filters never survive an edit.
+    function validPlanningPreferences(data) {
+      let district = canonicalDistricts().get(data.get('startingDistrictName', ''), {});
+      return data.keys().hasOnly([
+          'budgetMin', 'budgetMax', 'distance', 'season',
+          'startingDistrictId', 'startingDistrictName', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'budgetMin', 'budgetMax', 'distance', 'season',
+          'startingDistrictId', 'startingDistrictName', 'updatedAt'
+        ])
+        && data.budgetMin is int
+        && data.budgetMin >= 0
+        && data.budgetMin <= 1000000
+        && data.budgetMax is int
+        && data.budgetMax >= data.budgetMin
+        && data.budgetMax <= 1000000
+        && data.distance in ['near', 'medium', 'far']
+        && data.season in ['spring', 'monsoon', 'summer', 'winter', 'any']
+        && district.keys().hasAll(['id'])
+        && data.startingDistrictId == district.id
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{uid}/preferences/{preferenceId} {
+      allow get, list: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && preferenceId == 'planning'
+        && validPlanningPreferences(request.resource.data);
+      allow delete: if isOwner(uid) && preferenceId == 'planning';
     }
 
     // Account profiles are private. Only the owner can read or write them.

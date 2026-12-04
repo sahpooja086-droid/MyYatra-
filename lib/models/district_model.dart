@@ -8,6 +8,9 @@ class DistrictModel {
   final List<String> experienceTypes;
   final DateTime? updatedAt;
   final DateTime? estimatedCostUpdatedAt;
+  final int? estimatedCostMin;
+  final int? estimatedCostMax;
+  final List<String> seasonTags;
   final Map<String, String> travelDetails;
   final bool? lessExplored;
   final Map<String, dynamic> research;
@@ -24,6 +27,16 @@ class DistrictModel {
     'localFood': 'Local food',
   };
 
+  /// Structured season values used by recommendations. Display labels are
+  /// title-cased at the point of use.
+  static const seasonOptions = ['spring', 'monsoon', 'summer', 'winter'];
+
+  static const int maxEstimatedCost = 1000000;
+
+  bool get hasKnownCost => estimatedCostMin != null && estimatedCostMax != null;
+
+  bool get hasKnownSeason => seasonTags.isNotEmpty;
+
   DistrictModel({
     required this.id,
     required this.name,
@@ -32,6 +45,9 @@ class DistrictModel {
     required this.experienceTypes,
     this.updatedAt,
     this.estimatedCostUpdatedAt,
+    this.estimatedCostMin,
+    this.estimatedCostMax,
+    this.seasonTags = const [],
     this.travelDetails = const {},
     this.lessExplored,
     this.research = const {},
@@ -47,6 +63,7 @@ class DistrictModel {
   factory DistrictModel.fromMap(String id, Map<String, dynamic>? data) {
     final values = data ?? const <String, dynamic>{};
     final rawExperienceTypes = values['experienceTypes'];
+    final rawSeasonTags = values['seasonTags'];
     final rawUpdatedAt = values['updatedAt'];
 
     return DistrictModel(
@@ -60,6 +77,19 @@ class DistrictModel {
           : '',
       experienceTypes: rawExperienceTypes is List
           ? rawExperienceTypes.whereType<String>().toList()
+          : const [],
+      estimatedCostMin: values['estimatedCostMin'] is int
+          ? values['estimatedCostMin'] as int
+          : null,
+      estimatedCostMax: values['estimatedCostMax'] is int
+          ? values['estimatedCostMax'] as int
+          : null,
+      seasonTags: rawSeasonTags is List
+          ? (rawSeasonTags
+                .whereType<String>()
+                .where(seasonOptions.contains)
+                .toSet()
+                .toList())
           : const [],
       travelDetails: {
         for (final key in travelDetailLabels.keys)
@@ -90,6 +120,9 @@ class DistrictModel {
       'province': province,
       'description': description,
       'experienceTypes': experienceTypes,
+      if (estimatedCostMin != null) 'estimatedCostMin': estimatedCostMin,
+      if (estimatedCostMax != null) 'estimatedCostMax': estimatedCostMax,
+      if (seasonTags.isNotEmpty) 'seasonTags': seasonTags,
       for (final key in travelDetailLabels.keys)
         if (travelDetails.containsKey(key)) key: travelDetails[key],
       if (lessExplored != null) 'lessExplored': lessExplored,
