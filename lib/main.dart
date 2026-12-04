@@ -202,6 +202,19 @@ Future<void> main() async {
     final firebaseApp = await Firebase.initializeApp(options: options);
     final auth = FirebaseAuth.instanceFor(app: firebaseApp);
     final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
+    final isMyYatraCloud =
+        firebaseApp.options.projectId == _cloudDebugProjectId;
+    travelerDistrictCatalog = TravelerDistrictCatalog(
+      auth: auth,
+      firestore: firestore,
+      allowVisitWrites: isMyYatraCloud,
+    );
+    if (isMyYatraCloud) {
+      visitedDistrictSetup = VisitedDistrictSetupService(
+        auth: auth,
+        firestore: firestore,
+      );
+    }
     if (_useCloudFirebase) {
       if (firebaseApp.options.projectId != _cloudDebugProjectId) {
         throw StateError(
@@ -728,29 +741,36 @@ class _AuthGateState extends State<AuthGate> {
     if (catalog == null || _view != _AuthGateView.nonAdministrator) return;
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => DistrictDetailScreen(
-          district: district,
-          watchDistrict: () => catalog.districts.watchDistrict(district.id),
-          watchPlaces: () => catalog.places.getPlacesForDistrict(district.id),
-          watchVisited: catalog.watchVisitedIds,
-          onMarkVisited: catalog.allowVisitWrites
-              ? () => catalog.markVisited(district.id)
-              : null,
-        ),
-      ),
-    );
-  }
-
-  void _openDistrictMap() {
-    final catalog = widget.travelerDistrictCatalog;
-    if (catalog == null || _view != _AuthGateView.nonAdministrator) return;
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => DistrictMapScreen(
+        builder: (mapContext) => DistrictMapScreen(
           watchDistricts: catalog.districts.getDistricts,
           watchVisited: catalog.watchVisitedIds,
           watchRecommendations: catalog.recommendations,
-          onOpenDistrict: _openDistrictDetail,
+          onOpenDistrict: (district) {
+            if (_view != _AuthGateView.nonAdministrator) return;
+            Navigator.of(mapContext).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => DistrictDetailScreen(
+                  district: district,
+                  watchDistrict: () =>
+                      catalog.districts.watchDistrict(district.id),
+                  watchPlaces: () =>
+                      catalog.places.getPlacesForDistrict(district.id),
+                  watchVisited: catalog.watchVisitedIds,
+                  onMarkVisited: catalog.allowVisitWrites
+                      ? () => catalog.markVisited(district.id)
+                      : null,
+                  onRecordPlaceVisit: catalog.allowVisitWrites
+                      ? (placeId, date, rating) => catalog.recordPlaceVisit(
+                          districtId: district.id,
+                          placeId: placeId,
+                          visitedAt: date,
+                          rating: rating,
+                        )
+                      : null,
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

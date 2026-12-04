@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../data/nepal_district_directory.dart';
+import '../models/place_model.dart';
 import '../models/visit_model.dart';
 import 'district_service.dart';
 import 'place_service.dart';
@@ -61,6 +62,47 @@ class TravelerDistrictCatalog {
         );
   }
 
+  Future<void> recordPlaceVisit({
+    required String districtId,
+    required String placeId,
+    required DateTime visitedAt,
+    required int rating,
+  }) async {
+    if (!allowVisitWrites) {
+      throw StateError('Place visit recording is unavailable.');
+    }
+    final uid = _requireUid();
+    if (NepalDistrictDirectory.byId(districtId) == null ||
+        !placeId.startsWith('$districtId--') ||
+        placeId.contains('/') ||
+        rating < 1 ||
+        rating > 5) {
+      throw ArgumentError('Select a place in this district and a rating.');
+    }
+    final destination = _firestore.collection('places').doc(placeId);
+    final record = _firestore.collection('users/$uid/visits').doc();
+    await _firestore.runTransaction<void>((transaction) async {
+      final snapshot = await transaction.get(destination);
+      if (_requireUid() != uid) throw StateError('The signed-in user changed.');
+      final place = PlaceModel.fromFirestore(snapshot);
+      if (!snapshot.exists ||
+          place.districtId != districtId ||
+          place.name.trim().isEmpty ||
+          place.name.length > 120) {
+        throw const PlaceServiceException(
+          'This place is no longer available. Choose another place.',
+        );
+      }
+      final visit = VisitModel.forPlace(
+        id: record.id,
+        place: place,
+        visitedAt: visitedAt,
+        rating: rating,
+      );
+      transaction.set(record, visit.toFirestore());
+    });
+  }
+
   Future<void> markVisited(String districtId) async {
     if (!allowVisitWrites) {
       throw StateError('District visit recording is unavailable.');
@@ -68,9 +110,18 @@ class TravelerDistrictCatalog {
     final uid = _requireUid();
     final district = NepalDistrictDirectory.byId(districtId);
     if (district == null) throw ArgumentError('Select a canonical district.');
-    final visit = VisitModel.fromDistrictPage(district);
-    final document = _firestore.doc('users/$uid/visits/${visit.id}');
+    final visit = VisitModel.districtOnly(district);
+    final visits = _firestore.collection('users/$uid/visits');
+    final document = visits.doc(visit.id);
     try {
+      final existing = await visits
+          .where('districtId', isEqualTo: districtId)
+          .limit(1)
+          .get(const GetOptions(source: Source.server));
+      if (_requireUid() != uid) {
+        throw StateError('The signed-in user changed.');
+      }
+      if (existing.docs.isNotEmpty) return;
       await _firestore.runTransaction<void>((transaction) async {
         final saved = await transaction.get(document);
         if (_requireUid() != uid) {

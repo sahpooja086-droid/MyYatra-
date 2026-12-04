@@ -21,9 +21,9 @@ class VisitedDistrictSetupService {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
-  Stream<bool> watchCompletion() {
+  Stream<bool> watchCompletion() async* {
     final uid = _requireUid();
-    return _completion(uid).snapshots().map((snapshot) => snapshot.exists);
+    yield* _completion(uid).snapshots().map((snapshot) => snapshot.exists);
   }
 
   Future<void> complete(Iterable<String> districtIds) async {
@@ -34,25 +34,40 @@ class VisitedDistrictSetupService {
       if (district == null || visits.containsKey(id)) {
         throw ArgumentError('Select unique canonical districts.');
       }
-      visits[id] = VisitModel.fromOnboarding(district);
+      visits[id] = VisitModel.districtOnly(district);
     }
 
     final marker = _completion(uid);
+    final records = _firestore.collection('users/$uid/visits');
     try {
       await _firestore.runTransaction<void>((transaction) async {
         if (_requireUid() != uid) {
           throw StateError('The signed-in user changed.');
         }
         if ((await transaction.get(marker)).exists) return;
+        final history = visits.isEmpty
+            ? const <String>{}
+            : (await records.get(const GetOptions(source: Source.server))).docs
+                  .map((record) => record.data()['districtId'])
+                  .whereType<String>()
+                  .toSet();
+        // Both entry points use the same document ID. Transaction reads keep
+        // a concurrent District Page save from being overwritten.
+        final missing = await Future.wait(
+          visits.values
+              .where((visit) => !history.contains(visit.districtId))
+              .map((visit) async {
+                final record = records.doc(visit.id);
+                final saved = await transaction.get(record);
+                return (record, visit, saved.exists);
+              }),
+        );
         if (_requireUid() != uid) {
           throw StateError('The signed-in user changed.');
         }
 
-        for (final visit in visits.values) {
-          transaction.set(
-            _firestore.doc('users/$uid/visits/${visit.id}'),
-            visit.toFirestore(),
-          );
+        for (final (record, visit, exists) in missing) {
+          if (!exists) transaction.set(record, visit.toFirestore());
         }
         transaction.set(marker, {'completedAt': FieldValue.serverTimestamp()});
       });
