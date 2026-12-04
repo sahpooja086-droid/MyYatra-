@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'data/nepal_district_directory.dart';
 import 'firebase_options.dart';
 import 'models/district_model.dart';
 import 'models/place_model.dart';
@@ -21,10 +22,15 @@ import 'screens/dashboard/dashboard_screen.dart';
 import 'screens/districts/district_detail_screen.dart';
 import 'screens/districts/district_map_screen.dart';
 import 'screens/onboarding/visited_districts_screen.dart';
+import 'screens/planning/planning_form_screen.dart';
+import 'screens/planning/recommendations_screen.dart';
 import 'services/admin_authorization_service.dart';
 import 'services/district_mutation_service.dart';
 import 'services/district_service.dart';
+import 'models/planning_preferences.dart';
 import 'services/place_service.dart';
+import 'services/planning_preferences_service.dart';
+import 'services/recommendation_service.dart';
 import 'services/traveler_district_catalog.dart';
 import 'services/visited_district_setup_service.dart';
 import 'widgets/myyatra_logo.dart';
@@ -120,6 +126,8 @@ Future<void> main() async {
   Future<PlaceService?> Function()? verifiedPlaceMutations;
   VisitedDistrictSetupService? visitedDistrictSetup;
   TravelerDistrictCatalog? travelerDistrictCatalog;
+  PlanningPreferencesService? planningPreferences;
+  RecommendationService? recommendationService;
   if (_enableEmulatorDistrictCrud) {
     final firebaseApp = await Firebase.initializeApp(
       name: 'myyatra-demo-emulator',
@@ -135,10 +143,21 @@ Future<void> main() async {
 
     final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
     firestore.useFirestoreEmulator(emulatorHost, 8080);
+    planningPreferences = PlanningPreferencesService(
+      auth: auth,
+      firestore: firestore,
+    );
+    final recommendations = RecommendationService(
+      auth: auth,
+      firestore: firestore,
+      preferences: planningPreferences,
+    );
+    recommendationService = recommendations;
     travelerDistrictCatalog = TravelerDistrictCatalog(
       auth: auth,
       firestore: firestore,
       allowVisitWrites: true,
+      recommendations: recommendations.watchIds,
     );
     visitedDistrictSetup = VisitedDistrictSetupService(
       auth: auth,
@@ -183,11 +202,6 @@ Future<void> main() async {
     final firebaseApp = await Firebase.initializeApp(options: options);
     final auth = FirebaseAuth.instanceFor(app: firebaseApp);
     final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
-    travelerDistrictCatalog = TravelerDistrictCatalog(
-      auth: auth,
-      firestore: firestore,
-      allowVisitWrites: firebaseApp.options.projectId == _cloudDebugProjectId,
-    );
     if (_useCloudFirebase) {
       if (firebaseApp.options.projectId != _cloudDebugProjectId) {
         throw StateError(
@@ -195,6 +209,15 @@ Future<void> main() async {
         );
       }
       firebaseAuth = auth;
+      planningPreferences = PlanningPreferencesService(
+        auth: auth,
+        firestore: firestore,
+      );
+      recommendationService = RecommendationService(
+        auth: auth,
+        firestore: firestore,
+        preferences: planningPreferences,
+      );
       districtService = DistrictService(
         repository: FirestoreDistrictRepository(firestore: firestore),
       );
@@ -216,6 +239,12 @@ Future<void> main() async {
         'MyYatra Firebase project: $_cloudDebugProjectId. Cloud debug sign-in.',
       );
     }
+    travelerDistrictCatalog = TravelerDistrictCatalog(
+      auth: auth,
+      firestore: firestore,
+      allowVisitWrites: firebaseApp.options.projectId == _cloudDebugProjectId,
+      recommendations: recommendationService?.watchIds,
+    );
   }
 
   runApp(
@@ -227,6 +256,8 @@ Future<void> main() async {
       verifiedPlaceMutations: verifiedPlaceMutations,
       visitedDistrictSetup: visitedDistrictSetup,
       travelerDistrictCatalog: travelerDistrictCatalog,
+      planningPreferences: planningPreferences,
+      recommendationService: recommendationService,
     ),
   );
 }
@@ -361,6 +392,8 @@ class MyApp extends StatelessWidget {
     this.verifiedPlaceMutations,
     this.visitedDistrictSetup,
     this.travelerDistrictCatalog,
+    this.planningPreferences,
+    this.recommendationService,
   });
 
   final FirebaseAuth? firebaseAuth;
@@ -370,6 +403,8 @@ class MyApp extends StatelessWidget {
   final Future<PlaceService?> Function()? verifiedPlaceMutations;
   final VisitedDistrictSetupService? visitedDistrictSetup;
   final TravelerDistrictCatalog? travelerDistrictCatalog;
+  final PlanningPreferencesService? planningPreferences;
+  final RecommendationService? recommendationService;
 
   @override
   Widget build(BuildContext context) {
@@ -392,6 +427,8 @@ class MyApp extends StatelessWidget {
         verifiedPlaceMutations: verifiedPlaceMutations,
         visitedDistrictSetup: visitedDistrictSetup,
         travelerDistrictCatalog: travelerDistrictCatalog,
+        planningPreferences: planningPreferences,
+        recommendationService: recommendationService,
       ),
     );
   }
@@ -419,6 +456,8 @@ class AuthGate extends StatefulWidget {
     this.verifiedPlaceMutations,
     this.visitedDistrictSetup,
     this.travelerDistrictCatalog,
+    this.planningPreferences,
+    this.recommendationService,
     this.signOut,
     this.idleTimeout = defaultIdleTimeout,
   });
@@ -435,6 +474,8 @@ class AuthGate extends StatefulWidget {
   final Future<PlaceService?> Function()? verifiedPlaceMutations;
   final VisitedDistrictSetupService? visitedDistrictSetup;
   final TravelerDistrictCatalog? travelerDistrictCatalog;
+  final PlanningPreferencesService? planningPreferences;
+  final RecommendationService? recommendationService;
   final Future<void> Function()? signOut;
 
   /// How long nobody can touch the app before the user is signed out.
@@ -456,6 +497,8 @@ class _AuthGateState extends State<AuthGate> {
   int _requestId = 0;
   PlaceService? _placeMutations;
   Stream<bool>? _visitedDistrictCompletion;
+  StreamSubscription<PlanningPreferences?>? _planningPreferencesSubscription;
+  PlanningPreferences? _planningPreferencesValue;
   bool _signedOutForInactivity = false;
 
   @override
@@ -472,7 +515,19 @@ class _AuthGateState extends State<AuthGate> {
   @override
   void dispose() {
     _authSubscription?.cancel();
+    _planningPreferencesSubscription?.cancel();
     super.dispose();
+  }
+
+  void _listenForPlanningPreferences() {
+    _planningPreferencesSubscription?.cancel();
+    _planningPreferencesValue = null;
+    final service = widget.planningPreferences;
+    if (service == null) return;
+    _planningPreferencesSubscription = service.watch().listen(
+      (preferences) => _planningPreferencesValue = preferences,
+      onError: (Object _) => _planningPreferencesValue = null,
+    );
   }
 
   void _listenForAuthentication() {
@@ -519,6 +574,7 @@ class _AuthGateState extends State<AuthGate> {
       if (!isAdministrator) {
         _visitedDistrictCompletion = widget.visitedDistrictSetup
             ?.watchCompletion();
+        _listenForPlanningPreferences();
         _showAccessScreen(_AuthGateView.nonAdministrator);
         return;
       }
@@ -537,6 +593,9 @@ class _AuthGateState extends State<AuthGate> {
       _placeMutations = null;
       if (view != _AuthGateView.nonAdministrator) {
         _visitedDistrictCompletion = null;
+        _planningPreferencesSubscription?.cancel();
+        _planningPreferencesSubscription = null;
+        _planningPreferencesValue = null;
       }
       _view = view;
     });
@@ -631,33 +690,67 @@ class _AuthGateState extends State<AuthGate> {
     );
   }
 
+  void _openPlanningForm() {
+    final service = widget.planningPreferences;
+    if (service == null || _view != _AuthGateView.nonAdministrator) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PlanningFormScreen(
+          initial: _planningPreferencesValue,
+          onSave: service.save,
+        ),
+      ),
+    );
+  }
+
+  void _openRecommendations() {
+    final preferences = widget.planningPreferences;
+    final recommendations = widget.recommendationService;
+    if (preferences == null ||
+        recommendations == null ||
+        _view != _AuthGateView.nonAdministrator) {
+      return;
+    }
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => RecommendationsScreen(
+          watchPreferences: preferences.watch,
+          watchResults: recommendations.watchResults,
+          onChangePreferences: _openPlanningForm,
+          onOpenDistrict: _openDistrictDetail,
+        ),
+      ),
+    );
+  }
+
+  void _openDistrictDetail(NepalDistrict district) {
+    final catalog = widget.travelerDistrictCatalog;
+    if (catalog == null || _view != _AuthGateView.nonAdministrator) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DistrictDetailScreen(
+          district: district,
+          watchDistrict: () => catalog.districts.watchDistrict(district.id),
+          watchPlaces: () => catalog.places.getPlacesForDistrict(district.id),
+          watchVisited: catalog.watchVisitedIds,
+          onMarkVisited: catalog.allowVisitWrites
+              ? () => catalog.markVisited(district.id)
+              : null,
+        ),
+      ),
+    );
+  }
+
   void _openDistrictMap() {
     final catalog = widget.travelerDistrictCatalog;
     if (catalog == null || _view != _AuthGateView.nonAdministrator) return;
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (mapContext) => DistrictMapScreen(
+        builder: (_) => DistrictMapScreen(
           watchDistricts: catalog.districts.getDistricts,
           watchVisited: catalog.watchVisitedIds,
           watchRecommendations: catalog.recommendations,
-          onOpenDistrict: (district) {
-            if (_view != _AuthGateView.nonAdministrator) return;
-            Navigator.of(mapContext).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => DistrictDetailScreen(
-                  district: district,
-                  watchDistrict: () =>
-                      catalog.districts.watchDistrict(district.id),
-                  watchPlaces: () =>
-                      catalog.places.getPlacesForDistrict(district.id),
-                  watchVisited: catalog.watchVisitedIds,
-                  onMarkVisited: catalog.allowVisitWrites
-                      ? () => catalog.markVisited(district.id)
-                      : null,
-                ),
-              ),
-            );
-          },
+          onOpenDistrict: _openDistrictDetail,
         ),
       ),
     );
@@ -731,6 +824,12 @@ class _AuthGateState extends State<AuthGate> {
           onExploreDistricts: widget.travelerDistrictCatalog == null
               ? null
               : _openDistrictMap,
+          onPlanTrip: widget.planningPreferences == null
+              ? null
+              : _openPlanningForm,
+          onOpenRecommendations: widget.recommendationService == null
+              ? null
+              : _openRecommendations,
         );
       case _AuthGateView.error:
         return _AuthorizationMessage(

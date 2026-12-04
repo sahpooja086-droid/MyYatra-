@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 import '../../models/place_model.dart';
+import '../../models/planning_preferences.dart' show formatNpr;
 import '../auth/auth_widgets.dart';
 
 class DistrictDetailScreen extends StatefulWidget {
@@ -130,7 +131,12 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
               final details = item?.travelDetails ?? const <String, String>{};
               final cost = details['estimatedCost'];
               final updated = item?.estimatedCostUpdatedAt;
-              final hasCost = cost?.trim().isNotEmpty == true;
+              final structuredCost = item?.hasKnownCost == true
+                  ? '${formatNpr(item!.estimatedCostMin!)} – '
+                        '${formatNpr(item.estimatedCostMax!)}'
+                  : null;
+              final hasCost =
+                  structuredCost != null || cost?.trim().isNotEmpty == true;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -141,11 +147,13 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
                   ),
                   _DistrictFact(
                     title: 'Best season',
-                    value: details['bestSeason'],
+                    value: item?.hasKnownSeason == true
+                        ? _seasonLabels(item!.seasonTags)
+                        : details['bestSeason'],
                   ),
                   _DistrictFact(
                     title: 'Estimated cost range (NPR)',
-                    value: updated == null ? null : cost,
+                    value: structuredCost ?? (updated == null ? null : cost),
                     note: hasCost
                         ? updated == null
                               ? 'Cost update date unavailable'
@@ -199,6 +207,12 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
     );
   }
 }
+
+String _seasonLabels(List<String> tags) => tags
+    .map(
+      (tag) => tag.isEmpty ? tag : '${tag[0].toUpperCase()}${tag.substring(1)}',
+    )
+    .join(' · ');
 
 /// Reusable by recommendation previews, with absent sections omitted.
 class DistrictCultureDetails extends StatelessWidget {

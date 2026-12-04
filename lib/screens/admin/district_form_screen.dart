@@ -72,6 +72,9 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _descriptionController;
   late final Map<String, TextEditingController> _travelFields;
+  late final TextEditingController _estimatedCostMin;
+  late final TextEditingController _estimatedCostMax;
+  late List<String> _seasonTags;
   bool? _lessExplored;
   String? _province;
   String? _selectedDistrict;
@@ -91,6 +94,13 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
       for (final key in DistrictModel.travelDetailLabels.keys)
         key: TextEditingController(text: district?.travelDetails[key]),
     };
+    _estimatedCostMin = TextEditingController(
+      text: district?.estimatedCostMin?.toString() ?? '',
+    );
+    _estimatedCostMax = TextEditingController(
+      text: district?.estimatedCostMax?.toString() ?? '',
+    );
+    _seasonTags = List<String>.of(district?.seasonTags ?? const []);
     _lessExplored = district?.lessExplored;
     _province = DistrictFormRules.provinces.contains(district?.province)
         ? district?.province
@@ -136,12 +146,48 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
     for (final controller in _travelFields.values) {
       controller.dispose();
     }
+    _estimatedCostMin.dispose();
+    _estimatedCostMax.dispose();
     super.dispose();
+  }
+
+  String? _validateCost(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+    final amount = int.tryParse(text);
+    if (amount == null) return 'Enter a whole number';
+    if (amount < 0 || amount > DistrictModel.maxEstimatedCost) {
+      return 'Use 0–1,000,000';
+    }
+    return null;
   }
 
   void _submit() {
     final valid = _formKey.currentState?.validate() ?? false;
     if (!valid) return;
+
+    final costMinText = _estimatedCostMin.text.trim();
+    final costMaxText = _estimatedCostMax.text.trim();
+    if (costMinText.isEmpty != costMaxText.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter both the minimum and maximum estimated cost.'),
+        ),
+      );
+      return;
+    }
+    final costMin = int.tryParse(costMinText);
+    final costMax = int.tryParse(costMaxText);
+    if (costMin != null && costMax != null && costMax < costMin) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'The maximum estimated cost must be at least the minimum.',
+          ),
+        ),
+      );
+      return;
+    }
 
     final existing = widget.district;
     final canonicalDistrict = NepalDistrictDirectory.byName(_selectedDistrict!);
@@ -152,6 +198,9 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
       description: _descriptionController.text.trim(),
       experienceTypes: List<String>.of(_experienceTypes),
       updatedAt: existing?.updatedAt,
+      estimatedCostMin: costMin,
+      estimatedCostMax: costMax,
+      seasonTags: List<String>.of(_seasonTags),
       travelDetails: {
         for (final entry in _travelFields.entries)
           if (entry.value.text.trim().isNotEmpty)
@@ -360,6 +409,73 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                     key: const Key('district-travel-information'),
                     title: const Text('Travel information'),
                     children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                key: const Key('district-cost-min-field'),
+                                controller: _estimatedCostMin,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  labelText: 'Estimated cost min (NPR)',
+                                  border: OutlineInputBorder(),
+                                ),
+                                validator: _validateCost,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: TextFormField(
+                                key: const Key('district-cost-max-field'),
+                                controller: _estimatedCostMax,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  labelText: 'Estimated cost max (NPR)',
+                                  border: OutlineInputBorder(),
+                                ),
+                                validator: _validateCost,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            'Season tags',
+                            style: const TextStyle(color: Colors.black54),
+                          ),
+                        ),
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final season in DistrictModel.seasonOptions)
+                            FilterChip(
+                              key: ValueKey('district-season-$season'),
+                              label: Text(
+                                '${season[0].toUpperCase()}${season.substring(1)}',
+                              ),
+                              selected: _seasonTags.contains(season),
+                              onSelected: (selected) => setState(() {
+                                if (selected) {
+                                  _seasonTags.add(season);
+                                } else {
+                                  _seasonTags.remove(season);
+                                }
+                              }),
+                              selectedColor: const Color(0xFFF1DCE4),
+                              checkmarkColor: maroon,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
                       for (final entry
                           in DistrictModel.travelDetailLabels.entries)
                         Padding(
