@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
+
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 import '../../models/place_model.dart';
@@ -82,10 +84,10 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
   Widget build(BuildContext context) {
     final district = widget.district;
     return Scaffold(
-      backgroundColor: AuthPalette.cream,
+      backgroundColor: AppColors.cream,
       appBar: AppBar(
         title: Text(district.name),
-        backgroundColor: AuthPalette.maroon,
+        backgroundColor: AppColors.maroon,
         foregroundColor: Colors.white,
       ),
       body: ListView(
@@ -93,7 +95,7 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
         children: [
           Text(
             district.province,
-            style: const TextStyle(color: AuthPalette.maroon),
+            style: const TextStyle(color: AppColors.maroon),
           ),
           const SizedBox(height: 4),
           Text(district.name, style: authHeadingStyle()),
@@ -115,7 +117,7 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
                 return const Text(
                   'Visited',
                   style: TextStyle(
-                    color: AuthPalette.maroon,
+                    color: AppColors.maroon,
                     fontWeight: FontWeight.bold,
                   ),
                 );
@@ -271,7 +273,7 @@ class _PlaceVisitDialogState extends State<_PlaceVisitDialog> {
     final placeId = _placeId;
     final rating = _rating;
     return AlertDialog(
-      backgroundColor: AuthPalette.cream,
+      backgroundColor: AppColors.cream,
       title: const Text('Record a place visit'),
       content: SingleChildScrollView(
         child: Column(
@@ -320,7 +322,7 @@ class _PlaceVisitDialogState extends State<_PlaceVisitDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AuthPalette.maroon),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.maroon),
           onPressed: placeId == null || rating == null
               ? null
               : () => Navigator.pop(context, (placeId, _date, rating)),
@@ -359,7 +361,7 @@ class _DistrictFact extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.only(bottom: 12),
-    color: Colors.white,
+    color: AppColors.surface,
     child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -368,7 +370,7 @@ class _DistrictFact extends StatelessWidget {
           Text(
             title,
             style: const TextStyle(
-              color: AuthPalette.maroon,
+              color: AppColors.maroon,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -379,7 +381,7 @@ class _DistrictFact extends StatelessWidget {
                 : DistrictModel.unavailableInformation,
           ),
           if (note != null)
-            Text(note!, style: const TextStyle(color: AuthPalette.mutedText)),
+            Text(note!, style: const TextStyle(color: AppColors.mutedText)),
         ],
       ),
     ),

@@ -9,6 +9,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'theme/app_theme.dart';
+
+import 'data/nepal_district_directory.dart';
 import 'firebase_options.dart';
 import 'models/district_model.dart';
 import 'models/place_model.dart';
@@ -388,10 +391,7 @@ class MyApp extends StatelessWidget {
         value: SystemUiOverlayStyle.dark,
         child: child!,
       ),
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8E2442)),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.light,
       home: AuthGate(
         firebaseAuth: firebaseAuth,
         districtsStreamFactory: districtsStreamFactory,
@@ -454,8 +454,8 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  static const Color maroon = Color(0xFF8E2442);
-  static const Color cream = Color(0xFFFFF9E9);
+  static const Color maroon = AppColors.maroon;
+  static const Color cream = AppColors.cream;
 
   late final Stream<bool> _signedInChanges;
   StreamSubscription<bool>? _authSubscription;
@@ -463,7 +463,6 @@ class _AuthGateState extends State<AuthGate> {
   bool _hasAuthenticatedUser = false;
   int _requestId = 0;
   PlaceService? _placeMutations;
-  Stream<bool>? _visitedDistrictCompletion;
   bool _signedOutForInactivity = false;
 
   @override
@@ -525,8 +524,6 @@ class _AuthGateState extends State<AuthGate> {
           : null;
       if (!mounted || requestId != _requestId) return;
       if (!isAdministrator) {
-        _visitedDistrictCompletion = widget.visitedDistrictSetup
-            ?.watchCompletion();
         _showAccessScreen(_AuthGateView.nonAdministrator);
         return;
       }
@@ -543,9 +540,6 @@ class _AuthGateState extends State<AuthGate> {
   void _showAccessScreen(_AuthGateView view, {bool closeRoutes = true}) {
     setState(() {
       _placeMutations = null;
-      if (view != _AuthGateView.nonAdministrator) {
-        _visitedDistrictCompletion = null;
-      }
       _view = view;
     });
     if (closeRoutes) {
@@ -588,12 +582,11 @@ class _AuthGateState extends State<AuthGate> {
     });
   }
 
-  /// Only used to show "Signed in as ..." on the dashboard.
-  String? _signedInEmail() {
+  User? get _signedInUser {
     final auth =
         widget.firebaseAuth ??
         (widget.signedInChanges == null ? FirebaseAuth.instance : null);
-    return auth?.currentUser?.email;
+    return auth?.currentUser;
   }
 
   @override
@@ -639,41 +632,42 @@ class _AuthGateState extends State<AuthGate> {
     );
   }
 
-  void _openDistrictMap() {
+  Future<void> _openDistrictMap() async {
+    final catalog = widget.travelerDistrictCatalog;
+    if (catalog == null || _view != _AuthGateView.nonAdministrator) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DistrictMapScreen(
+          watchDistricts: catalog.districts.getDistricts,
+          watchVisited: catalog.watchVisitedIds,
+          watchRecommendations: catalog.recommendations,
+          onOpenDistrict: _openDistrict,
+        ),
+      ),
+    );
+  }
+
+  void _openDistrict(NepalDistrict district) {
     final catalog = widget.travelerDistrictCatalog;
     if (catalog == null || _view != _AuthGateView.nonAdministrator) return;
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (mapContext) => DistrictMapScreen(
-          watchDistricts: catalog.districts.getDistricts,
+        builder: (_) => DistrictDetailScreen(
+          district: district,
+          watchDistrict: () => catalog.districts.watchDistrict(district.id),
+          watchPlaces: () => catalog.places.getPlacesForDistrict(district.id),
           watchVisited: catalog.watchVisitedIds,
-          watchRecommendations: catalog.recommendations,
-          onOpenDistrict: (district) {
-            if (_view != _AuthGateView.nonAdministrator) return;
-            Navigator.of(mapContext).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => DistrictDetailScreen(
-                  district: district,
-                  watchDistrict: () =>
-                      catalog.districts.watchDistrict(district.id),
-                  watchPlaces: () =>
-                      catalog.places.getPlacesForDistrict(district.id),
-                  watchVisited: catalog.watchVisitedIds,
-                  onMarkVisited: catalog.allowVisitWrites
-                      ? () => catalog.markVisited(district.id)
-                      : null,
-                  onRecordPlaceVisit: catalog.allowVisitWrites
-                      ? (placeId, date, rating) => catalog.recordPlaceVisit(
-                          districtId: district.id,
-                          placeId: placeId,
-                          visitedAt: date,
-                          rating: rating,
-                        )
-                      : null,
-                ),
-              ),
-            );
-          },
+          onMarkVisited: catalog.allowVisitWrites
+              ? () => catalog.markVisited(district.id)
+              : null,
+          onRecordPlaceVisit: catalog.allowVisitWrites
+              ? (placeId, date, rating) => catalog.recordPlaceVisit(
+                  districtId: district.id,
+                  placeId: placeId,
+                  visitedAt: date,
+                  rating: rating,
+                )
+              : null,
         ),
       ),
     );
@@ -713,6 +707,7 @@ class _AuthGateState extends State<AuthGate> {
       case _AuthGateView.administrator:
         return AdminDashboardScreen(
           onSignOut: _signOut,
+          onRefreshAuthorization: _retryAuthorization,
           onManageDistricts: () => _openAdminScreen(
             () => DistrictManagementScreen(
               districtsStream: widget.districtsStream,
@@ -738,15 +733,27 @@ class _AuthGateState extends State<AuthGate> {
           ),
         );
       case _AuthGateView.nonAdministrator:
+        final catalog = widget.travelerDistrictCatalog;
+        final user = _signedInUser;
         return DashboardScreen(
-          email: _signedInEmail(),
+          key: ValueKey(user?.uid),
+          authDisplayName: user?.displayName,
+          watchProfileName: catalog?.watchProfileName,
+          watchVisited: catalog?.watchVisitedIds,
+          watchDistricts: catalog?.districts.getDistricts,
+          watchRecommendations: catalog?.recommendations,
           onSignOut: _signOut,
           onRefreshAuthorization: () => _checkAdministrator(forceRefresh: true),
-          visitedDistrictCompletion: _visitedDistrictCompletion,
-          onVisitedDistrictSetup: _openVisitedDistrictSetup,
-          onExploreDistricts: widget.travelerDistrictCatalog == null
+          onVisitedDistrictSetup: widget.visitedDistrictSetup == null
               ? null
-              : _openDistrictMap,
+              : _openVisitedDistrictSetup,
+          onExploreDistricts: catalog == null ? null : _openDistrictMap,
+          onOpenDistrict: catalog == null
+              ? null
+              : (district) {
+                  final canonical = NepalDistrictDirectory.byId(district.id);
+                  if (canonical != null) _openDistrict(canonical);
+                },
         );
       case _AuthGateView.error:
         return _AuthorizationMessage(
@@ -771,8 +778,8 @@ class _AuthorizationMessage extends StatelessWidget {
     required this.onSignOut,
   });
 
-  static const Color maroon = Color(0xFF8E2442);
-  static const Color cream = Color(0xFFFFF9E9);
+  static const Color maroon = AppColors.maroon;
+  static const Color cream = AppColors.cream;
 
   final String title;
   final String message;
