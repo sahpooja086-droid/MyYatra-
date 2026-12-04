@@ -21,6 +21,7 @@ class DashboardScreen extends StatefulWidget {
     this.onVisitedDistrictSetup,
     this.onExploreDistricts,
     this.onOpenDistrict,
+    this.onOpenProfile,
   });
 
   final VoidCallback onSignOut;
@@ -33,6 +34,7 @@ class DashboardScreen extends StatefulWidget {
   final VoidCallback? onVisitedDistrictSetup;
   final Future<void> Function()? onExploreDistricts;
   final ValueChanged<DistrictModel>? onOpenDistrict;
+  final VoidCallback? onOpenProfile;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -186,7 +188,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ListTile(
         leading: const Icon(Icons.edit_outlined),
         title: const Text('Edit Profile'),
-        onTap: () => action(() => _message('Edit Profile')),
+        onTap: () =>
+            action(widget.onOpenProfile ?? () => _message('Edit Profile')),
       ),
       ListTile(
         leading: const Icon(Icons.bar_chart),

@@ -188,16 +188,63 @@ test('both registration payloads work without allowing profile privilege injecti
   const profile = {
     uid: 'owner', fullName: 'Example Traveler', email: 'owner@example.test',
     policyAccepted: true, policyVersion: '1.0',
-    policyAcceptedAt: Timestamp.now(), createdAt: Timestamp.now(),
+    policyAcceptedAt: serverTimestamp(), createdAt: serverTimestamp(),
   };
   await assertFails(setDoc(ref, { ...profile, admin: true }));
   await assertFails(setDoc(doc(other, ref.path), profile));
   await assertSucceeds(setDoc(ref, profile));
-  await assertSucceeds(setDoc(ref, { ...profile, displayName: 'Example Traveler' }));
+  await assertSucceeds(updateDoc(ref, { displayName: 'Example Traveler' }));
   await assertFails(updateDoc(ref, { role: 'admin' }));
   await assertFails(getDoc(doc(other, ref.path)));
   await assertFails(getDoc(doc(admin, ref.path)));
   await assertSucceeds(getDoc(ref));
+
+  await assertSucceeds(updateDoc(ref, {
+    ageRange: '18-25',
+    occupation: 'Employed',
+    travelCompanions: ['Family', 'Friends'],
+    recommendationProfileUpdatedAt: serverTimestamp(),
+  }));
+  const updated = (await getDoc(ref)).data();
+  assert.equal(updated.fullName, profile.fullName);
+  assert.equal(updated.email, profile.email);
+  assert.equal(updated.policyAccepted, true);
+  await assertFails(updateDoc(ref, { ageRange: 'invalid-range' }));
+  await assertFails(updateDoc(ref, { travelCompanions: ['Family', 'Family'] }));
+  await assertFails(deleteDoc(doc(other, ref.path)));
+  await assertFails(deleteDoc(doc(admin, ref.path)));
+  await assertSucceeds(deleteDoc(ref));
+});
+
+test('account owner can remove their profile and visited-district onboarding marker', async () => {
+  const owner = testEnvironment.authenticatedContext('traveler').firestore();
+  const other = testEnvironment.authenticatedContext('other').firestore();
+  const profile = doc(owner, 'users', 'traveler');
+  await assertSucceeds(setDoc(profile, {
+    uid: 'traveler', fullName: 'Example Traveler',
+    email: 'traveler@example.test', policyAccepted: true,
+    policyVersion: '1.0', policyAcceptedAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+  }));
+  const marker = doc(owner, 'users', 'traveler', 'onboarding', 'visitedDistricts');
+  await assertSucceeds(setDoc(marker, { completedAt: serverTimestamp() }));
+  const review = doc(owner, 'reviews', 'traveler--district--kaski');
+  const now = Timestamp.now();
+  await assertSucceeds(setDoc(review, {
+    ownerUid: 'traveler', displayName: 'Example Traveler',
+    targetType: 'district', targetId: 'kaski', rating: 4,
+    text: 'A lovely visit.', createdAt: now, updatedAt: now,
+  }));
+
+  await assertFails(deleteDoc(doc(other, marker.path)));
+  await assertFails(deleteDoc(doc(other, profile.path)));
+  await assertFails(deleteDoc(doc(other, review.path)));
+  await assertSucceeds(deleteDoc(marker));
+  await assertSucceeds(deleteDoc(review));
+  await assertSucceeds(deleteDoc(profile));
+  assert.equal((await getDoc(profile)).exists(), false);
+  assert.equal((await getDoc(marker)).exists(), false);
+  assert.equal((await getDoc(review)).exists(), false);
 });
 
 test('traveler records remain owner-private and review changes author-only', async () => {

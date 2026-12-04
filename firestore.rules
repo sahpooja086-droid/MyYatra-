@@ -17,7 +17,8 @@ service cloud.firestore {
     function validUserProfile(data) {
       return data.keys().hasOnly([
           'uid', 'fullName', 'displayName', 'email', 'policyAccepted',
-          'policyVersion', 'policyAcceptedAt', 'createdAt'
+          'policyVersion', 'policyAcceptedAt', 'createdAt', 'ageRange',
+          'occupation', 'travelCompanions', 'recommendationProfileUpdatedAt'
         ])
         && data.keys().hasAll([
           'uid', 'fullName', 'email', 'policyAccepted', 'createdAt'
@@ -40,7 +41,24 @@ service cloud.firestore {
         && data.createdAt is timestamp
         && (!('policyVersion' in data)
           || (data.policyVersion is string && data.policyVersion.size() <= 32))
-        && (!('policyAcceptedAt' in data) || data.policyAcceptedAt is timestamp);
+        && (!('policyAcceptedAt' in data) || data.policyAcceptedAt is timestamp)
+        && (!('ageRange' in data)
+          || data.ageRange in ['13-17', '18-25', '26-35', '36-45', '46-55', '56+'])
+        && (!('occupation' in data)
+          || data.occupation in [
+            'Employed', 'Student', 'Self-employed', 'Business owner',
+            'Homemaker', 'Retired', 'Other'
+          ])
+        && (!('travelCompanions' in data)
+          || (data.travelCompanions is list
+            && data.travelCompanions.size() > 0
+            && data.travelCompanions.size() <= 6
+            && data.travelCompanions.hasOnly([
+              'Solo', 'Family', 'Friends', 'Partner', 'Organized group', 'Other'
+            ])
+            && data.travelCompanions.toSet().size() == data.travelCompanions.size()))
+        && (!('recommendationProfileUpdatedAt' in data)
+          || data.recommendationProfileUpdatedAt is timestamp);
     }
 
     function validVisit(data) {
@@ -447,7 +465,7 @@ service cloud.firestore {
       allow update: if isOwner(uid)
         && validUserProfile(request.resource.data)
         && request.resource.data.uid == resource.data.uid;
-      allow delete: if false;
+      allow delete: if isOwner(uid);
     }
 
     // Personal travel records live under the owner's account document, so no
@@ -466,6 +484,7 @@ service cloud.firestore {
 
     match /users/{uid}/onboarding/visitedDistricts {
       allow get: if isOwner(uid);
+      allow delete: if isOwner(uid);
       allow create: if isOwner(uid)
         && request.resource.data.keys().hasOnly(['completedAt'])
         && request.resource.data.completedAt == request.time;

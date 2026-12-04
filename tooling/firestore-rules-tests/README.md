@@ -17,6 +17,16 @@ Then run the suite under the Firestore Emulator:
 npx firebase-tools emulators:exec --config ..\..\firebase.json --only firestore --project demo-myyatra "npm test"
 ```
 
+The account profile rules also constrain the editable age range, occupation,
+travel companions, and recommendation profile update timestamp. Owner-only
+profile deletion is required by the client deletion flow. Storage rules limit
+photo access to `users/{uid}/photos/**`. Run the Storage rule tests with the
+Storage Emulator:
+
+```powershell
+npx firebase-tools emulators:exec --config ..\..\firebase.json --only storage --project demo-myyatra "npm run test:storage"
+```
+
 The tests cover public reads, authenticated reads, admin reads, non-admin and
 unauthenticated write denial, admin create/update/delete with persisted-result
 checks, canonical district/province validation, duplicate canonical names,
@@ -118,7 +128,7 @@ production Firebase.
 Start both local emulators and keep this terminal open:
 
 ```powershell
-firebase emulators:start --project demo-myyatra --only auth,firestore
+firebase emulators:start --project demo-myyatra --only auth,firestore,storage
 ```
 
 In a second PowerShell terminal, provision the two emulator-only users:

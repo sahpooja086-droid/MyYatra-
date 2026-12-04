@@ -94,6 +94,26 @@ void main() {
     expect(find.text('0%'), findsOneWidget);
   });
 
+  testWidgets('Edit Profile opens the connected profile screen', (
+    tester,
+  ) async {
+    var profileOpens = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DashboardScreen(
+          onSignOut: () {},
+          onOpenProfile: () => profileOpens++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit Profile'));
+    await tester.pumpAndSettle();
+    expect(profileOpens, 1);
+  });
+
   testWidgets(
     'connects features, directory, drawer, account and the five navigation items',
     (tester) async {

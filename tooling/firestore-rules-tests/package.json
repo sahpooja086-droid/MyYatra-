@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test firestore.rules.test.mjs",
+    "test:storage": "node --test storage.rules.test.mjs",
     "setup:place-index": "node initialize-place-reference-index.mjs",
     "setup:auth-emulator": "node provision-emulator-users.mjs",
     "test:integration": "node --test auth-firestore.integration.test.mjs",
