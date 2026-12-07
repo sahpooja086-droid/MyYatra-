@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../models/district_model.dart';
 import '../../models/journey_dna.dart';
+import '../../models/place_model.dart';
+import '../../models/visit_model.dart';
 import '../../theme/app_theme.dart';
 import '../auth/auth_widgets.dart' show authHeadingStyle;
 
@@ -9,13 +11,17 @@ class JourneyDnaScreen extends StatefulWidget {
   const JourneyDnaScreen({
     super.key,
     this.watchVisited,
+    this.watchVisits,
     this.watchDistricts,
+    this.watchPlaces,
     this.preferences = const JourneyDnaPreferences(),
     this.activityCategories = const [],
   });
 
   final Stream<Set<String>> Function()? watchVisited;
+  final Stream<List<VisitModel>> Function()? watchVisits;
   final Stream<List<DistrictModel>> Function()? watchDistricts;
+  final Stream<List<PlaceModel>> Function()? watchPlaces;
   final JourneyDnaPreferences preferences;
   final Iterable<String> activityCategories;
 
@@ -25,7 +31,9 @@ class JourneyDnaScreen extends StatefulWidget {
 
 class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
   late var _visits = widget.watchVisited?.call();
+  late var _history = widget.watchVisits?.call();
   late var _districts = widget.watchDistricts?.call();
+  late var _places = widget.watchPlaces?.call();
 
   @override
   Widget build(BuildContext context) {
@@ -33,24 +41,67 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
       backgroundColor: AppColors.cream,
       appBar: AppBar(title: const Text('Journey DNA')),
       body: SafeArea(
-        child: StreamBuilder<Set<String>>(
-          stream: _visits,
-          builder: (context, visits) {
-            return StreamBuilder<List<DistrictModel>>(
-              stream: _districts,
-              builder: (context, districts) {
-                if (visits.hasError) return _retry();
-                if (_visits != null && !visits.hasData) return _loading();
-                final ids = visits.data ?? const <String>{};
-                if (ids.isNotEmpty && _districts != null) {
-                  if (districts.hasError) return _retry();
-                  if (!districts.hasData) return _loading();
-                }
-                return _result(ids, districts.data ?? const []);
-              },
-            );
-          },
-        ),
+        child: _history == null
+            ? StreamBuilder<Set<String>>(
+                stream: _visits,
+                builder: (context, snapshot) => _catalogResult(
+                  snapshot,
+                  _visits != null,
+                  ids: snapshot.data ?? const {},
+                ),
+              )
+            : StreamBuilder<List<VisitModel>>(
+                stream: _history,
+                builder: (context, snapshot) {
+                  final history = snapshot.data ?? const <VisitModel>[];
+                  return _catalogResult(
+                    snapshot,
+                    true,
+                    ids: {for (final visit in history) visit.districtId},
+                    history: history,
+                  );
+                },
+              ),
+      ),
+    );
+  }
+
+  Widget _catalogResult(
+    AsyncSnapshot<Object> source,
+    bool hasSource, {
+    required Set<String> ids,
+    List<VisitModel> history = const [],
+  }) {
+    final hasPlaceVisits = history.any(
+      (visit) =>
+          !visit.isDistrictOnlyVisit &&
+          visit.visitedAt != null &&
+          visit.placeId.isNotEmpty,
+    );
+    return StreamBuilder<List<DistrictModel>>(
+      stream: _districts,
+      builder: (context, districts) => StreamBuilder<List<PlaceModel>>(
+        stream: _places,
+        builder: (context, places) {
+          final needsDistricts = ids.isNotEmpty && _districts != null;
+          final needsPlaces = hasPlaceVisits && _places != null;
+          if (source.hasError ||
+              (needsDistricts && districts.hasError) ||
+              (needsPlaces && places.hasError)) {
+            return _retry();
+          }
+          if ((hasSource && !source.hasData) ||
+              (needsDistricts && !districts.hasData) ||
+              (needsPlaces && !places.hasData)) {
+            return _loading();
+          }
+          return _result(
+            ids,
+            districts.data ?? const [],
+            history,
+            places.data ?? const [],
+          );
+        },
       ),
     );
   }
@@ -81,7 +132,9 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
         action: TextButton(
           onPressed: () => setState(() {
             _visits = widget.watchVisited?.call();
+            _history = widget.watchVisits?.call();
             _districts = widget.watchDistricts?.call();
+            _places = widget.watchPlaces?.call();
           }),
           child: const Text('Retry'),
         ),
@@ -105,12 +158,19 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
     'Religious/Spiritual': 'Spiritual',
   };
 
-  Widget _result(Set<String> ids, List<DistrictModel> districts) {
+  Widget _result(
+    Set<String> ids,
+    List<DistrictModel> districts,
+    List<VisitModel> visits,
+    List<PlaceModel> places,
+  ) {
     final dna = JourneyDna.score(
       preferences: widget.preferences,
       visitedDistrictIds: ids,
       districts: districts,
       activityCategories: widget.activityCategories,
+      visits: visits,
+      places: places,
     );
     final explanation = switch (dna.basis) {
       JourneyDnaBasis.travelHistory =>

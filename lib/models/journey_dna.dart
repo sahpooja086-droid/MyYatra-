@@ -1,5 +1,7 @@
 import '../data/nepal_district_directory.dart';
 import 'district_model.dart';
+import 'place_model.dart';
+import 'visit_model.dart';
 
 enum JourneyDnaBasis { insufficientData, preferencesOnly, travelHistory }
 
@@ -31,6 +33,8 @@ class JourneyDna {
     Set<String> visitedDistrictIds = const {},
     Iterable<DistrictModel> districts = const [],
     Iterable<String> activityCategories = const [],
+    Iterable<VisitModel> visits = const [],
+    Iterable<PlaceModel> places = const [],
   }) {
     final scores = {
       for (final category in NepalDistrictDirectory.experienceCategories)
@@ -49,10 +53,32 @@ class JourneyDna {
 
     final hasInterests = add(preferences.interests, 3);
     final hasHabits = add(preferences.habitCategories, 2);
-    final hasActivities = add(activityCategories, 2);
+    final placesById = {for (final place in places) place.id: place};
+    final scoredVisitIds = <String>{};
+    final recordedCategories = <String>[];
+    final districtIds = {...visitedDistrictIds};
+    for (final visit in visits) {
+      if (NepalDistrictDirectory.byId(visit.districtId) == null) continue;
+      districtIds.add(visit.districtId);
+      if (visit.isDistrictOnlyVisit ||
+          visit.visitedAt == null ||
+          visit.placeId.isEmpty) {
+        continue;
+      }
+      final place = placesById[visit.placeId];
+      if (place != null &&
+          place.districtId == visit.districtId &&
+          scoredVisitIds.add(visit.id)) {
+        recordedCategories.add(place.category);
+      }
+    }
+    final hasActivities = add([
+      ...activityCategories,
+      ...recordedCategories,
+    ], 2);
     final districtCategories = <String, Set<String>>{};
     for (final district in districts) {
-      if (visitedDistrictIds.contains(district.id) &&
+      if (districtIds.contains(district.id) &&
           NepalDistrictDirectory.byId(district.id) != null) {
         districtCategories
             .putIfAbsent(district.id, () => <String>{})

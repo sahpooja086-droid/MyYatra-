@@ -4,6 +4,8 @@ import '../../theme/app_theme.dart';
 
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
+import '../../models/place_model.dart';
+import '../../models/visit_model.dart';
 import '../../widgets/myyatra_logo.dart';
 import '../auth/register_screen.dart' show showPrivacyPolicy;
 import 'dashboard_sections.dart';
@@ -18,6 +20,8 @@ class DashboardScreen extends StatefulWidget {
     this.watchVisited,
     this.watchDistricts,
     this.watchRecommendations,
+    this.watchJourneyVisits,
+    this.watchJourneyPlaces,
     this.onRefreshAuthorization,
     this.onVisitedDistrictSetup,
     this.onExploreDistricts,
@@ -31,6 +35,8 @@ class DashboardScreen extends StatefulWidget {
   final Stream<Set<String>> Function()? watchVisited;
   final Stream<List<DistrictModel>> Function()? watchDistricts;
   final Stream<Set<String>> Function()? watchRecommendations;
+  final Stream<List<VisitModel>> Function()? watchJourneyVisits;
+  final Stream<List<PlaceModel>> Function()? watchJourneyPlaces;
   final VoidCallback? onRefreshAuthorization;
   final VoidCallback? onVisitedDistrictSetup;
   final Future<void> Function()? onExploreDistricts;
@@ -125,7 +131,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Navigator.of(context).push<void>(
           MaterialPageRoute(
             builder: (_) => JourneyDnaScreen(
-              watchVisited: widget.watchVisited,
+              watchVisited: widget.watchJourneyVisits == null
+                  ? widget.watchVisited
+                  : null,
+              watchVisits: widget.watchJourneyVisits,
+              watchPlaces: widget.watchJourneyPlaces,
               watchDistricts: widget.watchDistricts,
             ),
           ),

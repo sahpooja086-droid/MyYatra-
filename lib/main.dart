@@ -777,6 +777,8 @@ class _AuthGateState extends State<AuthGate> {
           authDisplayName: user?.displayName,
           watchProfileName: catalog?.watchProfileName,
           watchVisited: catalog?.watchVisitedIds,
+          watchJourneyVisits: catalog?.watchVisits,
+          watchJourneyPlaces: catalog?.places.getPlaces,
           watchDistricts: catalog?.districts.getDistricts,
           watchRecommendations: catalog?.recommendations,
           onSignOut: _signOut,

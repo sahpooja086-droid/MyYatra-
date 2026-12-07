@@ -76,6 +76,16 @@ class TravelerDistrictCatalog {
         );
   }
 
+  Stream<List<VisitModel>> watchVisits() async* {
+    final uid = _requireUid();
+    yield* _firestore
+        .collection('users/$uid/visits')
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs.map(VisitModel.fromFirestore).toList(),
+        );
+  }
+
   Future<void> recordPlaceVisit({
     required String districtId,
     required String placeId,

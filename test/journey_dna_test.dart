@@ -5,11 +5,140 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:myyatra/data/nepal_district_directory.dart';
 import 'package:myyatra/models/district_model.dart';
 import 'package:myyatra/models/journey_dna.dart';
+import 'package:myyatra/models/place_model.dart';
+import 'package:myyatra/models/visit_model.dart';
 import 'package:myyatra/screens/dashboard/dashboard_screen.dart';
 import 'package:myyatra/screens/dashboard/journey_dna_screen.dart';
 import 'package:myyatra/theme/app_theme.dart';
 
 void main() {
+  const trail = PlaceModel(
+    id: 'kaski--trail',
+    name: 'Trail',
+    category: 'Adventure',
+    districtId: 'kaski',
+    description: '',
+  );
+
+  test('each of the six categories can independently lead the score', () {
+    const types = {
+      'Nature': 'Nature Explorer',
+      'Adventure': 'Adventure Explorer',
+      'Culture': 'Cultural Explorer',
+      'Historical': 'History Explorer',
+      'Food': 'Food Explorer',
+      'Religious/Spiritual': 'Spiritual Explorer',
+    };
+    expect(types.keys, NepalDistrictDirectory.experienceCategories);
+    for (final entry in types.entries) {
+      final dna = JourneyDna.score(activityCategories: [entry.key]);
+      expect(dna.scores, {
+        for (final category in types.keys)
+          category: category == entry.key ? 2 : 0,
+      });
+      expect(dna.leadingCategory, entry.key);
+      expect(dna.travelerType, entry.value);
+    }
+  });
+
+  test('only matching dated Place visits contribute activity evidence', () {
+    final date = DateTime.utc(2026, 12, 7);
+    final visit = VisitModel.forPlace(
+      id: 'visit-1',
+      place: trail,
+      visitedAt: date,
+      rating: 3,
+    );
+    final result = JourneyDna.score(
+      visits: [
+        visit,
+        visit,
+        const VisitModel(
+          id: 'legacy',
+          districtId: 'kaski',
+          placeId: 'kaski--trail',
+        ),
+        VisitModel(
+          id: 'wrong-district',
+          districtId: 'ilam',
+          placeId: trail.id,
+          visitedAt: date,
+        ),
+        VisitModel(
+          id: 'removed',
+          districtId: 'kaski',
+          placeId: 'kaski--old',
+          visitedAt: date,
+        ),
+      ],
+      places: const [trail],
+    );
+    expect(result.scores['Adventure'], 2);
+    expect(result.travelerType, 'Adventure Explorer');
+    expect(visit.placeName, 'Trail');
+  });
+
+  testWidgets('joins live visit records and the catalog from the dashboard', (
+    tester,
+  ) async {
+    final history = StreamController<List<VisitModel>>();
+    addTearDown(history.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DashboardScreen(
+          onSignOut: () {},
+          watchJourneyVisits: () => history.stream,
+          watchJourneyPlaces: () => Stream.value(const [trail]),
+        ),
+      ),
+    );
+    final tile = find.text('Journey DNA');
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Preparing your Journey DNA'), findsOneWidget);
+    history.add(const []);
+    await tester.pumpAndSettle();
+    expect(find.text('Journey DNA unavailable'), findsOneWidget);
+    history.add([
+      VisitModel.forPlace(
+        id: 'visit-1',
+        place: trail,
+        visitedAt: DateTime.utc(2026),
+        rating: 3,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Adventure Explorer'), findsOneWidget);
+    expect(find.text('2 pts'), findsOneWidget);
+  });
+
+  testWidgets('a required Place catalog error can be retried', (tester) async {
+    var catalogAttempts = 0;
+    final visit = VisitModel.forPlace(
+      id: 'visit-1',
+      place: trail,
+      visitedAt: DateTime.utc(2026),
+      rating: 3,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JourneyDnaScreen(
+          watchVisits: () => Stream.value([visit]),
+          watchPlaces: () => catalogAttempts++ == 0
+              ? Stream.error(StateError('Catalog unavailable'))
+              : Stream.value(const [trail]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Journey DNA could not load'), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adventure Explorer'), findsOneWidget);
+  });
+
   testWidgets('waits for visit data before showing the empty state', (
     tester,
   ) async {
