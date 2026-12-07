@@ -7,6 +7,7 @@ import '../../models/district_model.dart';
 import '../../widgets/myyatra_logo.dart';
 import '../auth/register_screen.dart' show showPrivacyPolicy;
 import 'dashboard_sections.dart';
+import 'journey_dna_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -120,6 +121,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _explore();
       case 1 when _recommendations != null:
         _explore();
+      case 2:
+        Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => JourneyDnaScreen(
+              watchVisited: widget.watchVisited,
+              watchDistricts: widget.watchDistricts,
+            ),
+          ),
+        );
       case 4:
         setState(() => _tab = 3);
       default:
