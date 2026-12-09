@@ -292,6 +292,31 @@ test('traveler records remain owner-private and review changes author-only', asy
   await assertSucceeds(deleteDoc(review));
 });
 
+test('current Journey DNA summary round-trips and is owner-private', async () => {
+  const owner = testEnvironment.authenticatedContext('traveler').firestore();
+  const other = testEnvironment.authenticatedContext('other').firestore();
+  const signedOut = testEnvironment.unauthenticatedContext().firestore();
+  const path = 'users/traveler/journeyDna/current';
+  const ref = doc(owner, path);
+  assert.equal((await assertSucceeds(getDoc(ref))).exists(), false);
+
+  const payload = { traits: ['History'], summary: 'Spiritual Explorer', updatedAt: serverTimestamp() };
+  await assertFails(setDoc(doc(other, path), payload));
+  await assertSucceeds(setDoc(ref, payload));
+  const saved = (await assertSucceeds(getDoc(ref))).data();
+  assert.deepEqual(Object.keys(saved).sort(), ['summary', 'traits', 'updatedAt']);
+  assert.deepEqual(saved.traits, ['History']);
+  assert.equal(saved.summary, 'Spiritual Explorer');
+  assert.ok(saved.updatedAt instanceof Timestamp);
+  await assertFails(getDoc(doc(other, path)));
+  await assertFails(getDoc(doc(signedOut, path)));
+  await assertFails(updateDoc(doc(other, path), { summary: 'Changed' }));
+  await assertFails(setDoc(ref, { ...payload, traits: ['Religious/Spiritual'] }));
+  await assertFails(setDoc(ref, { ...payload, scores: {} }));
+  await assertSucceeds(setDoc(ref, { ...payload, traits: [], summary: 'Spiritual Explorer' }));
+  assert.deepEqual((await getDoc(ref)).data().traits, []);
+});
+
 test('district provenance is protected and unknown travel fields can remain absent', async () => {
   const path = 'districts/kaski';
   const research = { source: 'https://example.test/district', reviewedOn: '2026-11-29' };

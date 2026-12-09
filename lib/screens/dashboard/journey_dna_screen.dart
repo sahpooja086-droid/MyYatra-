@@ -4,12 +4,14 @@ import '../../models/district_model.dart';
 import '../../models/journey_dna.dart';
 import '../../models/place_model.dart';
 import '../../models/visit_model.dart';
+import '../../services/journey_dna_service.dart';
 import '../../theme/app_theme.dart';
 import '../auth/auth_widgets.dart' show authHeadingStyle;
 
 class JourneyDnaScreen extends StatefulWidget {
   const JourneyDnaScreen({
     super.key,
+    this.service,
     this.watchVisited,
     this.watchVisits,
     this.watchDistricts,
@@ -18,6 +20,7 @@ class JourneyDnaScreen extends StatefulWidget {
     this.activityCategories = const [],
   });
 
+  final JourneyDnaService? service;
   final Stream<Set<String>> Function()? watchVisited;
   final Stream<List<VisitModel>> Function()? watchVisits;
   final Stream<List<DistrictModel>> Function()? watchDistricts;
@@ -30,10 +33,28 @@ class JourneyDnaScreen extends StatefulWidget {
 }
 
 class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
-  late var _visits = widget.watchVisited?.call();
-  late var _history = widget.watchVisits?.call();
-  late var _districts = widget.watchDistricts?.call();
-  late var _places = widget.watchPlaces?.call();
+  late final _dna =
+      widget.service ??
+      JourneyDnaService(
+        watchVisited: widget.watchVisited,
+        watchVisits: widget.watchVisits,
+        watchDistricts: widget.watchDistricts,
+        watchPlaces: widget.watchPlaces,
+        preferences: widget.preferences,
+        activityCategories: widget.activityCategories,
+      );
+
+  @override
+  void initState() {
+    super.initState();
+    _dna.start();
+  }
+
+  @override
+  void dispose() {
+    if (widget.service == null) _dna.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,78 +62,27 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
       backgroundColor: AppColors.cream,
       appBar: AppBar(title: const Text('Journey DNA')),
       body: SafeArea(
-        child: _history == null
-            ? StreamBuilder<Set<String>>(
-                stream: _visits,
-                builder: (context, snapshot) => _catalogResult(
-                  snapshot,
-                  _visits != null,
-                  ids: snapshot.data ?? const {},
-                ),
-              )
-            : StreamBuilder<List<VisitModel>>(
-                stream: _history,
-                builder: (context, snapshot) {
-                  final history = snapshot.data ?? const <VisitModel>[];
-                  return _catalogResult(
-                    snapshot,
-                    true,
-                    ids: {for (final visit in history) visit.districtId},
-                    history: history,
-                  );
-                },
-              ),
-      ),
-    );
-  }
-
-  Widget _catalogResult(
-    AsyncSnapshot<Object> source,
-    bool hasSource, {
-    required Set<String> ids,
-    List<VisitModel> history = const [],
-  }) {
-    final hasPlaceVisits = history.any(
-      (visit) =>
-          !visit.isDistrictOnlyVisit &&
-          visit.visitedAt != null &&
-          visit.placeId.isNotEmpty,
-    );
-    return StreamBuilder<List<DistrictModel>>(
-      stream: _districts,
-      builder: (context, districts) => StreamBuilder<List<PlaceModel>>(
-        stream: _places,
-        builder: (context, places) {
-          final needsDistricts = ids.isNotEmpty && _districts != null;
-          final needsPlaces = hasPlaceVisits && _places != null;
-          if (source.hasError ||
-              (needsDistricts && districts.hasError) ||
-              (needsPlaces && places.hasError)) {
-            return _retry();
-          }
-          if ((hasSource && !source.hasData) ||
-              (needsDistricts && !districts.hasData) ||
-              (needsPlaces && !places.hasData)) {
-            return _loading();
-          }
-          return _result(
-            ids,
-            districts.data ?? const [],
-            history,
-            places.data ?? const [],
-          );
-        },
+        child: ListenableBuilder(
+          listenable: _dna,
+          builder: (context, child) {
+            final result = _dna.result;
+            if (result != null) return _result(result);
+            return _dna.hasError ? _retry() : _loading();
+          },
+        ),
       ),
     );
   }
 
   Widget _loading() => ListView(
     padding: _pagePadding,
-    children: const [
+    children: [
       _SummaryCard(
-        title: 'Preparing your Journey DNA',
-        description: 'Loading your travel history.',
-        leading: SizedBox.square(
+        title: _dna.travelerType ?? 'Preparing your Journey DNA',
+        description: _dna.travelerType == null
+            ? 'Loading your travel history.'
+            : 'Last saved result. Loading your travel history.',
+        leading: const SizedBox.square(
           dimension: 22,
           child: CircularProgressIndicator(
             strokeWidth: 2,
@@ -127,17 +97,9 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
     padding: _pagePadding,
     children: [
       _SummaryCard(
-        title: 'Journey DNA could not load',
+        title: _dna.travelerType ?? 'Journey DNA could not load',
         description: 'Try loading your travel history again.',
-        action: TextButton(
-          onPressed: () => setState(() {
-            _visits = widget.watchVisited?.call();
-            _history = widget.watchVisits?.call();
-            _districts = widget.watchDistricts?.call();
-            _places = widget.watchPlaces?.call();
-          }),
-          child: const Text('Retry'),
-        ),
+        action: TextButton(onPressed: _dna.retry, child: const Text('Retry')),
       ),
     ],
   );
@@ -158,20 +120,7 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
     'Religious/Spiritual': 'Spiritual',
   };
 
-  Widget _result(
-    Set<String> ids,
-    List<DistrictModel> districts,
-    List<VisitModel> visits,
-    List<PlaceModel> places,
-  ) {
-    final dna = JourneyDna.score(
-      preferences: widget.preferences,
-      visitedDistrictIds: ids,
-      districts: districts,
-      activityCategories: widget.activityCategories,
-      visits: visits,
-      places: places,
-    );
+  Widget _result(JourneyDna dna) {
     final explanation = switch (dna.basis) {
       JourneyDnaBasis.travelHistory =>
         'Your travel history contributes to this result.',
@@ -187,6 +136,14 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
           description: explanation,
           leading: const Icon(Icons.biotech_outlined, color: AppColors.maroon),
         ),
+        if (_dna.hasSaveError)
+          ListTile(
+            title: const Text('Journey DNA could not be saved'),
+            trailing: TextButton(
+              onPressed: _dna.retrySave,
+              child: const Text('Retry save'),
+            ),
+          ),
         if (dna.travelerType != null) ...[
           const SizedBox(height: AppSpace.section),
           Text('Experience scores', style: authHeadingStyle(fontSize: 24)),

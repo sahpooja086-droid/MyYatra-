@@ -10,6 +10,7 @@ import 'package:myyatra/models/visit_model.dart';
 import 'package:myyatra/screens/dashboard/dashboard_screen.dart';
 import 'package:myyatra/screens/dashboard/journey_dna_screen.dart';
 import 'package:myyatra/theme/app_theme.dart';
+import 'package:myyatra/services/journey_dna_service.dart';
 
 void main() {
   const trail = PlaceModel(
@@ -40,6 +41,97 @@ void main() {
       expect(dna.travelerType, entry.value);
     }
   });
+
+  test('storage maps History and keeps Spiritual in the live result', () {
+    final dna = JourneyDna.score(
+      activityCategories: const [
+        'Religious/Spiritual',
+        'Religious/Spiritual',
+        'Historical',
+      ],
+    );
+    final summary = JourneyDnaSummary.fromResult(dna);
+    expect(dna.scores['Religious/Spiritual'], 4);
+    expect(dna.scores.keys, NepalDistrictDirectory.experienceCategories);
+    expect(summary.travelerType, 'Spiritual Explorer');
+    expect(summary.traits, ['History']);
+  });
+
+  testWidgets('Home shows saved then live DNA and saves unique results', (
+    tester,
+  ) async {
+    final store = _DnaStore();
+    final history = StreamController<List<VisitModel>>();
+    addTearDown(history.close);
+    addTearDown(store.owner.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DashboardScreen(
+          onSignOut: () {},
+          watchJourneyVisits: () => history.stream,
+          watchJourneyPlaces: () => Stream.value(const [trail]),
+          journeyDnaStore: store,
+        ),
+      ),
+    );
+    store.saved.complete('Nature Explorer');
+    await tester.pumpAndSettle();
+    expect(find.text('Nature Explorer'), findsOneWidget);
+    final visit = VisitModel.forPlace(
+      id: 'visit-1',
+      place: trail,
+      visitedAt: DateTime.utc(2026),
+      rating: 3,
+    );
+    history.add([visit]);
+    await tester.pumpAndSettle();
+    expect(find.text('Nature Explorer'), findsNothing);
+    expect(find.text('Adventure Explorer'), findsOneWidget);
+    history.add([visit]);
+    await tester.pumpAndSettle();
+    expect(store.saves.map((summary) => summary.traits), [
+      ['Adventure'],
+    ]);
+    history.add([]);
+    await tester.pumpAndSettle();
+    expect(find.text('Adventure Explorer'), findsNothing);
+    expect(find.text('Nature Explorer'), findsNothing);
+    expect(store.saves, hasLength(1));
+  });
+
+  testWidgets(
+    'late saved summaries and results from old accounts stay hidden',
+    (tester) async {
+      final store = _DnaStore();
+      final history = StreamController<List<VisitModel>>();
+      addTearDown(history.close);
+      addTearDown(store.owner.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            onSignOut: () {},
+            watchJourneyVisits: () => history.stream,
+            journeyDnaPreferences: const JourneyDnaPreferences(
+              interests: {'Food'},
+            ),
+            journeyDnaStore: store,
+          ),
+        ),
+      );
+      history.add([]);
+      await tester.pumpAndSettle();
+      store.saved.complete('Nature Explorer');
+      await tester.pumpAndSettle();
+      expect(find.text('Food Explorer'), findsOneWidget);
+      expect(find.text('Nature Explorer'), findsNothing);
+      store.isCurrentOwner = false;
+      store.owner.add(false);
+      history.add([]);
+      await tester.pumpAndSettle();
+      expect(find.text('Food Explorer'), findsNothing);
+      expect(store.saves, hasLength(1));
+    },
+  );
 
   test('only matching dated Place visits contribute activity evidence', () {
     final date = DateTime.utc(2026, 12, 7);
@@ -287,4 +379,27 @@ void main() {
     expect(find.text('Experience scores'), findsOneWidget);
     expect(find.text('Leading category'), findsNothing);
   });
+}
+
+class _DnaStore implements JourneyDnaStore {
+  final saved = Completer<String?>();
+  final owner = StreamController<bool>();
+  final saves = <JourneyDnaSummary>[];
+
+  @override
+  bool isCurrentOwner = true;
+  @override
+  bool get canWrite => true;
+  @override
+  Stream<bool> get ownerChanges => owner.stream;
+  @override
+  Future<String?> load() => saved.future;
+
+  @override
+  Future<void> save(
+    JourneyDnaSummary summary, {
+    required bool Function() isCurrent,
+  }) async {
+    if (isCurrent()) saves.add(summary);
+  }
 }

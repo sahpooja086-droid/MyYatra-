@@ -26,6 +26,7 @@ import 'screens/districts/district_detail_screen.dart';
 import 'screens/districts/district_map_screen.dart';
 import 'screens/onboarding/visited_districts_screen.dart';
 import 'screens/profile/profile_screen.dart';
+import 'services/journey_dna_service.dart';
 import 'services/admin_authorization_service.dart';
 import 'services/district_mutation_service.dart';
 import 'services/district_service.dart';
@@ -772,6 +773,9 @@ class _AuthGateState extends State<AuthGate> {
       case _AuthGateView.nonAdministrator:
         final catalog = widget.travelerDistrictCatalog;
         final user = _signedInUser;
+        final userAuth = user == null
+            ? null
+            : widget.firebaseAuth ?? FirebaseAuth.instance;
         return DashboardScreen(
           key: ValueKey(user?.uid),
           authDisplayName: user?.displayName,
@@ -779,6 +783,14 @@ class _AuthGateState extends State<AuthGate> {
           watchVisited: catalog?.watchVisitedIds,
           watchJourneyVisits: catalog?.watchVisits,
           watchJourneyPlaces: catalog?.places.getPlaces,
+          journeyDnaStore: catalog == null || user == null || userAuth == null
+              ? null
+              : FirestoreJourneyDnaStore(
+                  auth: userAuth,
+                  firestore: FirebaseFirestore.instanceFor(app: userAuth.app),
+                  uid: user.uid,
+                  emulatorWrites: kDebugMode && _enableEmulatorDistrictCrud,
+                ),
           watchDistricts: catalog?.districts.getDistricts,
           watchRecommendations: catalog?.recommendations,
           onSignOut: _signOut,
