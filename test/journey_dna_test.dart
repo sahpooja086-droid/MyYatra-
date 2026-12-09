@@ -42,6 +42,45 @@ void main() {
     }
   });
 
+  for (final (lead, habits, expected) in [
+    (0, {'Food'}, 'Mixed Traveler'),
+    (1, {'Food'}, 'Mixed Traveler'),
+    (2, <String>{}, 'Nature Explorer'),
+  ]) {
+    test('a $lead-point lead classifies as $expected', () {
+      final result = JourneyDna.score(
+        activityCategories: lead == 1 ? const [] : const ['Nature'],
+        preferences: JourneyDnaPreferences(
+          interests: lead == 1 ? const {'Nature'} : const {},
+          habitCategories: habits,
+        ),
+      );
+      expect(result.scores['Nature']! - result.scores['Food']!, lead);
+      expect(result.leadingCategory, lead == 2 ? 'Nature' : isNull);
+      expect(result.travelerType, expected);
+    });
+  }
+
+  test('habits alone generate DNA; unknown preferences supply no evidence', () {
+    final habits = JourneyDna.score(
+      preferences: const JourneyDnaPreferences(habitCategories: {'Adventure'}),
+    );
+    expect(habits.basis, JourneyDnaBasis.preferencesOnly);
+    expect(habits.travelerType, 'Adventure Explorer');
+    expect(habits.scores['Adventure'], 2);
+
+    final unknown = JourneyDna.score(
+      visits: const [],
+      preferences: const JourneyDnaPreferences(
+        interests: {'Unknown'},
+        habitCategories: {'Unknown'},
+      ),
+    );
+    expect(unknown.basis, JourneyDnaBasis.insufficientData);
+    expect(unknown.scores.values, everyElement(0));
+    expect(unknown.travelerType, isNull);
+  });
+
   test('storage maps History and keeps Spiritual in the live result', () {
     final dna = JourneyDna.score(
       activityCategories: const [
@@ -170,6 +209,286 @@ void main() {
     expect(visit.placeName, 'Trail');
   });
 
+  test(
+    'distinct dated visits to one Place count without its district entry',
+    () {
+      final first = VisitModel.forPlace(
+        id: 'first',
+        place: trail,
+        visitedAt: DateTime.utc(2026, 12, 7),
+        rating: 3,
+      );
+      final second = VisitModel.forPlace(
+        id: 'second',
+        place: trail,
+        visitedAt: DateTime.utc(2026, 12, 8),
+        rating: 4,
+      );
+      final result = JourneyDna.score(
+        visits: [
+          first,
+          first,
+          second,
+          VisitModel(
+            id: 'unknown-district',
+            districtId: 'unknown',
+            placeId: trail.id,
+            visitedAt: first.visitedAt,
+          ),
+          const VisitModel(id: 'empty-district', districtId: ''),
+        ],
+        places: const [trail],
+      );
+      expect(result.scores['Adventure'], 4);
+      expect(result.basis, JourneyDnaBasis.travelHistory);
+      expect(result.travelerType, 'Adventure Explorer');
+
+      final unavailable = JourneyDna.score(
+        visits: [first],
+        preferences: const JourneyDnaPreferences(habitCategories: {'Food'}),
+      );
+      expect(unavailable.scores['Adventure'], 0);
+      expect(unavailable.basis, JourneyDnaBasis.preferencesOnly);
+      expect(unavailable.travelerType, 'Food Explorer');
+    },
+  );
+
+  testWidgets('Home and detail track catalog changes and removed visits', (
+    tester,
+  ) async {
+    final history = StreamController<List<VisitModel>>();
+    final catalog = StreamController<List<PlaceModel>>();
+    addTearDown(history.close);
+    addTearDown(catalog.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DashboardScreen(
+          onSignOut: () {},
+          watchJourneyVisits: () => history.stream,
+          watchJourneyPlaces: () => catalog.stream,
+          journeyDnaPreferences: const JourneyDnaPreferences(
+            habitCategories: {'Nature'},
+          ),
+        ),
+      ),
+    );
+    final visit = VisitModel.forPlace(
+      id: 'visit',
+      place: trail,
+      visitedAt: DateTime.utc(2026),
+      rating: 3,
+    );
+    history.add([visit]);
+    catalog.add(const [trail]);
+    await tester.pumpAndSettle();
+    expect(find.text('Mixed Traveler'), findsOneWidget);
+    final tile = find.text('Journey DNA');
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(find.text('Mixed Traveler'), findsOneWidget);
+
+    catalog.add(const [
+      PlaceModel(
+        id: 'kaski--trail',
+        name: 'Trail',
+        districtId: 'kaski',
+        category: 'Nature',
+        description: '',
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Nature Explorer'), findsOneWidget);
+    expect(find.text('4 pts'), findsOneWidget);
+    history.add([]);
+    await tester.pumpAndSettle();
+    expect(find.text('Nature Explorer'), findsOneWidget);
+    expect(find.text('Based on your preferences only.'), findsOneWidget);
+    expect(find.text('4 pts'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Nature Explorer'), findsOneWidget);
+  });
+
+  testWidgets('sign-out discards a pending saved summary and later visits', (
+    tester,
+  ) async {
+    final store = _DnaStore();
+    final history = StreamController<List<VisitModel>>();
+    addTearDown(store.owner.close);
+    addTearDown(history.close);
+    final service = JourneyDnaService(
+      watchVisits: () => history.stream,
+      store: store,
+    );
+    addTearDown(service.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: JourneyDnaScreen(service: service)),
+    );
+    expect(find.text('Preparing your Journey DNA'), findsOneWidget);
+
+    store.isCurrentOwner = false;
+    store.owner.add(false);
+    store.saved.complete('Nature Explorer');
+    history.add([]);
+    await tester.pump();
+    expect(find.text('Nature Explorer'), findsNothing);
+    expect(service.result, isNull);
+    expect(store.writeAttempts, 0);
+  });
+
+  for (final signOut in [false, true]) {
+    testWidgets(
+      'drops queued summaries when ${signOut ? 'the owner changes' : 'the result changes'}',
+      (tester) async {
+        final firstWrite = Completer<void>();
+        final store = _DnaStore(beforeSave: (_) => firstWrite.future);
+        final catalog = StreamController<List<PlaceModel>>();
+        addTearDown(store.owner.close);
+        addTearDown(catalog.close);
+        final service = JourneyDnaService(
+          store: store,
+          watchVisits: () => Stream.value([
+            VisitModel.forPlace(
+              id: 'visit',
+              place: trail,
+              visitedAt: DateTime.utc(2026),
+              rating: 3,
+            ),
+          ]),
+          watchPlaces: () => catalog.stream,
+        );
+        addTearDown(service.dispose);
+        service.start();
+        catalog.add(const [trail]);
+        await tester.pump();
+        expect(store.writeAttempts, 1);
+        for (final category in ['Nature', 'Food']) {
+          catalog.add([
+            PlaceModel(
+              id: trail.id,
+              name: trail.name,
+              districtId: trail.districtId,
+              category: category,
+              description: '',
+            ),
+          ]);
+          await tester.pump();
+        }
+        expect(service.travelerType, 'Food Explorer');
+        if (signOut) {
+          store.isCurrentOwner = false;
+          store.owner.add(false);
+          await tester.pump();
+        }
+        firstWrite.complete();
+        await tester.pump();
+        expect(store.writeAttempts, signOut ? 1 : 2);
+        expect(
+          store.saves.map((summary) => summary.travelerType),
+          signOut ? isEmpty : ['Food Explorer'],
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'a read-only store can load a summary but is never asked to save',
+    (tester) async {
+      final store = _DnaStore(canWrite: false);
+      final history = StreamController<List<VisitModel>>();
+      addTearDown(store.owner.close);
+      addTearDown(history.close);
+      final service = JourneyDnaService(
+        store: store,
+        watchVisits: () => history.stream,
+        preferences: const JourneyDnaPreferences(habitCategories: {'Food'}),
+      );
+      addTearDown(service.dispose);
+      service.start();
+      store.saved.complete('Nature Explorer');
+      await tester.pump();
+      expect(service.travelerType, 'Nature Explorer');
+      history.add([]);
+      await tester.pump();
+      expect(service.travelerType, 'Food Explorer');
+      expect(store.writeAttempts, 0);
+    },
+  );
+
+  testWidgets(
+    'pending district data and failed load never save; retry recovers',
+    (tester) async {
+      final districtSource = StreamController<List<DistrictModel>>();
+      final store = _DnaStore();
+      addTearDown(districtSource.close);
+      addTearDown(store.owner.close);
+      var districtAttempts = 0;
+      final service = JourneyDnaService(
+        store: store,
+        watchVisited: () => Stream.value({'kaski'}),
+        watchDistricts: () => districtAttempts++ == 0
+            ? districtSource.stream
+            : Stream.value([
+                DistrictModel(
+                  id: 'kaski',
+                  name: 'Kaski',
+                  province: 'Gandaki',
+                  description: '',
+                  experienceTypes: const ['Nature'],
+                ),
+              ]),
+        preferences: const JourneyDnaPreferences(habitCategories: {'Nature'}),
+      );
+      addTearDown(service.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: JourneyDnaScreen(service: service)),
+      );
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(store.writeAttempts, 0);
+      districtSource.addError(StateError('District catalog unavailable'));
+      await tester.pumpAndSettle();
+      expect(find.text('Journey DNA could not load'), findsOneWidget);
+      expect(store.writeAttempts, 0);
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nature Explorer'), findsOneWidget);
+      expect(find.text('3 pts'), findsOneWidget);
+      expect(store.saves.single.travelerType, 'Nature Explorer');
+    },
+  );
+
+  testWidgets(
+    'failed save keeps the live result and offers a successful retry',
+    (tester) async {
+      final store = _DnaStore(
+        beforeSave: (attempt) async {
+          if (attempt == 1) throw StateError('Temporary write failure');
+        },
+      );
+      addTearDown(store.owner.close);
+      final service = JourneyDnaService(
+        store: store,
+        preferences: const JourneyDnaPreferences(habitCategories: {'Nature'}),
+      );
+      addTearDown(service.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: JourneyDnaScreen(service: service)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Nature Explorer'), findsOneWidget);
+      expect(find.text('Journey DNA could not be saved'), findsOneWidget);
+      expect(store.saves, isEmpty);
+      await tester.tap(find.text('Retry save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Journey DNA could not be saved'), findsNothing);
+      expect(find.text('Nature Explorer'), findsOneWidget);
+      expect(store.writeAttempts, 2);
+      expect(store.saves.single.travelerType, 'Nature Explorer');
+    },
+  );
+
   testWidgets('joins live visit records and the catalog from the dashboard', (
     tester,
   ) async {
@@ -231,20 +550,33 @@ void main() {
     expect(find.text('Adventure Explorer'), findsOneWidget);
   });
 
-  testWidgets('waits for visit data before showing the empty state', (
+  testWidgets('waits for empty history and does not save unknown preferences', (
     tester,
   ) async {
     final visits = StreamController<Set<String>>();
+    final store = _DnaStore();
     addTearDown(visits.close);
+    addTearDown(store.owner.close);
+    final service = JourneyDnaService(
+      watchVisited: () => visits.stream,
+      store: store,
+      preferences: const JourneyDnaPreferences(interests: {'Unknown'}),
+    );
+    addTearDown(service.dispose);
     await tester.pumpWidget(
-      MaterialApp(home: JourneyDnaScreen(watchVisited: () => visits.stream)),
+      MaterialApp(home: JourneyDnaScreen(service: service)),
     );
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.text('Journey DNA unavailable'), findsNothing);
+    expect(store.writeAttempts, 0);
     visits.add({});
+    await tester.pumpAndSettle();
+    store.saved.complete('Nature Explorer');
     await tester.pumpAndSettle();
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('Journey DNA unavailable'), findsOneWidget);
+    expect(find.text('Nature Explorer'), findsNothing);
+    expect(store.writeAttempts, 0);
   });
 
   test('no evidence has six zero scores and no fabricated type', () {
@@ -382,6 +714,10 @@ void main() {
 }
 
 class _DnaStore implements JourneyDnaStore {
+  _DnaStore({this.canWrite = true, this.beforeSave});
+
+  final Future<void> Function(int attempt)? beforeSave;
+  int writeAttempts = 0;
   final saved = Completer<String?>();
   final owner = StreamController<bool>();
   final saves = <JourneyDnaSummary>[];
@@ -389,7 +725,7 @@ class _DnaStore implements JourneyDnaStore {
   @override
   bool isCurrentOwner = true;
   @override
-  bool get canWrite => true;
+  final bool canWrite;
   @override
   Stream<bool> get ownerChanges => owner.stream;
   @override
@@ -400,6 +736,8 @@ class _DnaStore implements JourneyDnaStore {
     JourneyDnaSummary summary, {
     required bool Function() isCurrent,
   }) async {
+    writeAttempts++;
+    await beforeSave?.call(writeAttempts);
     if (isCurrent()) saves.add(summary);
   }
 }
