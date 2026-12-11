@@ -2,6 +2,27 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
+/// Colours shared by the auth screens and the private travel sections.
+///
+/// These are the soft supporting shades used for text, borders and error
+/// messages across the signed-in experience.
+class AuthPalette {
+  static const Color maroon = Color(0xFF8E2442);
+  static const Color cream = Color(0xFFFFF9E9);
+  static const Color purple = Color(0xFFA482B7);
+
+  static const Color ink = Color(0xFF2B2024);
+  static const Color mutedText = Color(0xFF6F6468);
+  static const Color fieldBorder = Color(0xFFE6D9D2);
+  static const Color logoBackground = Color(0xFFFFEFCF);
+
+  static const Color errorText = Color(0xFFB3261E);
+  static const Color errorFill = Color(0xFFFDECEA);
+  static const Color errorBorder = Color(0xFFF4C7C3);
+
+  static const Color disabledButton = Color(0xFFB36A80);
+}
+
 /// Returns true when [value] looks like `name@domain.tld`.
 ///
 /// This only checks the shape of the text. Firebase decides whether the
