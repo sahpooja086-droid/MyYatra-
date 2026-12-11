@@ -1,9 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
+import '../../models/journey_dna.dart';
+import '../../models/place_model.dart';
+import '../../services/journey_dna_service.dart';
+import '../../models/visit_model.dart';
 import '../../widgets/myyatra_logo.dart';
 import '../auth/register_screen.dart' show showPrivacyPolicy;
 import '../insights/journey_insights_screen.dart';
@@ -15,6 +21,7 @@ import '../settings/travel_habits_screen.dart';
 import '../visits/district_map_screen.dart';
 import '../visits/visits_screen.dart';
 import 'dashboard_sections.dart';
+import 'journey_dna_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -25,6 +32,10 @@ class DashboardScreen extends StatefulWidget {
     this.watchVisited,
     this.watchDistricts,
     this.watchRecommendations,
+    this.watchJourneyVisits,
+    this.watchJourneyPlaces,
+    this.journeyDnaStore,
+    this.journeyDnaPreferences = const JourneyDnaPreferences(),
     this.onRefreshAuthorization,
     this.onVisitedDistrictSetup,
     this.onExploreDistricts,
@@ -38,6 +49,10 @@ class DashboardScreen extends StatefulWidget {
   final Stream<Set<String>> Function()? watchVisited;
   final Stream<List<DistrictModel>> Function()? watchDistricts;
   final Stream<Set<String>> Function()? watchRecommendations;
+  final Stream<List<VisitModel>> Function()? watchJourneyVisits;
+  final Stream<List<PlaceModel>> Function()? watchJourneyPlaces;
+  final JourneyDnaStore? journeyDnaStore;
+  final JourneyDnaPreferences journeyDnaPreferences;
   final VoidCallback? onRefreshAuthorization;
   final VoidCallback? onVisitedDistrictSetup;
   final Future<void> Function()? onExploreDistricts;
@@ -49,6 +64,45 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  late final _journeyDna = JourneyDnaService(
+    watchVisited: widget.watchVisited == null ? null : _watchJourneyDistrictIds,
+    watchVisits: widget.watchJourneyVisits,
+    watchDistricts: widget.watchDistricts,
+    watchPlaces: widget.watchJourneyPlaces,
+    store: widget.journeyDnaStore,
+    preferences: widget.journeyDnaPreferences,
+  );
+
+  final _journeyVisitedIds = StreamController<Set<String>>();
+
+  Stream<Set<String>> _watchJourneyDistrictIds() {
+    return widget.watchVisited!().transform(
+      StreamTransformer<Set<String>, Set<String>>.fromHandlers(
+        handleData: (ids, sink) {
+          _journeyVisitedIds.add(ids);
+          sink.add(ids);
+        },
+        handleError: (error, stack, sink) {
+          _journeyVisitedIds.addError(error, stack);
+          sink.addError(error, stack);
+        },
+      ),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _journeyDna.start();
+  }
+
+  @override
+  void dispose() {
+    _journeyDna.dispose();
+    unawaited(_journeyVisitedIds.close());
+    super.dispose();
+  }
+
   static const _features = [
     (
       'Explore Districts',
@@ -131,7 +185,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   ];
 
   late final _profile = widget.watchProfileName?.call();
-  late var _visits = widget.watchVisited?.call();
+  late var _visits =
+      widget.watchJourneyVisits == null && widget.watchVisited != null
+      ? _journeyVisitedIds.stream
+      : widget.watchVisited?.call();
   late final _districts = widget.watchDistricts?.call();
   late final _recommendations = widget.watchRecommendations?.call();
   int _tab = 0;
@@ -175,7 +232,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 1 when _recommendations != null:
         _explore();
       case 2:
-        _push((_) => const JourneyInsightsScreen(initialIndex: 0));
+        Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => JourneyDnaScreen(service: _journeyDna),
+          ),
+        );
       case 3:
         _push((_) => const JourneyInsightsScreen(initialIndex: 1));
       case 4:
@@ -342,7 +403,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       onRetry: widget.watchVisited == null
           ? null
           : () {
-              setState(() => _visits = widget.watchVisited!.call());
+              if (widget.watchJourneyVisits == null) {
+                _journeyDna.retry();
+              } else {
+                setState(() => _visits = widget.watchVisited!.call());
+              }
             },
     );
   }
@@ -380,9 +445,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 title: 'Explore MyYatra',
                 onSeeAll: _directory,
               ),
-              DashboardFeatureGrid(
-                features: _features,
-                onSelected: _openFeature,
+              ListenableBuilder(
+                listenable: _journeyDna,
+                builder: (context, child) {
+                  final type = _journeyDna.travelerType;
+                  return DashboardFeatureGrid(
+                    features: [
+                      for (final (index, feature) in _features.indexed)
+                        if (index == 2 && type != null)
+                          (feature.$1, type, feature.$3, feature.$4)
+                        else
+                          feature,
+                    ],
+                    onSelected: _openFeature,
+                  );
+                },
               ),
               const SizedBox(height: 12),
             ],
@@ -470,6 +547,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           title: 'Profile & Account',
                         ),
                         ..._accountActions(name),
+                        ListenableBuilder(
+                          listenable: _journeyDna,
+                          builder: (context, child) {
+                            final type = _journeyDna.travelerType;
+                            final hasResult = _journeyDna.result != null;
+                            final preferencesOnly =
+                                _journeyDna.result?.basis ==
+                                JourneyDnaBasis.preferencesOnly;
+                            final subtitle =
+                                type ??
+                                (_journeyDna.hasError
+                                    ? 'Journey DNA could not load.'
+                                    : hasResult
+                                    ? 'Add visits or preferences to reveal your '
+                                          'traveler type.'
+                                    : 'Calculating your Journey DNA…');
+                            return ListTile(
+                              leading: const Icon(
+                                Icons.biotech_outlined,
+                                color: AppColors.maroon,
+                              ),
+                              title: const Text('Traveler type'),
+                              subtitle: Text(subtitle),
+                              trailing: preferencesOnly
+                                  ? const Text(
+                                      'Preferences only',
+                                      style: TextStyle(
+                                        color: AppColors.maroon,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    )
+                                  : null,
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ],
