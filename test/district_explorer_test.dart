@@ -15,7 +15,7 @@ void main() {
   test(
     'the bundled map has usable paths for every canonical district',
     () async {
-      final boundaries = await NepalDistrictBoundaries.load();
+      final boundaries = await NepalDistrictMapBoundaries.load();
       final paths = boundaries.project(const Size(360, 260));
       expect(
         paths.keys,
@@ -45,7 +45,9 @@ void main() {
           ),
         ),
       );
-      final boundaries = (await tester.runAsync(NepalDistrictBoundaries.load))!;
+      final boundaries = (await tester.runAsync(
+        NepalDistrictMapBoundaries.load,
+      ))!;
       await tester.pumpAndSettle();
       expect(find.byType(InteractiveViewer), findsOneWidget);
       expect(find.text('1 of 77 districts visited'), findsOneWidget);

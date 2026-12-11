@@ -34,13 +34,13 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
   final _transform = TransformationController();
   late final _districts = [...NepalDistrictDirectory.districts]
     ..sort((a, b) => a.name.compareTo(b.name));
-  late var _boundaries = NepalDistrictBoundaries.load();
+  late var _boundaries = NepalDistrictMapBoundaries.load();
   late var _catalog = widget.watchDistricts();
   late var _visited = widget.watchVisited();
   late var _recommendations = widget.watchRecommendations?.call();
   NepalDistrict? _selected;
   Size? _projectedSize;
-  NepalDistrictBoundaries? _projectedBoundaries;
+  NepalDistrictMapBoundaries? _projectedBoundaries;
   Map<String, Path> _paths = {};
 
   @override
@@ -155,14 +155,14 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
         ),
         SizedBox(
           height: 260,
-          child: FutureBuilder<NepalDistrictBoundaries>(
+          child: FutureBuilder<NepalDistrictMapBoundaries>(
             future: _boundaries,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return Center(
                   child: TextButton(
                     onPressed: () => setState(
-                      () => _boundaries = NepalDistrictBoundaries.load(),
+                      () => _boundaries = NepalDistrictMapBoundaries.load(),
                     ),
                     child: const Text('Map could not be loaded. Retry'),
                   ),

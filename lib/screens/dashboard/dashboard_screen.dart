@@ -12,6 +12,14 @@ import '../../services/journey_dna_service.dart';
 import '../../models/visit_model.dart';
 import '../../widgets/myyatra_logo.dart';
 import '../auth/register_screen.dart' show showPrivacyPolicy;
+import '../insights/journey_insights_screen.dart';
+import '../journal/journal_screen.dart';
+import '../photos/photos_screen.dart';
+import '../reviews/my_reviews_screen.dart';
+import '../settings/settings_screen.dart';
+import '../settings/travel_habits_screen.dart';
+import '../visits/district_map_screen.dart';
+import '../visits/visits_screen.dart';
 import 'dashboard_sections.dart';
 import 'journey_dna_screen.dart';
 
@@ -132,6 +140,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
       Icons.bookmark_border,
       AppColors.blush,
     ),
+    (
+      'My Visits',
+      'Places you have explored',
+      Icons.place_outlined,
+      AppColors.rose,
+    ),
+    (
+      'District Map',
+      'Mark districts you have visited',
+      Icons.public,
+      AppColors.blue,
+    ),
+    (
+      'My Journal',
+      'Private travel memories',
+      Icons.menu_book_outlined,
+      AppColors.lavender,
+    ),
+    (
+      'My Photos',
+      'Kept in your private folder',
+      Icons.photo_library_outlined,
+      AppColors.sand,
+    ),
+    (
+      'My Reviews',
+      'Public, display name only',
+      Icons.reviews_outlined,
+      AppColors.blush,
+    ),
+    (
+      'Travel Habits',
+      'Your frequency, style, and companions',
+      Icons.luggage_outlined,
+      AppColors.green,
+    ),
+    (
+      'Settings',
+      'Data use and privacy',
+      Icons.settings_outlined,
+      AppColors.rose,
+    ),
   ];
 
   late final _profile = widget.watchProfileName?.call();
@@ -159,6 +209,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  void _push(WidgetBuilder builder) {
+    Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: builder));
+  }
+
   Future<void> _explore() async {
     final open = widget.onExploreDistricts;
     if (open == null) {
@@ -183,8 +237,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
             builder: (_) => JourneyDnaScreen(service: _journeyDna),
           ),
         );
+      case 3:
+        _push((_) => const JourneyInsightsScreen(initialIndex: 1));
       case 4:
         setState(() => _tab = 3);
+      case 6:
+        _push((_) => const VisitsScreen());
+      case 7:
+        _push((_) => const DistrictMapScreen());
+      case 8:
+        _push((_) => const JournalScreen());
+      case 9:
+        _push((_) => const PhotosScreen());
+      case 10:
+        _push((_) => const MyReviewsScreen());
+      case 11:
+        _push((_) => const TravelHabitsScreen());
+      case 12:
+        _push((_) => const SettingsScreen());
       default:
         _message(_features[index].$1);
     }
@@ -273,7 +343,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ListTile(
         leading: const Icon(Icons.settings_outlined),
         title: const Text('Settings'),
-        onTap: () => action(() => _message('Settings')),
+        onTap: () => action(() => _push((_) => const SettingsScreen())),
       ),
       ListTile(
         leading: const Icon(Icons.privacy_tip_outlined),
@@ -477,6 +547,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           title: 'Profile & Account',
                         ),
                         ..._accountActions(name),
+                        ListenableBuilder(
+                          listenable: _journeyDna,
+                          builder: (context, child) {
+                            final type = _journeyDna.travelerType;
+                            final hasResult = _journeyDna.result != null;
+                            final preferencesOnly =
+                                _journeyDna.result?.basis ==
+                                JourneyDnaBasis.preferencesOnly;
+                            final subtitle =
+                                type ??
+                                (_journeyDna.hasError
+                                    ? 'Journey DNA could not load.'
+                                    : hasResult
+                                    ? 'Add visits or preferences to reveal your '
+                                          'traveler type.'
+                                    : 'Calculating your Journey DNA…');
+                            return ListTile(
+                              leading: const Icon(
+                                Icons.biotech_outlined,
+                                color: AppColors.maroon,
+                              ),
+                              title: const Text('Traveler type'),
+                              subtitle: Text(subtitle),
+                              trailing: preferencesOnly
+                                  ? const Text(
+                                      'Preferences only',
+                                      style: TextStyle(
+                                        color: AppColors.maroon,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    )
+                                  : null,
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ],
