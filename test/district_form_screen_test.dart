@@ -43,32 +43,37 @@ void main() {
         'Nature',
         'Adventure',
         'Culture',
-        'History',
+        'Historical',
         'Food',
-        'Photography',
+        'Religious/Spiritual',
       ]);
     });
   });
 
-  testWidgets('add form validates fields and filters by selected province',
-      (tester) async {
+  testWidgets('add form validates fields and filters by selected province', (
+    tester,
+  ) async {
     DistrictModel? submitted;
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: ElevatedButton(
-            onPressed: () {
-              Navigator.of(context)
-                  .push<DistrictModel>(MaterialPageRoute(
-                    builder: (_) => const DistrictFormScreen(),
-                  ))
-                  .then((value) => submitted = value);
-            },
-            child: const Text('Open form'),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () {
+                Navigator.of(context)
+                    .push<DistrictModel>(
+                      MaterialPageRoute(
+                        builder: (_) => const DistrictFormScreen(),
+                      ),
+                    )
+                    .then((value) => submitted = value);
+              },
+              child: const Text('Open form'),
+            ),
           ),
         ),
       ),
-    ));
+    );
 
     await tester.tap(find.text('Open form'));
     await tester.pumpAndSettle();
@@ -98,14 +103,12 @@ void main() {
       'Select at least one experience type',
     );
 
-    final descriptionField =
-        find.byKey(const Key('district-description-field'));
+    final descriptionField = find.byKey(
+      const Key('district-description-field'),
+    );
     await tester.ensureVisible(descriptionField);
     await tester.pumpAndSettle();
-    await tester.enterText(
-      descriptionField,
-      '  A sample description.  ',
-    );
+    await tester.enterText(descriptionField, '  A sample description.  ');
     final provinceField = find.byKey(const Key('district-province-field'));
     await tester.ensureVisible(provinceField);
     await tester.pumpAndSettle();
@@ -114,8 +117,9 @@ void main() {
     await tester.tap(find.text('Bagmati').last);
     await tester.pumpAndSettle();
 
-    final districtDropdown =
-        find.byKey(const ValueKey('district-dropdown-Bagmati'));
+    final districtDropdown = find.byKey(
+      const ValueKey('district-dropdown-Bagmati'),
+    );
     expect(
       tester
           .widget<DropdownButtonFormField<String>>(districtDropdown)
@@ -137,8 +141,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Gandaki').last);
     await tester.pumpAndSettle();
-    final gandakiDropdown =
-        find.byKey(const ValueKey('district-dropdown-Gandaki'));
+    final gandakiDropdown = find.byKey(
+      const ValueKey('district-dropdown-Gandaki'),
+    );
     expect(
       tester
           .widget<DropdownButtonFormField<String>>(gandakiDropdown)
@@ -167,21 +172,52 @@ void main() {
     expect(submitted!.description, 'A sample description.');
     expect(submitted!.experienceTypes, ['Nature']);
     expect(submitted!.id, 'kaski');
+    expect(submitted!.lessExplored, isNull);
+    expect(submitted!.travelDetails, isEmpty);
   });
 
-  testWidgets('edit form populates existing fields and selections',
-      (tester) async {
+  testWidgets(
+    'travel information displays unknowns and source review metadata',
+    (tester) async {
+      final district = DistrictModel.fromMap('kaski', {
+        'name': 'Kaski',
+        'province': 'Gandaki',
+        'description': 'Lake district',
+        'experienceTypes': ['Nature'],
+        'research': {
+          'reviewedOn': '2026-11-29',
+          'reviewNotes': 'Confirm locally.',
+        },
+      });
+      await tester.pumpWidget(
+        MaterialApp(home: DistrictFormScreen(district: district)),
+      );
+      final travel = find.byKey(const Key('district-travel-information'));
+      await tester.ensureVisible(travel);
+      await tester.tap(travel);
+      await tester.pumpAndSettle();
+      expect(find.text(DistrictModel.unavailableInformation), findsWidgets);
+      expect(find.text('2026-11-29'), findsOneWidget);
+      expect(find.text('Confirm locally.'), findsOneWidget);
+      expect(district.toFirestore().containsKey('lessExplored'), isFalse);
+      expect(district.toFirestore().containsKey('research'), isFalse);
+    },
+  );
+
+  testWidgets('edit form populates existing fields and selections', (
+    tester,
+  ) async {
     final district = DistrictModel(
       id: 'kaski',
       name: 'Kaski',
       province: 'Gandaki',
       description: 'Lake and mountain scenery',
-      experienceTypes: const ['Nature', 'Photography'],
+      experienceTypes: const ['Nature', 'Religious/Spiritual'],
     );
 
-    await tester.pumpWidget(MaterialApp(
-      home: DistrictFormScreen(district: district),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(home: DistrictFormScreen(district: district)),
+    );
 
     expect(find.text('Edit District'), findsOneWidget);
     expect(find.text('Gandaki'), findsOneWidget);
@@ -194,9 +230,12 @@ void main() {
       'Kaski',
     );
     expect(
-      tester.widget<TextFormField>(
-        find.byKey(const Key('district-description-field')),
-      ).controller!.text,
+      tester
+          .widget<TextFormField>(
+            find.byKey(const Key('district-description-field')),
+          )
+          .controller!
+          .text,
       'Lake and mountain scenery',
     );
     expect(
@@ -207,14 +246,17 @@ void main() {
     );
     expect(
       tester
-          .widget<FilterChip>(find.widgetWithText(FilterChip, 'Photography'))
+          .widget<FilterChip>(
+            find.widgetWithText(FilterChip, 'Religious/Spiritual'),
+          )
           .selected,
       isTrue,
     );
   });
 
-  testWidgets('legacy province and district mismatch shows validation notice',
-      (tester) async {
+  testWidgets('legacy province and district mismatch shows validation notice', (
+    tester,
+  ) async {
     final legacyDistrict = DistrictModel(
       id: 'kaski',
       name: 'Kaski',
@@ -223,14 +265,16 @@ void main() {
       experienceTypes: const ['Nature'],
     );
 
-    await tester.pumpWidget(MaterialApp(
-      home: DistrictFormScreen(district: legacyDistrict),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(home: DistrictFormScreen(district: legacyDistrict)),
+    );
 
     expect(find.byKey(const Key('district-legacy-warning')), findsOneWidget);
     expect(
-      find.text('"Kaski" belongs to Gandaki, not Bagmati. Select the correct '
-          'province and district.'),
+      find.text(
+        '"Kaski" belongs to Gandaki, not Bagmati. Select the correct '
+        'province and district.',
+      ),
       findsOneWidget,
     );
     expect(

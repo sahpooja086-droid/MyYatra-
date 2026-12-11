@@ -1,6 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
+
 import '../../models/district_model.dart';
 import '../../models/place_model.dart';
 import '../../services/place_data_validator.dart';
@@ -37,9 +39,9 @@ class PlaceManagementScreen extends StatefulWidget {
 }
 
 class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
-  static const Color maroon = Color(0xFF8E2442);
-  static const Color purple = Color(0xFFA482B7);
-  static const Color cream = Color(0xFFFFF9E9);
+  static const Color maroon = AppColors.maroon;
+  static const Color purple = AppColors.purple;
+  static const Color cream = AppColors.cream;
   static const String allDistrictsLabel = 'All Districts';
 
   late Stream<List<DistrictModel>> _districtsStream;
@@ -144,7 +146,7 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
           service == null
               ? 'This is a preview only. ${place.name} will not be deleted or '
                     'changed in Firestore.'
-              : 'Delete ${place.name} from the demo emulator?',
+              : 'Delete ${place.name} from Firestore?',
         ),
         actions: [
           TextButton(
@@ -217,7 +219,7 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
             hasFilters
                 ? 'No places match your search or district filter.'
                 : _placesStream != null
-                ? 'No places found in the demo emulator.'
+                ? 'No places found in Firestore.'
                 : 'No place records are connected yet. Add and Edit are '
                       'available as local previews only.',
             key: const Key('place-empty-state'),
@@ -235,10 +237,10 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
         final place = places[index];
         final district = _districtFor(place.districtId, districts);
         return Card(
-          color: Colors.white,
+          color: AppColors.surface,
           child: ListTile(
             leading: const CircleAvatar(
-              backgroundColor: Color(0xFFF5EAF5),
+              backgroundColor: AppColors.lavender,
               child: Icon(Icons.place, color: purple),
             ),
             title: Text(
@@ -302,7 +304,7 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Could not load places from the demo emulator.'),
+                const Text('Could not load places from Firestore.'),
                 TextButton.icon(
                   key: const Key('retry-place-list'),
                   onPressed: () => setState(() {
@@ -365,8 +367,7 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
                   labelText: 'Filter by district',
                   prefixIcon: Icon(Icons.map, color: purple),
                   filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(),
+                  fillColor: AppColors.surface,
                 ),
                 items: [
                   const DropdownMenuItem(
@@ -432,8 +433,8 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
                 _placesStream == null
                     ? 'Preview only: place records are not connected to Firestore.'
                     : _mutations == null
-                    ? 'Demo emulator list. Add, Edit, and Delete are previews.'
-                    : 'Place changes are saved to the demo emulator.',
+                    ? 'Live Firestore list. Add, Edit, and Delete are previews.'
+                    : 'Place changes are saved to Firestore.',
                 style: const TextStyle(color: maroon, fontSize: 12),
               ),
             ),
@@ -448,8 +449,7 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
                 labelText: 'Search places',
                 prefixIcon: Icon(Icons.search, color: purple),
                 filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(),
+                fillColor: AppColors.surface,
               ),
             ),
           ),

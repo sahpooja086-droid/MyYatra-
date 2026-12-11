@@ -38,7 +38,7 @@ void main() {
         name: 'Kaski',
         province: 'Gandaki',
         description: 'Updated lake district',
-        experienceTypes: const ['Nature', 'Photography'],
+        experienceTypes: const ['Nature', 'Religious/Spiritual'],
       );
       expect(await controller.updateDistrict(updated), isTrue);
       expect(service.updateCalls, 1);

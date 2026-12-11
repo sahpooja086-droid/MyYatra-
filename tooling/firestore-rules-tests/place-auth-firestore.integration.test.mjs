@@ -7,7 +7,8 @@ import { deleteApp, initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from 'firebase/auth';
 import {
   collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getDoc,
-  getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch,
+  getFirestore, onSnapshot, query, runTransaction, serverTimestamp, setDoc, Timestamp,
+  updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 
 const projectId = 'demo-myyatra-place-crud-qa';
@@ -38,10 +39,11 @@ test('isolated demo Auth and Firestore exercise Place CRUD and district protecti
 
     const admin = await signIn(true);
     const traveler = await signIn(false);
+    const travelerUid = getAuth(traveler.app).currentUser.uid;
     const district = doc(admin, 'districts', 'kaski');
     const place = doc(admin, 'places', 'kaski--qa-viewpoint');
     const placeData = {
-      name: 'QA Viewpoint', districtId: 'kaski', category: 'Viewpoint',
+      name: 'QA Viewpoint', districtId: 'kaski', category: 'Nature',
       description: 'Initial description', imageUrl: 'https://example.com/view.jpg',
       updatedAt: serverTimestamp(),
     };
@@ -51,18 +53,39 @@ test('isolated demo Auth and Firestore exercise Place CRUD and district protecti
       name: 'Kaski', province: 'Gandaki', description: 'QA district',
       experienceTypes: ['Nature'], updatedAt: serverTimestamp(),
     });
+    const travelerDistrict = doc(traveler, district.path);
+    const districtChanged = waitForSnapshot(travelerDistrict,
+      (snapshot) => snapshot.data()?.bestSeason === 'Autumn');
+    await updateDoc(district, { bestSeason: 'Autumn', updatedAt: serverTimestamp() });
+    await districtChanged;
+    const catalog = collection(traveler, 'districts');
+    await waitForSnapshot(catalog, (snapshot) =>
+      snapshot.docs.some((d) => d.id === 'kaski' && d.data().bestSeason === 'Autumn'));
+    const districtPlaces = query(collection(traveler, 'places'), where('districtId', '==', 'kaski'));
 
     const nonAdminAdd = writeBatch(traveler);
     nonAdminAdd.set(doc(traveler, place.path), placeData);
     nonAdminAdd.set(doc(traveler, 'districtPlaceCounts', 'kaski'), {count: 1, placeId: place.id});
     await assert.rejects(nonAdminAdd.commit(), { code: 'permission-denied' });
 
-    const added = waitForPlaces(admin, (docs) => docs.some((d) => d.id === place.id));
+    const added = waitForPlaces(districtPlaces, (docs) => docs.some((d) => d.id === place.id));
     const add = writeBatch(admin);
     add.set(place, placeData);
     add.set(doc(admin, 'districtPlaceCounts', 'kaski'), {count: 1, placeId: place.id});
     await add.commit();
     await added;
+    const visit = doc(traveler, 'users', travelerUid, 'visits', 'dated-visit');
+    await runTransaction(traveler, async (transaction) => {
+      const selected = await transaction.get(doc(traveler, place.path));
+      assert.equal(selected.get('districtId'), 'kaski');
+      transaction.set(visit, {
+        placeId: selected.id, placeName: selected.get('name'), districtId: 'kaski',
+        visitedAt: Timestamp.fromDate(new Date('2026-12-01T12:00:00Z')),
+        notes: '', rating: 4, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      });
+    });
+    await assert.rejects(getDoc(doc(admin, visit.path)), { code: 'permission-denied' });
+    assert.equal((await getDoc(visit)).get('rating'), 4);
 
     await assert.rejects(deleteDoc(district), { code: 'permission-denied' });
     await assert.rejects(updateDoc(doc(traveler, place.path), { description: 'Unauthorized' }), { code: 'permission-denied' });
@@ -71,17 +94,19 @@ test('isolated demo Auth and Firestore exercise Place CRUD and district protecti
     nonAdminDelete.set(doc(traveler, 'districtPlaceCounts', 'kaski'), {count: 0, placeId: place.id});
     await assert.rejects(nonAdminDelete.commit(), { code: 'permission-denied' });
 
-    const edited = waitForPlaces(admin, (docs) => docs.some((d) => d.data().description === 'Edited description'));
+    const edited = waitForPlaces(districtPlaces, (docs) => docs.some((d) => d.data().description === 'Edited description'));
     await updateDoc(place, { description: 'Edited description', imageUrl: deleteField(), updatedAt: serverTimestamp() });
     await edited;
     assert.equal(Object.hasOwn((await getDoc(place)).data(), 'imageUrl'), false);
+    assert.equal((await getDoc(visit)).get('placeName'), placeData.name);
 
-    const deleted = waitForPlaces(admin, (docs) => docs.length === 0);
+    const deleted = waitForPlaces(districtPlaces, (docs) => docs.length === 0);
     const remove = writeBatch(admin);
     remove.delete(place);
     remove.set(doc(admin, 'districtPlaceCounts', 'kaski'), {count: 0, placeId: place.id});
     await remove.commit();
     await deleted;
+    assert.equal((await getDoc(visit)).get('placeName'), placeData.name);
     await deleteDoc(district);
     assert.equal((await getDoc(district)).exists(), false);
   } finally {
@@ -90,11 +115,15 @@ test('isolated demo Auth and Firestore exercise Place CRUD and district protecti
   }
 });
 
-function waitForPlaces(firestore, matches) {
+function waitForPlaces(source, matches) {
+  return waitForSnapshot(source, (snapshot) => matches(snapshot.docs));
+}
+
+function waitForSnapshot(source, matches) {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => finish(new Error('Timed out waiting for Places')), 8000);
-    const stop = onSnapshot(collection(firestore, 'places'), { includeMetadataChanges: true }, (snapshot) => {
-      if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites && matches(snapshot.docs)) finish();
+    const timer = setTimeout(() => finish(new Error('Timed out waiting for catalog snapshot')), 8000);
+    const stop = onSnapshot(source, { includeMetadataChanges: true }, (snapshot) => {
+      if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites && matches(snapshot)) finish();
     }, finish);
     function finish(error) {
       clearTimeout(timer);

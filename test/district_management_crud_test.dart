@@ -39,7 +39,9 @@ void main() {
       find.byKey(const Key('district-description-field')),
       'Updated lake district',
     );
-    await tester.tap(find.byKey(const Key('district-preview-button')));
+    final submit = find.byKey(const Key('district-preview-button'));
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
     await tester.pumpAndSettle();
 
     expect(service.updateCalls, 1);

@@ -129,9 +129,9 @@ class NepalDistrictDirectory {
     'Nature',
     'Adventure',
     'Culture',
-    'History',
+    'Historical',
     'Food',
-    'Photography',
+    'Religious/Spiritual',
   ];
 
   static final List<NepalDistrict> districts = [
@@ -168,8 +168,9 @@ class NepalDistrictDirectory {
     final normalized = name.trim().toLowerCase();
     for (final district in districts) {
       if (district.name.toLowerCase() == normalized ||
-          district.alternateNames
-              .any((alias) => alias.toLowerCase() == normalized)) {
+          district.alternateNames.any(
+            (alias) => alias.toLowerCase() == normalized,
+          )) {
         return district;
       }
     }

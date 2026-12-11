@@ -6,6 +6,9 @@
   "storage": {
     "rules": "storage.rules"
   },
+  "storage": {
+    "rules": "storage.rules"
+  },
   "emulators": {
     "auth": {
       "port": 9099
@@ -24,16 +27,16 @@
     "platforms": {
       "android": {
         "default": {
-          "projectId": "myyatra-e873c",
-          "appId": "1:590072048751:android:8bb46be428098492b4b19a",
+          "projectId": "myyatra-8ebf0",
+          "appId": "1:856562709852:android:e397d95204a5676a247d99",
           "fileOutput": "android/app/google-services.json"
         }
       },
       "dart": {
         "lib/firebase_options.dart": {
-          "projectId": "myyatra-e873c",
+          "projectId": "myyatra-8ebf0",
           "configurations": {
-            "android": "1:590072048751:android:8bb46be428098492b4b19a"
+            "android": "1:856562709852:android:e397d95204a5676a247d99"
           }
         }
       }

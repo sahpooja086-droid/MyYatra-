@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../theme/app_theme.dart';
+
 import '../../controllers/district_management_controller.dart';
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
@@ -48,9 +50,9 @@ class DistrictManagementScreen extends StatefulWidget {
 }
 
 class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
-  static const Color maroon = Color(0xFF8E2442);
-  static const Color purple = Color(0xFFA482B7);
-  static const Color cream = Color(0xFFFFF9E9);
+  static const Color maroon = AppColors.maroon;
+  static const Color purple = AppColors.purple;
+  static const Color cream = AppColors.cream;
   static const String allProvincesLabel = 'All Provinces';
 
   late Stream<List<DistrictModel>> _districtsStream;
@@ -238,7 +240,7 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                 : 'No districts yet. District information will appear here '
                       'once it has been added.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.black54, fontSize: 16),
+            style: const TextStyle(color: AppColors.mutedText, fontSize: 16),
           ),
         ),
       );
@@ -251,12 +253,11 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
         final district = districts[index];
 
         return Card(
-          color: Colors.white,
-          elevation: 2,
+          color: AppColors.surface,
           margin: const EdgeInsets.only(bottom: 12),
           child: ListTile(
             leading: const CircleAvatar(
-              backgroundColor: Color(0xFFF5EAF5),
+              backgroundColor: AppColors.lavender,
               child: Icon(Icons.location_on, color: purple),
             ),
             title: Text(
@@ -319,7 +320,7 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                     'We couldn’t load districts right now. Please check your '
                     'connection and try again.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.black87),
+                    style: TextStyle(color: AppColors.ink),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
@@ -426,15 +427,14 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                 const SizedBox(height: 6),
                 const Text(
                   'Manage district information',
-                  style: TextStyle(color: Colors.black54),
+                  style: TextStyle(color: AppColors.mutedText),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   widget.mutationService == null
                       ? 'Read-only: Add, Edit, and Delete are previews; '
                             'changes are not saved to Firestore.'
-                      : 'Using the injected district service. Production '
-                            'Firestore writes remain disconnected.',
+                      : 'District changes are saved to Firestore.',
                   style: const TextStyle(color: maroon, fontSize: 12),
                 ),
               ],
@@ -462,8 +462,7 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                         icon: const Icon(Icons.clear),
                       ),
                 filled: true,
-                fillColor: Colors.white,
-                border: const OutlineInputBorder(),
+                fillColor: AppColors.surface,
               ),
             ),
           ),
@@ -476,8 +475,7 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                 labelText: 'Filter by province',
                 prefixIcon: Icon(Icons.map, color: purple),
                 filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(),
+                fillColor: AppColors.surface,
               ),
               items: [allProvincesLabel, ...NepalDistrictDirectory.provinces]
                   .map(

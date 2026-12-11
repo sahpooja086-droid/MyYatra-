@@ -15,6 +15,11 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
+  orderBy,
+  query,
+  runTransaction,
+  serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
@@ -50,6 +55,122 @@ beforeEach(async () => {
   });
 });
 
+test('district pages can record a canonical undated visit for the owner only', async () => {
+  const owner = testEnvironment.authenticatedContext('traveler').firestore();
+  const other = testEnvironment.authenticatedContext('other').firestore();
+  const anonymous = testEnvironment.unauthenticatedContext().firestore();
+  const path = ['users', 'traveler', 'visits', 'district--kaski'];
+  const visit = () => ({
+    districtId: 'kaski',
+    districtName: 'Kaski',
+    visitedAt: null,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  await assertFails(setDoc(doc(other, ...path), visit()));
+  await assertFails(setDoc(doc(anonymous, ...path), visit()));
+  await assertFails(setDoc(doc(owner, ...path), { ...visit(), districtName: 'Chitwan' }));
+  await assertFails(setDoc(doc(owner, ...path), { ...visit(), visitedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(owner, ...path), visit()));
+  const saved = await assertSucceeds(getDoc(doc(owner, ...path)));
+  assert.equal(saved.data().visitedAt, null);
+  assert.equal(saved.data().districtId, 'kaski');
+  await assertFails(setDoc(doc(owner, ...path), visit()));
+  await assertFails(getDoc(doc(other, ...path)));
+  const marker = await assertSucceeds(
+    getDoc(doc(owner, 'users', 'traveler', 'onboarding', 'visitedDistricts')),
+  );
+  assert.equal(marker.exists(), false);
+});
+
+function onboardingWrite(context, uid, districts) {
+  const db = context.firestore();
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'users', uid, 'onboarding', 'visitedDistricts'), {
+    completedAt: serverTimestamp(),
+  });
+  for (const district of districts) {
+    batch.set(doc(db, 'users', uid, 'visits', 'district--' + district.id), {
+      districtId: district.id, districtName: district.name, visitedAt: null,
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    });
+  }
+  return batch.commit();
+}
+
+test('onboarding saves all 77 undated visits atomically and ordered history includes them', async () => {
+  const context = testEnvironment.authenticatedContext('traveler');
+  const db = context.firestore();
+  const districts = JSON.parse(readFileSync(new URL('./district-content-review.json', import.meta.url), 'utf8'));
+  await assertSucceeds(onboardingWrite(context, 'traveler', districts));
+  const visits = await getDocs(query(collection(db, 'users', 'traveler', 'visits'), orderBy('visitedAt', 'desc')));
+  assert.equal(visits.size, 77);
+  assert.equal(new Set(visits.docs.map(visit => visit.get('districtId'))).size, 77);
+  assert.ok(visits.docs.every(visit => visit.get('visitedAt') === null &&
+    visit.get('createdAt') instanceof Timestamp && visit.get('rating') === undefined));
+  await assertFails(onboardingWrite(context, 'traveler', districts.slice(0, 1)));
+});
+
+test('onboarding is owner-only and an invalid visit leaves setup incomplete', async () => {
+  const owner = testEnvironment.authenticatedContext('traveler');
+  const other = testEnvironment.authenticatedContext('another');
+  const anonymous = testEnvironment.unauthenticatedContext();
+  const path = ['users', 'traveler', 'onboarding', 'visitedDistricts'];
+  const kaski = { id: 'kaski', name: 'Kaski' };
+  await assertFails(onboardingWrite(owner, 'traveler', [kaski, {id: 'invalid', name: 'Invalid'}]));
+  assert.equal((await getDoc(doc(owner.firestore(), ...path))).exists(), false);
+  assert.equal((await getDocs(collection(owner.firestore(), 'users', 'traveler', 'visits'))).size, 0);
+  await assertFails(onboardingWrite(other, 'traveler', [kaski]));
+  await assertFails(onboardingWrite(anonymous, 'traveler', []));
+  await assertFails(setDoc(doc(owner.firestore(), 'users', 'traveler', 'visits', 'onboarding--kaski'), {
+    districtId: 'kaski', districtName: 'Kaski', visitedAt: null,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(onboardingWrite(owner, 'traveler', []));
+  assert.equal((await getDocs(collection(owner.firestore(), 'users', 'traveler', 'visits'))).size, 0);
+  await assertFails(getDoc(doc(other.firestore(), ...path)));
+});
+
+test('concurrent onboarding and District Page saves share one record and retain dated visits', async () => {
+  const db = testEnvironment.authenticatedContext('traveler').firestore();
+  const marker = doc(db, 'users', 'traveler', 'onboarding', 'visitedDistricts');
+  const visits = collection(db, 'users', 'traveler', 'visits');
+  const dated = {
+    districtId: 'kaski', placeId: 'kaski--sarangkot', placeName: 'Sarangkot',
+    notes: '', rating: 4, visitedAt: Timestamp.fromMillis(1700000000000),
+    createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
+  };
+  await assertSucceeds(setDoc(doc(visits, 'existing-visit'), dated));
+  const districtVisit = doc(visits, 'district--chitwan');
+  const undated = () => ({
+    districtId: 'chitwan', districtName: 'Chitwan', visitedAt: null,
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  });
+  const save = async () => runTransaction(db, async (tx) => {
+    if ((await tx.get(marker)).exists()) return false;
+    const history = await getDocsFromServer(visits);
+    assert.ok(history.docs.some((visit) => visit.get('districtId') === 'kaski'));
+    if (!(await tx.get(districtVisit)).exists()) tx.set(districtVisit, undated());
+    tx.set(marker, { completedAt: serverTimestamp() });
+    return true;
+  }).catch(async (error) => {
+    if (error.code === 'permission-denied' && (await getDoc(marker)).exists()) return false;
+    throw error;
+  });
+  const fromDistrictPage = () => runTransaction(db, async (tx) => {
+    if (!(await tx.get(districtVisit)).exists()) tx.set(districtVisit, undated());
+  }).catch(async (error) => {
+    if (error.code !== 'permission-denied' || !(await getDoc(districtVisit)).exists()) throw error;
+  });
+  const commits = (await Promise.all([save(), save(), fromDistrictPage()])).slice(0, 2);
+  assert.equal(commits.filter(Boolean).length, 1);
+  assert.equal(await save(), false);
+  const history = await getDocs(query(visits, orderBy('visitedAt', 'desc')));
+  assert.deepEqual(history.docs.map((visit) => visit.id), ['existing-visit', 'district--chitwan']);
+  assert.equal(history.docs[0].get('visitedAt').toMillis(), dated.visitedAt.toMillis());
+  assert.equal(new Set(history.docs.map((visit) => visit.get('districtId'))).size, 2);
+});
+
 test('unauthenticated users can read public districts', async () => {
   await seedDistrict('kaski', districtData('Kaski', 'Gandaki'));
   const context = testEnvironment.unauthenticatedContext();
@@ -57,6 +178,158 @@ test('unauthenticated users can read public districts', async () => {
     getDocs(collection(context.firestore(), 'districts')),
   );
   assert.equal(snapshot.size, 1);
+});
+
+test('both registration payloads work without allowing profile privilege injection', async () => {
+  const db = testEnvironment.authenticatedContext('owner').firestore();
+  const other = testEnvironment.authenticatedContext('other').firestore();
+  const admin = testEnvironment.authenticatedContext('admin', { admin: true }).firestore();
+  const ref = doc(db, 'users', 'owner');
+  const profile = {
+    uid: 'owner', fullName: 'Example Traveler', email: 'owner@example.test',
+    policyAccepted: true, policyVersion: '1.0',
+    policyAcceptedAt: serverTimestamp(), createdAt: serverTimestamp(),
+  };
+  await assertFails(setDoc(ref, { ...profile, admin: true }));
+  await assertFails(setDoc(doc(other, ref.path), profile));
+  await assertSucceeds(setDoc(ref, profile));
+  await assertSucceeds(updateDoc(ref, { displayName: 'Example Traveler' }));
+  await assertFails(updateDoc(ref, { role: 'admin' }));
+  await assertFails(getDoc(doc(other, ref.path)));
+  await assertFails(getDoc(doc(admin, ref.path)));
+  await assertSucceeds(getDoc(ref));
+
+  await assertSucceeds(updateDoc(ref, {
+    ageRange: '18-25',
+    occupation: 'Employed',
+    travelCompanions: ['Family', 'Friends'],
+    recommendationProfileUpdatedAt: serverTimestamp(),
+  }));
+  const updated = (await getDoc(ref)).data();
+  assert.equal(updated.fullName, profile.fullName);
+  assert.equal(updated.email, profile.email);
+  assert.equal(updated.policyAccepted, true);
+  await assertFails(updateDoc(ref, { ageRange: 'invalid-range' }));
+  await assertFails(updateDoc(ref, { travelCompanions: ['Family', 'Family'] }));
+  await assertFails(deleteDoc(doc(other, ref.path)));
+  await assertFails(deleteDoc(doc(admin, ref.path)));
+  await assertSucceeds(deleteDoc(ref));
+});
+
+test('account owner can remove their profile and visited-district onboarding marker', async () => {
+  const owner = testEnvironment.authenticatedContext('traveler').firestore();
+  const other = testEnvironment.authenticatedContext('other').firestore();
+  const profile = doc(owner, 'users', 'traveler');
+  await assertSucceeds(setDoc(profile, {
+    uid: 'traveler', fullName: 'Example Traveler',
+    email: 'traveler@example.test', policyAccepted: true,
+    policyVersion: '1.0', policyAcceptedAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+  }));
+  const marker = doc(owner, 'users', 'traveler', 'onboarding', 'visitedDistricts');
+  await assertSucceeds(setDoc(marker, { completedAt: serverTimestamp() }));
+  const review = doc(owner, 'reviews', 'traveler--district--kaski');
+  const now = Timestamp.now();
+  await assertSucceeds(setDoc(review, {
+    ownerUid: 'traveler', displayName: 'Example Traveler',
+    targetType: 'district', targetId: 'kaski', rating: 4,
+    text: 'A lovely visit.', createdAt: now, updatedAt: now,
+  }));
+
+  await assertFails(deleteDoc(doc(other, marker.path)));
+  await assertFails(deleteDoc(doc(other, profile.path)));
+  await assertFails(deleteDoc(doc(other, review.path)));
+  await assertSucceeds(deleteDoc(marker));
+  await assertSucceeds(deleteDoc(review));
+  await assertSucceeds(deleteDoc(profile));
+  assert.equal((await getDoc(profile)).exists(), false);
+  assert.equal((await getDoc(marker)).exists(), false);
+  assert.equal((await getDoc(review)).exists(), false);
+});
+
+test('traveler records remain owner-private and review changes author-only', async () => {
+  const owner = testEnvironment.authenticatedContext('owner').firestore();
+  const other = testEnvironment.authenticatedContext('other').firestore();
+  const admin = testEnvironment.authenticatedContext('admin', { admin: true }).firestore();
+  const signedOut = testEnvironment.unauthenticatedContext().firestore();
+  const time = Timestamp.now();
+  const location = { placeId: 'kaski--sarangkot', districtId: 'kaski' };
+  const timestamps = { createdAt: time, updatedAt: time };
+  const entries = {
+    'visits/v': { ...location, placeName: 'Sarangkot', visitedAt: time, notes: '', rating: 4, ...timestamps },
+    'journalEntries/j': { ...location, title: 'Trip', body: 'Travel notes', entryDate: time, ...timestamps },
+    'photos/p': { ...location, downloadUrl: 'https://example.test/photo.jpg',
+      storagePath: 'users/owner/photos/photo.jpg', caption: 'Photo', capturedAt: time, ...timestamps },
+    'journeyDna/current': { traits: ['Nature', 'Photography'], summary: 'Trip', updatedAt: time },
+  };
+  for (const [relative, data] of Object.entries(entries)) {
+    const path = 'users/owner/' + relative;
+    const ref = doc(owner, path);
+    await assertFails(setDoc(doc(other, path), data));
+    await assertSucceeds(setDoc(ref, data));
+    await assertSucceeds(getDoc(ref));
+    for (const unauthorized of [other, admin, signedOut]) {
+      await assertFails(getDoc(doc(unauthorized, path)));
+      await assertFails(deleteDoc(doc(unauthorized, path)));
+    }
+    await assertSucceeds(deleteDoc(ref));
+  }
+  await assertFails(setDoc(doc(owner, 'users', 'owner', 'photos', 'foreign'), {
+    ...entries['photos/p'], storagePath: 'users/other/photos/photo.jpg',
+  }));
+
+  const review = doc(owner, 'reviews', 'owner--district--kaski');
+  const reviewData = {
+    ownerUid: 'owner', displayName: 'Traveler', targetType: 'district',
+    targetId: 'kaski', rating: 4, text: 'Good visit', ...timestamps,
+  };
+  await assertFails(setDoc(doc(other, review.path), reviewData));
+  await assertSucceeds(setDoc(review, reviewData));
+  await assertSucceeds(getDoc(doc(signedOut, review.path)));
+  await assertFails(updateDoc(doc(other, review.path), { text: 'Changed' }));
+  await assertFails(deleteDoc(doc(admin, review.path)));
+  await assertSucceeds(updateDoc(review, { text: 'Updated' }));
+  await assertSucceeds(deleteDoc(review));
+});
+
+test('district provenance is protected and unknown travel fields can remain absent', async () => {
+  const path = 'districts/kaski';
+  const research = { source: 'https://example.test/district', reviewedOn: '2026-11-29' };
+  const district = districtData('Kaski', 'Gandaki');
+  const db = testEnvironment.authenticatedContext('admin', { admin: true }).firestore();
+  const ref = doc(db, path);
+  await assertFails(setDoc(ref, { ...district, research }));
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), path), { ...district, research });
+  });
+  await assertSucceeds(updateDoc(ref, { bestSeason: 'Autumn', lessExplored: true }));
+  await assertSucceeds(updateDoc(ref, { bestSeason: deleteField(), lessExplored: deleteField() }));
+  await assertFails(updateDoc(ref, { research: deleteField() }));
+  await assertFails(updateDoc(ref, { research: { ...research, reviewedOn: '2030-01-01' } }));
+  const saved = (await getDoc(ref)).data();
+  assert.deepEqual(saved.research, research);
+  assert.equal(Object.hasOwn(saved, 'lessExplored'), false);
+  assert.equal(Object.hasOwn(saved, 'bestSeason'), false);
+});
+
+test('district travel fields are validated and only boolean admin can write', async () => {
+  const admin = testEnvironment.authenticatedContext('admin', { admin: true });
+  const impostor = testEnvironment.authenticatedContext('impostor', { admin: 'true' });
+  const record = {
+    ...districtData('Kaski', 'Gandaki'),
+    bestSeason: 'Spring and autumn',
+    estimatedCost: 'NPR 1000–2000 per day',
+    transportNotes: 'General routes',
+    safetyTips: 'Check local conditions',
+    festivals: 'No entry in this test fixture',
+    localFood: 'No entry in this test fixture',
+    lessExplored: false,
+  };
+  const ref = doc(admin.firestore(), 'districts', 'kaski');
+  await assertFails(setDoc(doc(impostor.firestore(), 'districts', 'kaski'), record));
+  await assertFails(setDoc(ref, { ...record, bestSeason: ' ' }));
+  await assertFails(setDoc(ref, { ...record, lessExplored: 'false' }));
+  await assertSucceeds(setDoc(ref, record));
 });
 
 test('normal authenticated users can read public districts', async () => {
@@ -344,7 +617,7 @@ test('unauthenticated users can read public places', async () => {
   await seedDistrict('kaski', districtData('Kaski', 'Gandaki'));
   await seedPlace(
     'kaski--sarangkot',
-    placeData('Sarangkot', 'Viewpoint', 'kaski'),
+    placeData('Sarangkot', 'Nature', 'kaski'),
   );
   const context = testEnvironment.unauthenticatedContext();
   const snapshot = await assertSucceeds(
@@ -362,28 +635,28 @@ test('admin can create, update, and delete a canonical place', async () => {
   const placeReference = doc(database, 'places', 'kaski--sarangkot');
 
   await assertSucceeds(
-    createPlace(placeReference, placeData('Sarangkot', 'Viewpoint', 'kaski')),
+    createPlace(placeReference, placeData('Sarangkot', 'Nature', 'kaski')),
   );
   const created = await assertSucceeds(getDoc(placeReference));
   assert.equal(created.data().districtId, 'kaski');
-  assert.equal(created.data().category, 'Viewpoint');
+  assert.equal(created.data().category, 'Nature');
 
   await assertSucceeds(
     updateDoc(placeReference, {
-      category: 'Viewpoint and hiking',
+      category: 'Adventure',
       description: 'Updated place details',
       imageUrl: 'https://example.com/sarangkot.jpg',
       updatedAt: Timestamp.now(),
     }),
   );
   const updated = await assertSucceeds(getDoc(placeReference));
-  assert.equal(updated.data().category, 'Viewpoint and hiking');
+  assert.equal(updated.data().category, 'Adventure');
   assert.equal(updated.data().imageUrl, 'https://example.com/sarangkot.jpg');
 
   await assertSucceeds(updateDoc(placeReference, { imageUrl: deleteField() }));
   const cleared = await assertSucceeds(getDoc(placeReference));
   assert.equal(Object.hasOwn(cleared.data(), 'imageUrl'), false);
-  assert.equal(cleared.data().category, 'Viewpoint and hiking');
+  assert.equal(cleared.data().category, 'Adventure');
 
   const removal = writeBatch(database);
   removal.delete(placeReference);
@@ -400,7 +673,7 @@ test('normal authenticated and unauthenticated users cannot mutate places',
     await seedDistrict('kaski', districtData('Kaski', 'Gandaki'));
     await seedPlace(
       'kaski--sarangkot',
-      placeData('Sarangkot', 'Viewpoint', 'kaski'),
+      placeData('Sarangkot', 'Nature', 'kaski'),
     );
     const normalDatabase = testEnvironment
       .authenticatedContext('traveler-uid')
@@ -411,7 +684,7 @@ test('normal authenticated and unauthenticated users cannot mutate places',
       await assertFails(
         createPlace(
           doc(database, 'places', 'kaski--devis-falls'),
-          placeData('Devis Falls', 'Waterfall', 'kaski'),
+          placeData('Devis Falls', 'Nature', 'kaski'),
           2,
         ),
       );
@@ -436,17 +709,17 @@ test('admin place writes reject invalid IDs, fields, URLs, and districts',
     await assertFails(
       createPlace(
         doc(database, 'places', 'wrong-place-id'),
-        placeData('Sarangkot', 'Viewpoint', 'kaski'),
+        placeData('Sarangkot', 'Nature', 'kaski'),
       ),
     );
 
-    const whitespaceCategory = placeData('Sarangkot', 'Viewpoint', 'kaski');
+    const whitespaceCategory = placeData('Sarangkot', 'Nature', 'kaski');
     whitespaceCategory.category = '   ';
     await assertFails(
       createPlace(doc(database, 'places', 'kaski--sarangkot'), whitespaceCategory),
     );
 
-    const whitespaceDescription = placeData('Sarangkot', 'Viewpoint', 'kaski');
+    const whitespaceDescription = placeData('Sarangkot', 'Nature', 'kaski');
     whitespaceDescription.description = '   ';
     await assertFails(
       createPlace(
@@ -455,13 +728,13 @@ test('admin place writes reject invalid IDs, fields, URLs, and districts',
       ),
     );
 
-    const insecureImage = placeData('Sarangkot', 'Viewpoint', 'kaski');
+    const insecureImage = placeData('Sarangkot', 'Nature', 'kaski');
     insecureImage.imageUrl = 'http://example.com/image.jpg';
     await assertFails(
       createPlace(doc(database, 'places', 'kaski--sarangkot'), insecureImage),
     );
 
-    const extraField = placeData('Sarangkot', 'Viewpoint', 'kaski');
+    const extraField = placeData('Sarangkot', 'Nature', 'kaski');
     extraField.privateNote = 'must not be public';
     await assertFails(
       createPlace(doc(database, 'places', 'kaski--sarangkot'), extraField),
@@ -470,7 +743,7 @@ test('admin place writes reject invalid IDs, fields, URLs, and districts',
     await assertFails(
       createPlace(
         doc(database, 'places', 'missing-district--some-place'),
-        placeData('Some Place', 'Museum', 'missing-district'),
+        placeData('Some Place', 'Historical', 'missing-district'),
       ),
     );
   },
@@ -489,7 +762,7 @@ test('admin cannot associate a place with a legacy district document ID',
     await assertFails(
       createPlace(
         doc(database, 'places', 'legacy-kaski--sarangkot'),
-        placeData('Sarangkot', 'Viewpoint', 'legacy-kaski'),
+        placeData('Sarangkot', 'Nature', 'legacy-kaski'),
       ),
     );
   },
@@ -500,7 +773,7 @@ test('admin cannot change a place name or district after creation', async () => 
   await seedDistrict('kathmandu', districtData('Kathmandu', 'Bagmati'));
   await seedPlace(
     'kaski--sarangkot',
-    placeData('Sarangkot', 'Viewpoint', 'kaski'),
+    placeData('Sarangkot', 'Nature', 'kaski'),
   );
   const database = testEnvironment
     .authenticatedContext('admin-uid', { admin: true })
@@ -528,8 +801,8 @@ test('a district cannot be deleted until its final place is removed', async () =
   const count = doc(database, 'districtPlaceCounts', 'kaski');
   const first = doc(database, 'places', 'kaski--sarangkot');
   const second = doc(database, 'places', 'kaski--devis-falls');
-  await assertSucceeds(createPlace(first, placeData('Sarangkot', 'Viewpoint', 'kaski')));
-  await assertSucceeds(createPlace(second, placeData('Devis Falls', 'Waterfall', 'kaski'), 2));
+  await assertSucceeds(createPlace(first, placeData('Sarangkot', 'Nature', 'kaski')));
+  await assertSucceeds(createPlace(second, placeData('Devis Falls', 'Nature', 'kaski'), 2));
 
   await assertFails(deleteDoc(district));
   await assertFails(setDoc(count, { count: 0, placeId: first.id }));
@@ -559,11 +832,11 @@ test('place count rules reject untracked and conflicting batched creates', async
   const count = doc(database, 'districtPlaceCounts', 'kaski');
   const first = doc(database, 'places', 'kaski--sarangkot');
   const second = doc(database, 'places', 'kaski--devis-falls');
-  const sarangkot = placeData('Sarangkot', 'Viewpoint', 'kaski');
+  const sarangkot = placeData('Sarangkot', 'Nature', 'kaski');
   await assertFails(setDoc(first, sarangkot));
   for (const competingWrite of [
     (batch) => batch.delete(district),
-    (batch) => batch.set(second, placeData('Devis Falls', 'Waterfall', 'kaski')),
+    (batch) => batch.set(second, placeData('Devis Falls', 'Nature', 'kaski')),
   ]) {
     const batch = writeBatch(database);
     batch.set(first, sarangkot);
@@ -581,7 +854,7 @@ test('an uninitialized reference index blocks deletion of pre-existing districts
   await testEnvironment.withSecurityRulesDisabled(async (context) => {
     const database = context.firestore();
     await deleteDoc(doc(database, 'internal', 'placeReferenceIndex'));
-    await setDoc(doc(database, 'places', 'legacy-place'), placeData('Old place', 'Viewpoint', 'kaski'));
+    await setDoc(doc(database, 'places', 'legacy-place'), placeData('Old place', 'Nature', 'kaski'));
   });
   const database = testEnvironment
     .authenticatedContext('admin-uid', { admin: true }).firestore();

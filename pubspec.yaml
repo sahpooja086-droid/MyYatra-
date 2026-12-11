@@ -66,7 +66,11 @@ flutter:
   assets:
     - firestore.rules
     - assets/geojson/
-#    - assets/images/
+    - assets/images/myyatra_logo.png
+    - assets/images/myyatra_symbol.png
+    - assets/images/dashboard_himalaya.jpg
+    - assets/maps/nepal_district_boundaries.json
+    - assets/maps/LICENSE.nepal-geojson
 
 
 

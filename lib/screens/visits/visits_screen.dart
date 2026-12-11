@@ -42,9 +42,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
 
   void _show(Object error) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error.toString())),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(error.toString())));
   }
 
   @override
@@ -104,8 +103,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
                         ),
                         subtitle: Text(
                           '${visit.districtId.isEmpty ? 'Unknown district' : visit.districtId}'
-                          ' · ${formatDate(visit.visitedAt)}'
-                          ' · ${visit.rating}/5'
+                          ' · ${visit.visitedAt == null ? 'Date unknown' : formatDate(visit.visitedAt!)}'
+                          '${visit.rating == null ? '' : ' · ${visit.rating}/5'}'
                           '${visit.notes.isEmpty ? '' : '\n${visit.notes}'}',
                         ),
                         isThreeLine: visit.notes.isNotEmpty,
@@ -269,7 +268,9 @@ class _VisitFormDialogState extends State<_VisitFormDialog> {
               ),
               TextFormField(
                 controller: _notesController,
-                decoration: const InputDecoration(labelText: 'Notes (optional)'),
+                decoration: const InputDecoration(
+                  labelText: 'Notes (optional)',
+                ),
                 maxLines: 3,
               ),
             ],

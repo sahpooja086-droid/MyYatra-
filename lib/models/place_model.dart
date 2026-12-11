@@ -20,6 +20,14 @@ class PlaceModel {
   final String? imageUrl;
   final DateTime? updatedAt;
 
+  /// Copy into a visit at creation time. The stored name survives changes to
+  /// the catalog and is the display name for that historical visit.
+  Map<String, String> toVisitSnapshot() => Map.unmodifiable({
+    'placeId': id,
+    'placeName': name,
+    'districtId': districtId,
+  });
+
   factory PlaceModel.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> document,
   ) {

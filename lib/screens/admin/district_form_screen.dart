@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
+
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 
@@ -65,12 +67,14 @@ class DistrictFormScreen extends StatefulWidget {
 }
 
 class _DistrictFormScreenState extends State<DistrictFormScreen> {
-  static const Color maroon = Color(0xFF8E2442);
-  static const Color cream = Color(0xFFFFF9E9);
-  static const Color purple = Color(0xFFA482B7);
+  static const Color maroon = AppColors.maroon;
+  static const Color cream = AppColors.cream;
+  static const Color purple = AppColors.purple;
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _descriptionController;
+  late final Map<String, TextEditingController> _travelFields;
+  bool? _lessExplored;
   String? _province;
   String? _selectedDistrict;
   String? _legacyDistrictIssue;
@@ -85,6 +89,11 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
     _descriptionController = TextEditingController(
       text: district?.description ?? '',
     );
+    _travelFields = {
+      for (final key in DistrictModel.travelDetailLabels.keys)
+        key: TextEditingController(text: district?.travelDetails[key]),
+    };
+    _lessExplored = district?.lessExplored;
     _province = DistrictFormRules.provinces.contains(district?.province)
         ? district?.province
         : null;
@@ -126,6 +135,9 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
   @override
   void dispose() {
     _descriptionController.dispose();
+    for (final controller in _travelFields.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -142,6 +154,13 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
       description: _descriptionController.text.trim(),
       experienceTypes: List<String>.of(_experienceTypes),
       updatedAt: existing?.updatedAt,
+      travelDetails: {
+        for (final entry in _travelFields.entries)
+          if (entry.value.text.trim().isNotEmpty)
+            entry.key: entry.value.text.trim(),
+      },
+      lessExplored: _lessExplored,
+      replaceTravelDetails: true,
     );
 
     // Return the entered data for local preview. The caller must not persist it
@@ -173,7 +192,6 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Province',
                       prefixIcon: Icon(Icons.map, color: purple),
-                      border: OutlineInputBorder(),
                     ),
                     items: NepalDistrictDirectory.provinces
                         .map(
@@ -216,7 +234,6 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                     decoration: const InputDecoration(
                       labelText: 'District name',
                       prefixIcon: Icon(Icons.location_on, color: purple),
-                      border: OutlineInputBorder(),
                     ),
                     hint: const Text('Select a district'),
                     items:
@@ -249,7 +266,6 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Description',
                       alignLabelWithHint: true,
-                      border: OutlineInputBorder(),
                     ),
                     validator: (value) =>
                         DistrictFormRules.validateRequiredText(
@@ -269,7 +285,7 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                   const SizedBox(height: 4),
                   const Text(
                     'Choose one or more categories.',
-                    style: TextStyle(color: Colors.black54),
+                    style: TextStyle(color: AppColors.mutedText),
                   ),
                   const SizedBox(height: 8),
                   FormField<List<String>>(
@@ -300,7 +316,7 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                                     });
                                     field.didChange(_experienceTypes);
                                   },
-                                  selectedColor: const Color(0xFFF1DCE4),
+                                  selectedColor: AppColors.rose,
                                   checkmarkColor: maroon,
                                 ),
                               )
@@ -339,13 +355,70 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
+                  ExpansionTile(
+                    key: const Key('district-travel-information'),
+                    title: const Text('Travel information'),
+                    children: [
+                      for (final entry
+                          in DistrictModel.travelDetailLabels.entries)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: TextFormField(
+                            controller: _travelFields[entry.key],
+                            maxLength: 2000,
+                            decoration: InputDecoration(
+                              labelText: entry.value,
+                              hintText: DistrictModel.unavailableInformation,
+                              floatingLabelBehavior:
+                                  FloatingLabelBehavior.always,
+                            ),
+                          ),
+                        ),
+                      DropdownButtonFormField<String>(
+                        initialValue: switch (_lessExplored) {
+                          true => 'yes',
+                          false => 'no',
+                          null => 'unknown',
+                        },
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Less-explored destination',
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'unknown',
+                            child: Text(DistrictModel.unavailableInformation),
+                          ),
+                          DropdownMenuItem(value: 'yes', child: Text('Yes')),
+                          DropdownMenuItem(value: 'no', child: Text('No')),
+                        ],
+                        onChanged: (value) => _lessExplored = switch (value) {
+                          'yes' => true,
+                          'no' => false,
+                          _ => null,
+                        },
+                      ),
+                      if (widget.district?.research['reviewedOn']
+                          case final String date)
+                        ListTile(
+                          title: const Text('Catalog source review'),
+                          subtitle: Text(date),
+                        ),
+                      if (widget.district?.research['reviewNotes']
+                          case final String note)
+                        ListTile(
+                          title: const Text('Source needs local confirmation'),
+                          subtitle: Text(note),
+                        ),
+                    ],
+                  ),
                   Text(
                     widget.previewOnly
                         ? 'This form only previews the district. Saving to '
                               'Firestore is disabled in the current app runtime.'
                         : 'This form submits through the injected district '
                               'service.',
-                    style: TextStyle(color: Colors.black54, fontSize: 13),
+                    style: TextStyle(color: AppColors.mutedText, fontSize: 13),
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton(

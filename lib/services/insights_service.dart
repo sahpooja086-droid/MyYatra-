@@ -95,7 +95,7 @@ class TravelInsightsService {
           }
         }
       }
-      if (visit.rating >= 4) {
+      if ((visit.rating ?? 0) >= 4) {
         for (final type in district?.experienceTypes ?? const <String>[]) {
           if (scores.containsKey(type)) {
             scores[type] = scores[type]! + 1;
@@ -119,10 +119,9 @@ class TravelInsightsService {
       addKeywordScores(photo.caption, 1);
     }
 
-    final rankedTypes = journeyExperienceTypes
-        .where((type) => scores[type]! > 0)
-        .toList()
-      ..sort((a, b) => scores[b]!.compareTo(scores[a]!));
+    final rankedTypes =
+        journeyExperienceTypes.where((type) => scores[type]! > 0).toList()
+          ..sort((a, b) => scores[b]!.compareTo(scores[a]!));
     final traits = rankedTypes.take(3).toList(growable: false);
 
     final summary = _summaryFor(
@@ -220,10 +219,9 @@ class TravelInsightsService {
           : district.experienceTypes.isNotEmpty
           ? district.experienceTypes.first
           : 'Nature';
-      final place = places
-          .where((place) => place.districtId == district.id)
-          .toList()
-        ..sort((a, b) => a.name.compareTo(b.name));
+      final place =
+          places.where((place) => place.districtId == district.id).toList()
+            ..sort((a, b) => a.name.compareTo(b.name));
       final reason = matches.isNotEmpty
           ? 'Matches your ${_joinTraits(matches)} side.'
           : missingExperienceTypes.contains(type)
@@ -249,28 +247,78 @@ class TravelInsightsService {
 
   static const Map<String, List<String>> _keywords = {
     'Nature': [
-      'mountain', 'trek', 'trail', 'valley', 'lake', 'river', 'forest',
-      'park', 'hill', 'waterfall', 'wildlife', 'sunrise', 'sunset', 'view',
+      'mountain',
+      'trek',
+      'trail',
+      'valley',
+      'lake',
+      'river',
+      'forest',
+      'park',
+      'hill',
+      'waterfall',
+      'wildlife',
+      'sunrise',
+      'sunset',
+      'view',
     ],
     'Adventure': [
-      'rafting', 'hike', 'hiking', 'zipline', 'bungee', 'paragliding',
-      'climb', 'climbing', 'adventure', 'bike', 'kayak', 'camp', 'safari',
+      'rafting',
+      'hike',
+      'hiking',
+      'zipline',
+      'bungee',
+      'paragliding',
+      'climb',
+      'climbing',
+      'adventure',
+      'bike',
+      'kayak',
+      'camp',
+      'safari',
     ],
     'Culture': [
-      'temple', 'monastery', 'festival', 'culture', 'local', 'tradition',
-      'dance', 'music', 'ritual',
+      'temple',
+      'monastery',
+      'festival',
+      'culture',
+      'local',
+      'tradition',
+      'dance',
+      'music',
+      'ritual',
     ],
     'History': [
-      'fort', 'palace', 'durbar', 'museum', 'heritage', 'ancient', 'history',
+      'fort',
+      'palace',
+      'durbar',
+      'museum',
+      'heritage',
+      'ancient',
+      'history',
       'ruins',
     ],
     'Food': [
-      'food', 'momo', 'dal', 'tea', 'cafe', 'market', 'cuisine', 'eat',
+      'food',
+      'momo',
+      'dal',
+      'tea',
+      'cafe',
+      'market',
+      'cuisine',
+      'eat',
       'restaurant',
     ],
     'Photography': [
-      'photo', 'photograph', 'camera', 'capture', 'shot', 'sunrise', 'sunset',
-      'view', 'panorama',
+      'photo',
+      'photograph',
+      'camera',
+      'capture',
+      'shot',
+      'sunrise',
+      'sunset',
+      'view',
+      'panorama',
     ],
   };
 }

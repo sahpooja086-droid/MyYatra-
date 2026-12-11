@@ -17,10 +17,11 @@ service cloud.firestore {
     function validUserProfile(data) {
       return data.keys().hasOnly([
           'uid', 'fullName', 'displayName', 'email', 'policyAccepted',
-          'policyVersion', 'policyAcceptedAt', 'createdAt'
+          'policyVersion', 'policyAcceptedAt', 'createdAt', 'ageRange',
+          'occupation', 'travelCompanions', 'recommendationProfileUpdatedAt'
         ])
         && data.keys().hasAll([
-          'uid', 'fullName', 'displayName', 'email', 'policyAccepted', 'createdAt'
+          'uid', 'fullName', 'email', 'policyAccepted', 'createdAt'
         ])
         && data.uid is string
         && data.uid == request.auth.uid
@@ -28,14 +29,36 @@ service cloud.firestore {
         && data.fullName == data.fullName.trim()
         && data.fullName.size() > 0
         && data.fullName.size() <= 120
-        && data.displayName is string
-        && data.displayName == data.displayName.trim()
-        && data.displayName.size() > 0
-        && data.displayName.size() <= 80
+        && (!('displayName' in data)
+          || (data.displayName is string
+            && data.displayName == data.displayName.trim()
+            && data.displayName.size() > 0
+            && data.displayName.size() <= 80))
         && data.email is string
         && data.email.size() > 0
         && data.email.size() <= 320
-        && data.policyAccepted == true;
+        && data.policyAccepted == true
+        && data.createdAt is timestamp
+        && (!('policyVersion' in data)
+          || (data.policyVersion is string && data.policyVersion.size() <= 32))
+        && (!('policyAcceptedAt' in data) || data.policyAcceptedAt is timestamp)
+        && (!('ageRange' in data)
+          || data.ageRange in ['13-17', '18-25', '26-35', '36-45', '46-55', '56+'])
+        && (!('occupation' in data)
+          || data.occupation in [
+            'Employed', 'Student', 'Self-employed', 'Business owner',
+            'Homemaker', 'Retired', 'Other'
+          ])
+        && (!('travelCompanions' in data)
+          || (data.travelCompanions is list
+            && data.travelCompanions.size() > 0
+            && data.travelCompanions.size() <= 6
+            && data.travelCompanions.hasOnly([
+              'Solo', 'Family', 'Friends', 'Partner', 'Organized group', 'Other'
+            ])
+            && data.travelCompanions.toSet().size() == data.travelCompanions.size()))
+        && (!('recommendationProfileUpdatedAt' in data)
+          || data.recommendationProfileUpdatedAt is timestamp);
     }
 
     function validVisit(data) {
@@ -250,9 +273,23 @@ service cloud.firestore {
         && expected.get('province', '') == data.get('province', '');
     }
 
+    function validOptionalDistrictText(data, key) {
+      return !(key in data)
+        || (data[key] is string
+          && data[key] == data[key].trim()
+          && data[key].size() > 0
+          && data[key].size() <= 2000);
+    }
+
+    function experienceCategories() {
+      return ['Nature', 'Adventure', 'Culture', 'Historical', 'Food', 'Religious/Spiritual'];
+    }
+
     function validDistrictData(data) {
       return data.keys().hasOnly([
-          'name', 'province', 'description', 'experienceTypes', 'updatedAt'
+          'name', 'province', 'description', 'experienceTypes', 'updatedAt',
+          'bestSeason', 'estimatedCost', 'transportNotes', 'safetyTips',
+          'festivals', 'localFood', 'lessExplored', 'research'
         ])
         && data.keys().hasAll([
           'name', 'province', 'description', 'experienceTypes', 'updatedAt'
@@ -266,10 +303,16 @@ service cloud.firestore {
         && data.experienceTypes is list
         && data.experienceTypes.size() > 0
         && data.experienceTypes.size() <= 6
-        && data.experienceTypes.hasOnly([
-          'Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography'
-        ])
+        && data.experienceTypes.hasOnly(experienceCategories())
         && data.experienceTypes.toSet().size() == data.experienceTypes.size()
+        && validOptionalDistrictText(data, 'bestSeason')
+        && validOptionalDistrictText(data, 'estimatedCost')
+        && validOptionalDistrictText(data, 'transportNotes')
+        && validOptionalDistrictText(data, 'safetyTips')
+        && validOptionalDistrictText(data, 'festivals')
+        && validOptionalDistrictText(data, 'localFood')
+        && (!('lessExplored' in data) || data.lessExplored is bool)
+        && (!('research' in data) || data.research is map)
         && data.updatedAt is timestamp;
     }
 
@@ -338,10 +381,7 @@ service cloud.firestore {
         && data.name == data.name.trim()
         && data.name.size() > 0
         && data.name.size() <= 120
-        && data.category is string
-        && data.category == data.category.trim()
-        && data.category.size() > 0
-        && data.category.size() <= 80
+        && data.category in experienceCategories()
         && data.districtId is string
         && data.description is string
         && data.description == data.description.trim()
@@ -363,11 +403,13 @@ service cloud.firestore {
       allow read: if true;
 
       allow create: if isAdmin()
+        && !('research' in request.resource.data)
         && validDistrictData(request.resource.data)
         && isCanonicalDistrict(districtId, request.resource.data);
 
       // Keep the document ID and canonical district identity unchanged.
       allow update: if isAdmin()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['research'])
         && validDistrictData(request.resource.data)
         && isCanonicalDistrict(districtId, request.resource.data)
         && request.resource.data.name == resource.data.name
@@ -423,14 +465,41 @@ service cloud.firestore {
       allow update: if isOwner(uid)
         && validUserProfile(request.resource.data)
         && request.resource.data.uid == resource.data.uid;
-      allow delete: if false;
+      allow delete: if isOwner(uid);
     }
 
     // Personal travel records live under the owner's account document, so no
     // other user has a readable path to them.
+    function validDistrictOnlyVisit(visitId, data) {
+      let expected = canonicalDistricts().get(data.get('districtName', ''), {});
+      return data.keys().hasOnly(['districtId', 'districtName', 'visitedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasAll(['districtId', 'districtName', 'visitedAt', 'createdAt', 'updatedAt'])
+        && expected.keys().hasAll(['id'])
+        && data.districtId == expected.id
+        && visitId == 'district--' + expected.id
+        && data.visitedAt == null
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{uid}/onboarding/visitedDistricts {
+      allow get: if isOwner(uid);
+      allow delete: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['completedAt'])
+        && request.resource.data.completedAt == request.time;
+    }
+
     match /users/{uid}/visits/{visitId} {
       allow get, list: if isOwner(uid);
-      allow create, update: if isOwner(uid) && validVisit(request.resource.data);
+      allow create: if isOwner(uid)
+        && !visitId.matches('^onboarding--.*')
+        && (visitId.matches('^district--.*')
+          ? validDistrictOnlyVisit(visitId, request.resource.data)
+          : validVisit(request.resource.data));
+      allow update: if isOwner(uid)
+        && (!visitId.matches('^(onboarding|district)--.*') || validVisit(resource.data))
+        && validVisit(request.resource.data);
       allow delete: if isOwner(uid);
     }
 

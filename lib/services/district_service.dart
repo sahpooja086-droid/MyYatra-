@@ -8,6 +8,8 @@ import 'district_mutation_service.dart';
 abstract interface class DistrictRepository {
   Stream<List<DistrictModel>> watchAll();
 
+  Stream<DistrictModel?> watchById(String id);
+
   Future<DistrictModel?> getById(String id);
 
   Future<bool> containsDistrict(
@@ -68,6 +70,15 @@ class FirestoreDistrictRepository implements DistrictRepository {
   }
 
   @override
+  Stream<DistrictModel?> watchById(String id) => _districts
+      .doc(id)
+      .snapshots()
+      .map(
+        (document) =>
+            document.exists ? DistrictModel.fromFirestore(document) : null,
+      );
+
+  @override
   Future<DistrictModel?> getById(String id) async {
     final document = await _districts.doc(id).get();
     if (!document.exists) return null;
@@ -110,7 +121,15 @@ class FirestoreDistrictRepository implements DistrictRepository {
     await _firestore.runTransaction<void>((transaction) async {
       final existing = await transaction.get(reference);
       if (!existing.exists) throw DistrictNotFoundException(district.id);
-      transaction.update(reference, district.toFirestore());
+      transaction.update(reference, {
+        ...district.toFirestore(),
+        if (district.replaceTravelDetails && district.lessExplored == null)
+          'lessExplored': FieldValue.delete(),
+        if (district.replaceTravelDetails)
+          for (final key in DistrictModel.travelDetailLabels.keys)
+            if (!district.travelDetails.containsKey(key))
+              key: FieldValue.delete(),
+      });
     });
   }
 
@@ -170,6 +189,21 @@ class DistrictService implements DistrictMutationService {
       throw const DistrictValidationException('District ID is required.');
     }
     return _runFirestoreOperation('read', () => _repository.getById(id));
+  }
+
+  /// Delivers current catalog data and later edits to traveler district pages.
+  Stream<DistrictModel?> watchDistrict(String id) async* {
+    if (NepalDistrictDirectory.byId(id) == null) {
+      throw const DistrictValidationException('Select a canonical district.');
+    }
+    try {
+      yield* _repository.watchById(id);
+    } on FirebaseException catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        _friendlyFirestoreError(error, 'read'),
+        stackTrace,
+      );
+    }
   }
 
   @override

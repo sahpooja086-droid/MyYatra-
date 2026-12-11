@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
+
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 import '../../models/place_model.dart';
@@ -25,12 +27,12 @@ class PlaceFormScreen extends StatefulWidget {
 }
 
 class _PlaceFormScreenState extends State<PlaceFormScreen> {
-  static const Color maroon = Color(0xFF8E2442);
-  static const Color cream = Color(0xFFFFF9E9);
+  static const Color maroon = AppColors.maroon;
+  static const Color cream = AppColors.cream;
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
-  late final TextEditingController _categoryController;
+  String? _category;
   late final TextEditingController _descriptionController;
   late final TextEditingController _imageUrlController;
   String? _districtId;
@@ -41,9 +43,10 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.place?.name ?? '');
-    _categoryController = TextEditingController(
-      text: widget.place?.category ?? '',
-    );
+    final category = widget.place?.category;
+    if (NepalDistrictDirectory.experienceCategories.contains(category)) {
+      _category = category;
+    }
     _descriptionController = TextEditingController(
       text: widget.place?.description ?? '',
     );
@@ -63,7 +66,6 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _categoryController.dispose();
     _descriptionController.dispose();
     _imageUrlController.dispose();
     super.dispose();
@@ -76,7 +78,7 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
         PlaceModel(
           id: widget.place?.id ?? '',
           name: _nameController.text,
-          category: _categoryController.text,
+          category: _category ?? '',
           districtId: _districtId ?? '',
           description: _descriptionController.text,
           imageUrl: _imageUrlController.text,
@@ -148,7 +150,7 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
                 const SizedBox(height: 8),
                 Text(
                   isLive
-                      ? 'Changes are saved to the demo emulator.'
+                      ? 'Changes are saved to Firestore.'
                       : 'Preview only: place data is not saved to Firestore.',
                   style: const TextStyle(color: maroon),
                 ),
@@ -170,10 +172,7 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
                   readOnly: identityLocked || _saving,
                   maxLength: PlaceDataValidator.maxNameLength,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Place name',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Place name'),
                   validator: (value) => value == null || value.trim().isEmpty
                       ? 'Place name is required.'
                       : value.trim().length > PlaceDataValidator.maxNameLength
@@ -181,31 +180,27 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
                       : null,
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
+                DropdownButtonFormField<String>(
                   key: const Key('place-category-field'),
-                  controller: _categoryController,
-                  enabled: !_saving,
-                  maxLength: PlaceDataValidator.maxCategoryLength,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Category',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Category is required.'
-                      : value.trim().length >
-                            PlaceDataValidator.maxCategoryLength
-                      ? 'Category must be 80 characters or fewer.'
-                      : null,
+                  initialValue: _category,
+                  decoration: const InputDecoration(labelText: 'Category'),
+                  items: NepalDistrictDirectory.experienceCategories
+                      .map(
+                        (category) => DropdownMenuItem(
+                          value: category,
+                          child: Text(category),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: _saving ? null : (value) => _category = value,
+                  validator: (value) =>
+                      value == null ? 'Category is required.' : null,
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   key: const Key('place-district-field'),
                   initialValue: _districtId,
-                  decoration: const InputDecoration(
-                    labelText: 'District',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'District'),
                   items: widget.districts
                       .where(_isCanonical)
                       .map(
@@ -233,7 +228,6 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
                   keyboardType: TextInputType.url,
                   decoration: const InputDecoration(
                     labelText: 'Image URL (optional, HTTPS)',
-                    border: OutlineInputBorder(),
                   ),
                   validator: (value) {
                     final url = value?.trim() ?? '';
@@ -260,7 +254,6 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Description',
                     alignLabelWithHint: true,
-                    border: OutlineInputBorder(),
                   ),
                   validator: (value) => value == null || value.trim().isEmpty
                       ? 'Description is required.'

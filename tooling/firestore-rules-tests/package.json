@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test firestore.rules.test.mjs",
+    "test:storage": "node --test storage.rules.test.mjs",
     "setup:place-index": "node initialize-place-reference-index.mjs",
     "setup:auth-emulator": "node provision-emulator-users.mjs",
     "test:integration": "node --test auth-firestore.integration.test.mjs",
@@ -13,5 +14,13 @@
     "@firebase/rules-unit-testing": "^6.0.0",
     "firebase": "^13.4.0",
     "firebase-admin": "^14.5.1"
+  },
+  "overrides": {
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "1.13.6"
+    },
+    "faye-websocket": {
+      "websocket-driver": "0.8.2"
+    }
   }
 }

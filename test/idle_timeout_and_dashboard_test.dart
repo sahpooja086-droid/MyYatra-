@@ -45,35 +45,26 @@ void main() {
     });
   });
 
-  group('DashboardScreen', () {
-    testWidgets('shows who is signed in and calls onSignOut', (tester) async {
-      var signedOut = false;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: DashboardScreen(
-            email: 'traveler@example.com',
-            onSignOut: () => signedOut = true,
-          ),
+  testWidgets('opens account to sign out and keeps the email off Home', (
+    tester,
+  ) async {
+    var signedOut = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DashboardScreen(
+          authDisplayName: 'traveler@example.com',
+          onSignOut: () => signedOut = true,
         ),
-      );
-
-      expect(find.text('Welcome to MyYatra'), findsOneWidget);
-      expect(find.text('Signed in as traveler@example.com'), findsOneWidget);
-
-      await tester.tap(find.text('Sign out'));
-      await tester.pump();
-      expect(signedOut, isTrue);
-    });
-
-    testWidgets('leaves out the email line when it is not known', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(home: DashboardScreen(onSignOut: () {})),
-      );
-
-      expect(find.textContaining('Signed in as'), findsNothing);
-      expect(find.text('Sign out'), findsOneWidget);
-    });
+      ),
+    );
+    expect(find.text('Welcome Back!'), findsOneWidget);
+    expect(find.text('Traveller'), findsOneWidget);
+    expect(find.text('traveler@example.com'), findsNothing);
+    expect(find.text('Sign out'), findsNothing);
+    await tester.tap(find.byTooltip('Open profile'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sign out'));
+    await tester.tap(find.text('Sign out'));
+    expect(signedOut, isTrue);
   });
 }
