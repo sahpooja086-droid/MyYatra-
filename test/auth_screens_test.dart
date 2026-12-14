@@ -73,13 +73,18 @@ void main() {
       expect(find.text('Welcome back.'), findsOneWidget);
 
       await _submitLogin(tester, 'traveler@myyatra.test');
-      expect(find.text('Dashboard'), findsOneWidget);
+      expect(find.text('Welcome Back!'), findsOneWidget);
       expect(find.text('Manage Districts'), findsNothing);
+      await tester.tap(find.byTooltip('Open profile'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Refresh authorization'));
       await tester.tap(find.text('Refresh authorization'));
       await tester.pumpAndSettle();
       expect(auth.currentUser!.refreshed, isTrue);
-      expect(find.text('Dashboard'), findsOneWidget);
+      expect(find.text('Manage Districts'), findsNothing);
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+      expect(find.text('Welcome Back!'), findsOneWidget);
     },
   );
 
@@ -419,6 +424,11 @@ class _ClaimUser extends Fake implements User {
 
   @override
   final String email;
+  @override
+  String get uid => email;
+  @override
+  String? get displayName => null;
+
   bool refreshed = false;
 
   @override

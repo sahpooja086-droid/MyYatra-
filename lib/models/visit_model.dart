@@ -1,8 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../data/nepal_district_directory.dart';
+import 'place_model.dart';
 
-/// Uses the personal travel visit contract, including district-only setup visits.
+/// A private record of a place or district the signed-in user has visited.
+///
+/// Uses the personal travel visit contract, including district-only setup
+/// visits made from onboarding or a district page.
 class VisitModel {
   const VisitModel({
     required this.id,
@@ -26,7 +30,25 @@ class VisitModel {
   factory VisitModel.fromDistrictPage(NepalDistrict district) =>
       VisitModel.districtOnly(district);
 
-  /// The shared record for undated visits made from onboarding or a district page.
+  factory VisitModel.forPlace({
+    required String id,
+    required PlaceModel place,
+    required DateTime visitedAt,
+    required int rating,
+  }) {
+    final snapshot = place.toVisitSnapshot();
+    return VisitModel(
+      id: id,
+      districtId: snapshot['districtId']!,
+      placeId: snapshot['placeId']!,
+      placeName: snapshot['placeName']!,
+      visitedAt: visitedAt,
+      rating: rating,
+    );
+  }
+
+  /// The shared record for undated visits made from onboarding or a district
+  /// page.
   factory VisitModel.districtOnly(NepalDistrict district) => VisitModel(
     id: 'district--${district.id}',
     districtId: district.id,

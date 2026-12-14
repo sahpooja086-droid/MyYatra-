@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
+
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 import '../../models/place_model.dart';
@@ -14,6 +16,7 @@ class DistrictDetailScreen extends StatefulWidget {
     required this.watchPlaces,
     required this.watchVisited,
     this.onMarkVisited,
+    this.onRecordPlaceVisit,
   });
 
   final NepalDistrict district;
@@ -21,6 +24,8 @@ class DistrictDetailScreen extends StatefulWidget {
   final Stream<List<PlaceModel>> Function() watchPlaces;
   final Stream<Set<String>> Function() watchVisited;
   final Future<void> Function()? onMarkVisited;
+  final Future<void> Function(String placeId, DateTime date, int rating)?
+  onRecordPlaceVisit;
 
   @override
   State<DistrictDetailScreen> createState() => _DistrictDetailScreenState();
@@ -34,10 +39,30 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
 
   Future<void> _markVisited() async {
     final save = widget.onMarkVisited;
+    if (save != null) await _saveVisit(save);
+  }
+
+  Future<void> _recordPlaceVisit(List<PlaceModel> places) async {
+    final save = widget.onRecordPlaceVisit;
     if (save == null || _saving) return;
+    final selection = await showDialog<(String, DateTime, int)>(
+      context: context,
+      builder: (_) => _PlaceVisitDialog(places: places),
+    );
+    if (!mounted || selection == null) return;
+    final (place, date, rating) = selection;
+    await _saveVisit(() => save(place, date, rating));
+  }
+
+  Future<void> _saveVisit(Future<void> Function() save) async {
+    if (_saving) return;
     setState(() => _saving = true);
     try {
       await save();
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Visit recorded.')));
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -59,10 +84,10 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
   Widget build(BuildContext context) {
     final district = widget.district;
     return Scaffold(
-      backgroundColor: AuthPalette.cream,
+      backgroundColor: AppColors.cream,
       appBar: AppBar(
         title: Text(district.name),
-        backgroundColor: AuthPalette.maroon,
+        backgroundColor: AppColors.maroon,
         foregroundColor: Colors.white,
       ),
       body: ListView(
@@ -70,7 +95,7 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
         children: [
           Text(
             district.province,
-            style: const TextStyle(color: AuthPalette.maroon),
+            style: const TextStyle(color: AppColors.maroon),
           ),
           const SizedBox(height: 4),
           Text(district.name, style: authHeadingStyle()),
@@ -92,7 +117,7 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
                 return const Text(
                   'Visited',
                   style: TextStyle(
-                    color: AuthPalette.maroon,
+                    color: AppColors.maroon,
                     fontWeight: FontWeight.bold,
                   ),
                 );
@@ -178,6 +203,9 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
               }
               final places = snapshot.data;
               if (places == null) return const Text('Loading places…');
+              final selectablePlaces = places
+                  .where((place) => place.districtId == district.id)
+                  .toList();
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -186,16 +214,121 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
                     style: authHeadingStyle(fontSize: 22),
                   ),
                   const SizedBox(height: 8),
-                  if (places.isEmpty)
+                  if (selectablePlaces.isEmpty)
                     const Text('No places are listed for this district yet.'),
-                  for (final place in places)
-                    _DistrictFact(title: place.name, value: place.description),
+                  if (selectablePlaces.isNotEmpty &&
+                      widget.onRecordPlaceVisit != null) ...[
+                    AuthPrimaryButton(
+                      label: 'Record a place visit',
+                      onPressed: () => _recordPlaceVisit(selectablePlaces),
+                      isLoading: _saving,
+                      trailingIcon: Icons.place_outlined,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  for (final place in selectablePlaces)
+                    _DistrictFact(
+                      title: place.name,
+                      value: place.description,
+                      note: place.category.trim().isEmpty
+                          ? null
+                          : place.category,
+                    ),
                 ],
               );
             },
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PlaceVisitDialog extends StatefulWidget {
+  const _PlaceVisitDialog({required this.places});
+
+  final List<PlaceModel> places;
+
+  @override
+  State<_PlaceVisitDialog> createState() => _PlaceVisitDialogState();
+}
+
+class _PlaceVisitDialogState extends State<_PlaceVisitDialog> {
+  String? _placeId;
+  int? _rating;
+  DateTime _date = DateUtils.dateOnly(DateTime.now());
+
+  Future<void> _chooseDate() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(1900),
+      lastDate: DateTime.now(),
+    );
+    if (mounted && date != null) setState(() => _date = date);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final placeId = _placeId;
+    final rating = _rating;
+    return AlertDialog(
+      backgroundColor: AppColors.cream,
+      title: const Text('Record a place visit'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: placeId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Place'),
+              items: [
+                for (final place in widget.places)
+                  DropdownMenuItem(
+                    value: place.id,
+                    child: Text(place.name, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _placeId = value),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              initialValue: rating,
+              decoration: const InputDecoration(labelText: 'Rating'),
+              items: [
+                for (var value = 1; value <= 5; value++)
+                  DropdownMenuItem(
+                    value: value,
+                    child: Text('$value out of 5'),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _rating = value),
+            ),
+            TextButton.icon(
+              onPressed: _chooseDate,
+              icon: const Icon(Icons.calendar_today_outlined),
+              label: Text(
+                'Visit date: ${MaterialLocalizations.of(context).formatMediumDate(_date)}',
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.maroon),
+          onPressed: placeId == null || rating == null
+              ? null
+              : () => Navigator.pop(context, (placeId, _date, rating)),
+          child: const Text('Save visit'),
+        ),
+      ],
     );
   }
 }
@@ -228,7 +361,7 @@ class _DistrictFact extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.only(bottom: 12),
-    color: Colors.white,
+    color: AppColors.surface,
     child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -237,7 +370,7 @@ class _DistrictFact extends StatelessWidget {
           Text(
             title,
             style: const TextStyle(
-              color: AuthPalette.maroon,
+              color: AppColors.maroon,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -248,7 +381,7 @@ class _DistrictFact extends StatelessWidget {
                 : DistrictModel.unavailableInformation,
           ),
           if (note != null)
-            Text(note!, style: const TextStyle(color: AuthPalette.mutedText)),
+            Text(note!, style: const TextStyle(color: AppColors.mutedText)),
         ],
       ),
     ),

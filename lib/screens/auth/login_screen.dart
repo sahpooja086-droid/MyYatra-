@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
+
 import '../../widgets/myyatra_logo.dart';
 import 'auth_widgets.dart';
 import 'forgot_password_screen.dart';
@@ -132,7 +134,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AuthPalette.cream,
+      backgroundColor: AppColors.cream,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -158,7 +160,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const Text(
                       'Sign in to continue your Nepal story.',
                       style: TextStyle(
-                        color: AuthPalette.mutedText,
+                        color: AppColors.mutedText,
                         fontSize: 16,
                       ),
                     ),
@@ -209,7 +211,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             _obscurePassword
                                 ? Icons.visibility_outlined
                                 : Icons.visibility_off_outlined,
-                            color: AuthPalette.mutedText,
+                            color: AppColors.mutedText,
                           ),
                         ),
                       ),
@@ -222,7 +224,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: TextButton(
                         onPressed: _isLoading ? null : _openForgotPassword,
                         style: TextButton.styleFrom(
-                          foregroundColor: AuthPalette.maroon,
+                          foregroundColor: AppColors.maroon,
                         ),
                         child: const Text(
                           'Forgot password?',
@@ -252,14 +254,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         const Text(
                           "Don't have an account? ",
                           style: TextStyle(
-                            color: AuthPalette.mutedText,
+                            color: AppColors.mutedText,
                             fontSize: 13,
                           ),
                         ),
                         TextButton(
                           onPressed: _isLoading ? null : _openRegistration,
                           style: TextButton.styleFrom(
-                            foregroundColor: AuthPalette.maroon,
+                            foregroundColor: AppColors.maroon,
                             padding: EdgeInsets.zero,
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,

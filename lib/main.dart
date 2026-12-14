@@ -5,10 +5,14 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'theme/app_theme.dart';
+
+import 'data/nepal_district_directory.dart';
 import 'firebase_options.dart';
 import 'models/district_model.dart';
 import 'models/place_model.dart';
@@ -21,6 +25,8 @@ import 'screens/dashboard/dashboard_screen.dart';
 import 'screens/districts/district_detail_screen.dart';
 import 'screens/districts/district_map_screen.dart';
 import 'screens/onboarding/visited_districts_screen.dart';
+import 'screens/profile/profile_screen.dart';
+import 'services/journey_dna_service.dart';
 import 'services/admin_authorization_service.dart';
 import 'services/district_mutation_service.dart';
 import 'services/district_service.dart';
@@ -51,6 +57,7 @@ const FirebaseOptions _emulatorFirebaseOptions = FirebaseOptions(
   appId: '1:123456789012:android:0123456789abcdef',
   messagingSenderId: '123456789012',
   projectId: _emulatorProjectId,
+  storageBucket: 'demo-myyatra.appspot.com',
 );
 
 Future<void> main() async {
@@ -114,6 +121,7 @@ Future<void> main() async {
   }
 
   FirebaseAuth? firebaseAuth;
+  FirebaseStorage? firebaseStorage;
   DistrictService? districtService;
   DistrictMutationService? districtMutationService;
   PlaceService? placeService;
@@ -133,6 +141,10 @@ Future<void> main() async {
     await auth.useAuthEmulator(emulatorHost, 9099);
     firebaseAuth = auth;
 
+    final storage = FirebaseStorage.instanceFor(app: firebaseApp);
+    storage.useStorageEmulator(emulatorHost, 9199);
+    firebaseStorage = storage;
+
     final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
     firestore.useFirestoreEmulator(emulatorHost, 8080);
     travelerDistrictCatalog = TravelerDistrictCatalog(
@@ -146,7 +158,9 @@ Future<void> main() async {
     );
     debugPrint(
       'MyYatra Firebase project: $_emulatorProjectId. '
-      'Local Auth: $emulatorHost:9099. Local Firestore: $emulatorHost:8080.',
+      'Local Auth: $emulatorHost:9099. '
+      'Local Firestore: $emulatorHost:8080. '
+      'Local Storage: $emulatorHost:9199.',
     );
     final settings = firestore.settings;
     if (settings.sslEnabled == false &&
@@ -183,6 +197,7 @@ Future<void> main() async {
     final firebaseApp = await Firebase.initializeApp(options: options);
     final auth = FirebaseAuth.instanceFor(app: firebaseApp);
     final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
+    firebaseStorage = FirebaseStorage.instanceFor(app: firebaseApp);
     final isMyYatraCloud =
         firebaseApp.options.projectId == _cloudDebugProjectId;
     travelerDistrictCatalog = TravelerDistrictCatalog(
@@ -229,6 +244,7 @@ Future<void> main() async {
   runApp(
     MyApp(
       firebaseAuth: firebaseAuth,
+      firebaseStorage: firebaseStorage,
       districtsStreamFactory: districtService?.getDistricts,
       districtMutationService: districtMutationService,
       placesStreamFactory: placeService?.getPlaces,
@@ -338,8 +354,10 @@ void _showEmulatorStartupProblem(String message) {
 }
 
 Future<void> _verifyEmulatorsReachable(String host) async {
-  for (final port in [9099, 8080]) {
-    final emulator = port == 9099 ? 'Auth' : 'Firestore';
+  const emulators = {9099: 'Auth', 8080: 'Firestore', 9199: 'Storage'};
+  for (final entry in emulators.entries) {
+    final port = entry.key;
+    final emulator = entry.value;
     Socket? socket;
     try {
       socket = await Socket.connect(
@@ -351,7 +369,7 @@ Future<void> _verifyEmulatorsReachable(String host) async {
       if (error is! SocketException && error is! TimeoutException) rethrow;
       throw StateError(
         'Could not reach the local $emulator Emulator at $host:$port. '
-        'Start both demo-myyatra emulators and rerun MyYatra.',
+        'Start the demo-myyatra Auth, Firestore, and Storage emulators and rerun MyYatra.',
       );
     } finally {
       socket?.destroy();
@@ -363,6 +381,7 @@ class MyApp extends StatelessWidget {
   const MyApp({
     super.key,
     this.firebaseAuth,
+    this.firebaseStorage,
     this.districtsStreamFactory,
     this.districtMutationService,
     this.placesStreamFactory,
@@ -372,6 +391,7 @@ class MyApp extends StatelessWidget {
   });
 
   final FirebaseAuth? firebaseAuth;
+  final FirebaseStorage? firebaseStorage;
   final Stream<List<DistrictModel>> Function()? districtsStreamFactory;
   final DistrictMutationService? districtMutationService;
   final Stream<List<PlaceModel>> Function()? placesStreamFactory;
@@ -388,12 +408,10 @@ class MyApp extends StatelessWidget {
         value: SystemUiOverlayStyle.dark,
         child: child!,
       ),
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8E2442)),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.light,
       home: AuthGate(
         firebaseAuth: firebaseAuth,
+        firebaseStorage: firebaseStorage,
         districtsStreamFactory: districtsStreamFactory,
         districtMutationService: districtMutationService,
         placesStreamFactory: placesStreamFactory,
@@ -422,6 +440,7 @@ class AuthGate extends StatefulWidget {
     this.districtsStream,
     this.districtsStreamFactory,
     this.firebaseAuth,
+    this.firebaseStorage,
     this.districtMutationService,
     this.placesStreamFactory,
     this.verifiedPlaceMutations,
@@ -438,6 +457,7 @@ class AuthGate extends StatefulWidget {
   final Stream<List<DistrictModel>>? districtsStream;
   final Stream<List<DistrictModel>> Function()? districtsStreamFactory;
   final FirebaseAuth? firebaseAuth;
+  final FirebaseStorage? firebaseStorage;
   final DistrictMutationService? districtMutationService;
   final Stream<List<PlaceModel>> Function()? placesStreamFactory;
   final Future<PlaceService?> Function()? verifiedPlaceMutations;
@@ -454,8 +474,8 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  static const Color maroon = Color(0xFF8E2442);
-  static const Color cream = Color(0xFFFFF9E9);
+  static const Color maroon = AppColors.maroon;
+  static const Color cream = AppColors.cream;
 
   late final Stream<bool> _signedInChanges;
   StreamSubscription<bool>? _authSubscription;
@@ -463,7 +483,6 @@ class _AuthGateState extends State<AuthGate> {
   bool _hasAuthenticatedUser = false;
   int _requestId = 0;
   PlaceService? _placeMutations;
-  Stream<bool>? _visitedDistrictCompletion;
   bool _signedOutForInactivity = false;
 
   @override
@@ -525,8 +544,6 @@ class _AuthGateState extends State<AuthGate> {
           : null;
       if (!mounted || requestId != _requestId) return;
       if (!isAdministrator) {
-        _visitedDistrictCompletion = widget.visitedDistrictSetup
-            ?.watchCompletion();
         _showAccessScreen(_AuthGateView.nonAdministrator);
         return;
       }
@@ -543,9 +560,6 @@ class _AuthGateState extends State<AuthGate> {
   void _showAccessScreen(_AuthGateView view, {bool closeRoutes = true}) {
     setState(() {
       _placeMutations = null;
-      if (view != _AuthGateView.nonAdministrator) {
-        _visitedDistrictCompletion = null;
-      }
       _view = view;
     });
     if (closeRoutes) {
@@ -588,12 +602,11 @@ class _AuthGateState extends State<AuthGate> {
     });
   }
 
-  /// Only used to show "Signed in as ..." on the dashboard.
-  String? _signedInEmail() {
+  User? get _signedInUser {
     final auth =
         widget.firebaseAuth ??
         (widget.signedInChanges == null ? FirebaseAuth.instance : null);
-    return auth?.currentUser?.email;
+    return auth?.currentUser;
   }
 
   @override
@@ -639,33 +652,60 @@ class _AuthGateState extends State<AuthGate> {
     );
   }
 
-  void _openDistrictMap() {
+  Future<void> _openDistrictMap() async {
+    final catalog = widget.travelerDistrictCatalog;
+    if (catalog == null || _view != _AuthGateView.nonAdministrator) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DistrictMapScreen(
+          watchDistricts: catalog.districts.getDistricts,
+          watchVisited: catalog.watchVisitedIds,
+          watchRecommendations: catalog.recommendations,
+          onOpenDistrict: _openDistrict,
+        ),
+      ),
+    );
+  }
+
+  void _openDistrict(NepalDistrict district) {
     final catalog = widget.travelerDistrictCatalog;
     if (catalog == null || _view != _AuthGateView.nonAdministrator) return;
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (mapContext) => DistrictMapScreen(
-          watchDistricts: catalog.districts.getDistricts,
+        builder: (_) => DistrictDetailScreen(
+          district: district,
+          watchDistrict: () => catalog.districts.watchDistrict(district.id),
+          watchPlaces: () => catalog.places.getPlacesForDistrict(district.id),
           watchVisited: catalog.watchVisitedIds,
-          watchRecommendations: catalog.recommendations,
-          onOpenDistrict: (district) {
-            if (_view != _AuthGateView.nonAdministrator) return;
-            Navigator.of(mapContext).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => DistrictDetailScreen(
-                  district: district,
-                  watchDistrict: () =>
-                      catalog.districts.watchDistrict(district.id),
-                  watchPlaces: () =>
-                      catalog.places.getPlacesForDistrict(district.id),
-                  watchVisited: catalog.watchVisitedIds,
-                  onMarkVisited: catalog.allowVisitWrites
-                      ? () => catalog.markVisited(district.id)
-                      : null,
-                ),
-              ),
-            );
-          },
+          onMarkVisited: catalog.allowVisitWrites
+              ? () => catalog.markVisited(district.id)
+              : null,
+          onRecordPlaceVisit: catalog.allowVisitWrites
+              ? (placeId, date, rating) => catalog.recordPlaceVisit(
+                  districtId: district.id,
+                  placeId: placeId,
+                  visitedAt: date,
+                  rating: rating,
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+
+  void _openProfile() {
+    if (_view != _AuthGateView.nonAdministrator) return;
+    final auth = widget.firebaseAuth ?? FirebaseAuth.instance;
+    final firestore = FirebaseFirestore.instanceFor(app: auth.app);
+    final storage =
+        widget.firebaseStorage ?? FirebaseStorage.instanceFor(app: auth.app);
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ProfileScreen(
+          auth: auth,
+          firestore: firestore,
+          storage: storage,
+          onSignOut: () => _signOut(),
         ),
       ),
     );
@@ -705,6 +745,7 @@ class _AuthGateState extends State<AuthGate> {
       case _AuthGateView.administrator:
         return AdminDashboardScreen(
           onSignOut: _signOut,
+          onRefreshAuthorization: _retryAuthorization,
           onManageDistricts: () => _openAdminScreen(
             () => DistrictManagementScreen(
               districtsStream: widget.districtsStream,
@@ -730,15 +771,41 @@ class _AuthGateState extends State<AuthGate> {
           ),
         );
       case _AuthGateView.nonAdministrator:
+        final catalog = widget.travelerDistrictCatalog;
+        final user = _signedInUser;
+        final userAuth = user == null
+            ? null
+            : widget.firebaseAuth ?? FirebaseAuth.instance;
         return DashboardScreen(
-          email: _signedInEmail(),
+          key: ValueKey(user?.uid),
+          authDisplayName: user?.displayName,
+          watchProfileName: catalog?.watchProfileName,
+          watchVisited: catalog?.watchVisitedIds,
+          watchJourneyVisits: catalog?.watchVisits,
+          watchJourneyPlaces: catalog?.places.getPlaces,
+          journeyDnaStore: catalog == null || user == null || userAuth == null
+              ? null
+              : FirestoreJourneyDnaStore(
+                  auth: userAuth,
+                  firestore: FirebaseFirestore.instanceFor(app: userAuth.app),
+                  uid: user.uid,
+                  emulatorWrites: kDebugMode && _enableEmulatorDistrictCrud,
+                ),
+          watchDistricts: catalog?.districts.getDistricts,
+          watchRecommendations: catalog?.recommendations,
           onSignOut: _signOut,
           onRefreshAuthorization: () => _checkAdministrator(forceRefresh: true),
-          visitedDistrictCompletion: _visitedDistrictCompletion,
-          onVisitedDistrictSetup: _openVisitedDistrictSetup,
-          onExploreDistricts: widget.travelerDistrictCatalog == null
+          onVisitedDistrictSetup: widget.visitedDistrictSetup == null
               ? null
-              : _openDistrictMap,
+              : _openVisitedDistrictSetup,
+          onExploreDistricts: catalog == null ? null : _openDistrictMap,
+          onOpenDistrict: catalog == null
+              ? null
+              : (district) {
+                  final canonical = NepalDistrictDirectory.byId(district.id);
+                  if (canonical != null) _openDistrict(canonical);
+                },
+          onOpenProfile: _openProfile,
         );
       case _AuthGateView.error:
         return _AuthorizationMessage(
@@ -763,8 +830,8 @@ class _AuthorizationMessage extends StatelessWidget {
     required this.onSignOut,
   });
 
-  static const Color maroon = Color(0xFF8E2442);
-  static const Color cream = Color(0xFFFFF9E9);
+  static const Color maroon = AppColors.maroon;
+  static const Color cream = AppColors.cream;
 
   final String title;
   final String message;

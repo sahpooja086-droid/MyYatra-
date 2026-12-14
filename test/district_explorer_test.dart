@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:myyatra/data/nepal_district_boundaries.dart';
 import 'package:myyatra/data/nepal_district_directory.dart';
 import 'package:myyatra/models/district_model.dart';
+import 'package:myyatra/models/place_model.dart';
 import 'package:myyatra/screens/districts/district_detail_screen.dart';
 import 'package:myyatra/screens/districts/district_map_screen.dart';
 
@@ -14,7 +15,7 @@ void main() {
   test(
     'the bundled map has usable paths for every canonical district',
     () async {
-      final boundaries = await NepalDistrictBoundaries.load();
+      final boundaries = await NepalDistrictMapBoundaries.load();
       final paths = boundaries.project(const Size(360, 260));
       expect(
         paths.keys,
@@ -44,7 +45,9 @@ void main() {
           ),
         ),
       );
-      final boundaries = (await tester.runAsync(NepalDistrictBoundaries.load))!;
+      final boundaries = (await tester.runAsync(
+        NepalDistrictMapBoundaries.load,
+      ))!;
       await tester.pumpAndSettle();
       expect(find.byType(InteractiveViewer), findsOneWidget);
       expect(find.text('1 of 77 districts visited'), findsOneWidget);
@@ -102,6 +105,7 @@ void main() {
       final visits = StreamController<Set<String>>();
       addTearDown(visits.close);
       var saves = 0;
+      (String, DateTime, int)? recordedPlace;
       await tester.pumpWidget(
         MaterialApp(
           home: DistrictDetailScreen(
@@ -121,11 +125,29 @@ void main() {
                 },
               ),
             ),
-            watchPlaces: () => Stream.value(const []),
+            watchPlaces: () => Stream.value(const [
+              PlaceModel(
+                id: 'kaski--phewa-lake',
+                name: 'Phewa Lake',
+                category: 'Adventure',
+                districtId: 'kaski',
+                description: 'A lake in Pokhara.',
+              ),
+              PlaceModel(
+                id: 'baglung--kalika-temple',
+                name: 'Baglung Kalika Temple',
+                category: 'Religious/Spiritual',
+                districtId: 'baglung',
+                description: 'A temple in Baglung.',
+              ),
+            ]),
             watchVisited: () => visits.stream,
             onMarkVisited: () async {
               saves++;
               visits.add({'kaski'});
+            },
+            onRecordPlaceVisit: (id, date, rating) async {
+              recordedPlace = (id, date, rating);
             },
           ),
         ),
@@ -146,6 +168,30 @@ void main() {
       visits.add({});
       await tester.pumpAndSettle();
       expect(find.text('Mark as visited'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Phewa Lake'), 250);
+      expect(find.text('A lake in Pokhara.'), findsOneWidget);
+      expect(find.text('Adventure'), findsOneWidget);
+      expect(find.text('Baglung Kalika Temple'), findsNothing);
+      await tester.tap(find.text('Record a place visit'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('Place'));
+      await tester.pumpAndSettle();
+      expect(find.text('Baglung Kalika Temple'), findsNothing);
+      await tester.tap(find.text('Phewa Lake').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rating'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('4 out of 5').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save visit'));
+      await tester.pumpAndSettle();
+      expect(recordedPlace?.$1, 'kaski--phewa-lake');
+      expect(recordedPlace?.$2, DateUtils.dateOnly(DateTime.now()));
+      expect(recordedPlace?.$3, 4);
     },
   );
 }

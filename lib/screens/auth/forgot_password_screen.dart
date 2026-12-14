@@ -1,6 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
+
 import '../../widgets/myyatra_logo.dart';
 import 'auth_widgets.dart';
 
@@ -122,10 +124,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AuthPalette.cream,
+      backgroundColor: AppColors.cream,
       appBar: AppBar(
-        backgroundColor: AuthPalette.cream,
-        foregroundColor: AuthPalette.maroon,
+        backgroundColor: AppColors.cream,
+        foregroundColor: AppColors.maroon,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         elevation: 0,
@@ -159,7 +161,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             'Enter the email you use for MyYatra and we will send you a '
             'link to reset your password.',
             style: TextStyle(
-              color: AuthPalette.mutedText,
+              color: AppColors.mutedText,
               fontSize: 16,
               height: 1.4,
             ),
@@ -199,7 +201,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           const SizedBox(height: 8),
           TextButton(
             onPressed: _isLoading ? null : _goBackToLogin,
-            style: TextButton.styleFrom(foregroundColor: AuthPalette.maroon),
+            style: TextButton.styleFrom(foregroundColor: AppColors.maroon),
             child: const Text(
               'Back to sign in',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
@@ -220,12 +222,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             width: 84,
             height: 84,
             decoration: const BoxDecoration(
-              color: AuthPalette.logoBackground,
+              color: AppColors.logoBackground,
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.mark_email_read_outlined,
-              color: AuthPalette.maroon,
+              color: AppColors.maroon,
               size: 42,
             ),
           ),
@@ -243,7 +245,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           'spam folder.',
           textAlign: TextAlign.center,
           style: const TextStyle(
-            color: AuthPalette.mutedText,
+            color: AppColors.mutedText,
             fontSize: 16,
             height: 1.4,
           ),
@@ -257,7 +259,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         const SizedBox(height: 8),
         TextButton(
           onPressed: _tryDifferentEmail,
-          style: TextButton.styleFrom(foregroundColor: AuthPalette.maroon),
+          style: TextButton.styleFrom(foregroundColor: AppColors.maroon),
           child: const Text(
             'Use a different email',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
+
 import '../../data/nepal_district_boundaries.dart';
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
@@ -26,19 +28,19 @@ class DistrictMapScreen extends StatefulWidget {
 
 class _DistrictMapScreenState extends State<DistrictMapScreen> {
   static const _unmarked = Color(0xFFEADCCE);
-  static const _visitedColor = AuthPalette.maroon;
+  static const _visitedColor = AppColors.maroon;
   static const _recommendedColor = Color(0xFFE4B548);
 
   final _transform = TransformationController();
   late final _districts = [...NepalDistrictDirectory.districts]
     ..sort((a, b) => a.name.compareTo(b.name));
-  late var _boundaries = NepalDistrictBoundaries.load();
+  late var _boundaries = NepalDistrictMapBoundaries.load();
   late var _catalog = widget.watchDistricts();
   late var _visited = widget.watchVisited();
   late var _recommendations = widget.watchRecommendations?.call();
   NepalDistrict? _selected;
   Size? _projectedSize;
-  NepalDistrictBoundaries? _projectedBoundaries;
+  NepalDistrictMapBoundaries? _projectedBoundaries;
   Map<String, Path> _paths = {};
 
   @override
@@ -49,10 +51,10 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AuthPalette.cream,
+    backgroundColor: AppColors.cream,
     appBar: AppBar(
       title: const Text('District map'),
-      backgroundColor: AuthPalette.maroon,
+      backgroundColor: AppColors.maroon,
       foregroundColor: Colors.white,
     ),
     body: ListView(
@@ -77,7 +79,7 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
                     child: Text(
                       '${visited.data!.length} of ${_districts.length} districts visited',
                       style: const TextStyle(
-                        color: AuthPalette.maroon,
+                        color: AppColors.maroon,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -149,21 +151,18 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
         IconButton(
           tooltip: 'Reset map view',
           onPressed: () => _transform.value = Matrix4.identity(),
-          icon: const Icon(
-            Icons.center_focus_strong,
-            color: AuthPalette.maroon,
-          ),
+          icon: const Icon(Icons.center_focus_strong, color: AppColors.maroon),
         ),
         SizedBox(
           height: 260,
-          child: FutureBuilder<NepalDistrictBoundaries>(
+          child: FutureBuilder<NepalDistrictMapBoundaries>(
             future: _boundaries,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return Center(
                   child: TextButton(
                     onPressed: () => setState(
-                      () => _boundaries = NepalDistrictBoundaries.load(),
+                      () => _boundaries = NepalDistrictMapBoundaries.load(),
                     ),
                     child: const Text('Map could not be loaded. Retry'),
                   ),
@@ -233,7 +232,7 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
     bool recommended,
   ) => Card(
     margin: const EdgeInsets.only(top: 12),
-    color: Colors.white,
+    color: AppColors.surface,
     child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -298,7 +297,7 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
             width: double.infinity,
             child: FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: AuthPalette.maroon,
+                backgroundColor: AppColors.maroon,
                 foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(48),
               ),
@@ -358,7 +357,7 @@ class _DistrictPainter extends CustomPainter {
       canvas.drawPath(
         outline,
         border
-          ..color = AuthPalette.ink
+          ..color = AppColors.ink
           ..strokeWidth = 2,
       );
     }

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
+
 import '../../data/nepal_district_directory.dart';
 import '../../widgets/myyatra_logo.dart';
 import '../auth/auth_widgets.dart';
@@ -66,7 +68,7 @@ class _VisitedDistrictsScreenState extends State<VisitedDistrictsScreen> {
         .toList(growable: false);
 
     return Scaffold(
-      backgroundColor: AuthPalette.cream,
+      backgroundColor: AppColors.cream,
       appBar: AppBar(
         title: const Row(
           children: [
@@ -75,7 +77,7 @@ class _VisitedDistrictsScreenState extends State<VisitedDistrictsScreen> {
             Flexible(child: Text('Set up MyYatra')),
           ],
         ),
-        backgroundColor: AuthPalette.maroon,
+        backgroundColor: AppColors.maroon,
         foregroundColor: Colors.white,
       ),
       body: Center(
@@ -96,7 +98,7 @@ class _VisitedDistrictsScreenState extends State<VisitedDistrictsScreen> {
                     const SizedBox(height: 8),
                     const Text(
                       'Select the districts you remember visiting.',
-                      style: TextStyle(color: AuthPalette.mutedText),
+                      style: TextStyle(color: AppColors.mutedText),
                     ),
                     const SizedBox(height: 16),
                     TextField(
@@ -120,7 +122,7 @@ class _VisitedDistrictsScreenState extends State<VisitedDistrictsScreen> {
                       child: Text(
                         '${_selectedIds.length} of ${_districts.length} selected',
                         style: const TextStyle(
-                          color: AuthPalette.maroon,
+                          color: AppColors.maroon,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -145,7 +147,7 @@ class _VisitedDistrictsScreenState extends State<VisitedDistrictsScreen> {
                       return CheckboxListTile(
                         key: ValueKey(district.id),
                         value: _selectedIds.contains(district.id),
-                        activeColor: AuthPalette.maroon,
+                        activeColor: AppColors.maroon,
                         controlAffinity: ListTileControlAffinity.leading,
                         title: Text(district.name),
                         subtitle: Text(district.province),
@@ -181,7 +183,7 @@ class _VisitedDistrictsScreenState extends State<VisitedDistrictsScreen> {
                     padding: EdgeInsets.only(bottom: 8),
                     child: Text(
                       'Could not finish setup. Check your connection and try again.',
-                      style: TextStyle(color: AuthPalette.errorText),
+                      style: TextStyle(color: AppColors.errorText),
                     ),
                   ),
                 Row(
@@ -189,7 +191,7 @@ class _VisitedDistrictsScreenState extends State<VisitedDistrictsScreen> {
                     TextButton(
                       onPressed: _saving ? null : () => _submit(widget.onSkip),
                       style: TextButton.styleFrom(
-                        foregroundColor: AuthPalette.maroon,
+                        foregroundColor: AppColors.maroon,
                       ),
                       child: const Text('Skip'),
                     ),

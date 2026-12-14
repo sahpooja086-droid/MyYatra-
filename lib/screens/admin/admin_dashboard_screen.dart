@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
+
 import '../../widgets/myyatra_logo.dart';
 import '../auth/auth_widgets.dart';
 
@@ -9,21 +11,29 @@ class AdminDashboardScreen extends StatelessWidget {
     required this.onManageDistricts,
     required this.onManagePlaces,
     required this.onSignOut,
+    this.onRefreshAuthorization,
   });
 
   final VoidCallback onManageDistricts;
   final VoidCallback onManagePlaces;
   final VoidCallback onSignOut;
+  final VoidCallback? onRefreshAuthorization;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AuthPalette.cream,
+      backgroundColor: AppColors.cream,
       appBar: AppBar(
         title: const Text('Admin Dashboard'),
-        backgroundColor: AuthPalette.maroon,
+        backgroundColor: AppColors.maroon,
         foregroundColor: Colors.white,
         actions: [
+          if (onRefreshAuthorization case final refresh?)
+            IconButton(
+              tooltip: 'Refresh authorization',
+              onPressed: refresh,
+              icon: const Icon(Icons.refresh),
+            ),
           IconButton(
             tooltip: 'Log out',
             onPressed: onSignOut,

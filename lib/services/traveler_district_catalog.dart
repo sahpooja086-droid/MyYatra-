@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../data/nepal_district_directory.dart';
+import '../models/place_model.dart';
 import '../models/visit_model.dart';
 import 'district_service.dart';
 import 'place_service.dart';
@@ -47,6 +48,20 @@ class TravelerDistrictCatalog {
   final bool allowVisitWrites;
   final Stream<Set<String>> Function()? recommendations;
 
+  Stream<String?> watchProfileName() async* {
+    final uid = _requireUid();
+    yield* _firestore.doc('users/$uid').snapshots().map((snapshot) {
+      final data = snapshot.data();
+      for (final field in ['fullName', 'displayName']) {
+        final name = data?[field];
+        if (name is String && name.trim().isNotEmpty && !name.contains('@')) {
+          return name.trim();
+        }
+      }
+      return null;
+    });
+  }
+
   Stream<Set<String>> watchVisitedIds() async* {
     final uid = _requireUid();
     yield* _firestore
@@ -59,6 +74,57 @@ class TravelerDistrictCatalog {
               .where((id) => NepalDistrictDirectory.byId(id) != null)
               .toSet(),
         );
+  }
+
+  Stream<List<VisitModel>> watchVisits() async* {
+    final uid = _requireUid();
+    yield* _firestore
+        .collection('users/$uid/visits')
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs.map(VisitModel.fromFirestore).toList(),
+        );
+  }
+
+  Future<void> recordPlaceVisit({
+    required String districtId,
+    required String placeId,
+    required DateTime visitedAt,
+    required int rating,
+  }) async {
+    if (!allowVisitWrites) {
+      throw StateError('Place visit recording is unavailable.');
+    }
+    final uid = _requireUid();
+    if (NepalDistrictDirectory.byId(districtId) == null ||
+        !placeId.startsWith('$districtId--') ||
+        placeId.contains('/') ||
+        rating < 1 ||
+        rating > 5) {
+      throw ArgumentError('Select a place in this district and a rating.');
+    }
+    final destination = _firestore.collection('places').doc(placeId);
+    final record = _firestore.collection('users/$uid/visits').doc();
+    await _firestore.runTransaction<void>((transaction) async {
+      final snapshot = await transaction.get(destination);
+      if (_requireUid() != uid) throw StateError('The signed-in user changed.');
+      final place = PlaceModel.fromFirestore(snapshot);
+      if (!snapshot.exists ||
+          place.districtId != districtId ||
+          place.name.trim().isEmpty ||
+          place.name.length > 120) {
+        throw const PlaceServiceException(
+          'This place is no longer available. Choose another place.',
+        );
+      }
+      final visit = VisitModel.forPlace(
+        id: record.id,
+        place: place,
+        visitedAt: visitedAt,
+        rating: rating,
+      );
+      transaction.set(record, visit.toFirestore());
+    });
   }
 
   Future<void> markVisited(String districtId) async {
