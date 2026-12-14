@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../theme/app_theme.dart';
+import '../../theme/showcase_theme.dart';
+import '../../widgets/showcase_widgets.dart';
 
 import '../../controllers/district_management_controller.dart';
 import '../../data/nepal_district_directory.dart';
@@ -13,6 +15,7 @@ import '../../services/district_service.dart';
 import '../../services/place_service.dart';
 import 'district_form_screen.dart';
 import 'place_management_screen.dart';
+import 'admin_widgets.dart';
 
 class DistrictManagementScreen extends StatefulWidget {
   const DistrictManagementScreen({
@@ -51,7 +54,6 @@ class DistrictManagementScreen extends StatefulWidget {
 
 class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
   static const Color maroon = AppColors.maroon;
-  static const Color purple = AppColors.purple;
   static const Color cream = AppColors.cream;
   static const String allProvincesLabel = 'All Provinces';
 
@@ -230,76 +232,76 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
     required bool hasActiveFilters,
   }) {
     if (districts.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            hasActiveFilters
-                ? 'No districts match your search or province filter. '
-                      'Try changing your search or selecting All Provinces.'
-                : 'No districts yet. District information will appear here '
-                      'once it has been added.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.mutedText, fontSize: 16),
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              hasActiveFilters
+                  ? 'No districts match your search or province filter. '
+                        'Try changing your search or selecting All Provinces.'
+                  : 'No districts yet. District information will appear here '
+                        'once it has been added.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.mutedText, fontSize: 16),
+            ),
           ),
         ),
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: districts.length,
-      itemBuilder: (context, index) {
-        final district = districts[index];
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+      sliver: SliverList.builder(
+        itemCount: districts.length,
+        itemBuilder: (context, index) {
+          final district = districts[index];
 
-        return Card(
-          color: AppColors.surface,
-          margin: const EdgeInsets.only(bottom: 12),
-          child: ListTile(
-            leading: const CircleAvatar(
-              backgroundColor: AppColors.lavender,
-              child: Icon(Icons.location_on, color: purple),
-            ),
-            title: Text(
-              district.name.trim().isEmpty
-                  ? 'District name unavailable'
-                  : district.name.trim(),
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                color: maroon,
+          return Card(
+            shape: adminCardShape,
+            color: AppColors.surface,
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+              leading: const ShowcaseThumbnail(width: 52, height: 48),
+              title: Text(
+                district.name.trim().isEmpty
+                    ? 'District name unavailable'
+                    : district.name.trim(),
+                style: adminHeading(17),
+              ),
+              subtitle: Text(
+                district.province.trim().isEmpty
+                    ? 'Province unavailable'
+                    : '${district.province.trim()} Province',
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: widget.mutationService == null
+                        ? 'Preview district changes (not saved)'
+                        : 'Edit district',
+                    icon: const Icon(Icons.edit, color: maroon),
+                    onPressed: _controller?.isLoading == true
+                        ? null
+                        : () => _openDistrictForm(district: district),
+                  ),
+                  IconButton(
+                    tooltip: widget.mutationService == null
+                        ? 'Preview delete (not saved)'
+                        : 'Delete district',
+                    icon: const Icon(Icons.delete_outline, color: maroon),
+                    onPressed: _controller?.isLoading == true
+                        ? null
+                        : () => _confirmDelete(district),
+                  ),
+                ],
               ),
             ),
-            subtitle: Text(
-              district.province.trim().isEmpty
-                  ? 'Province unavailable'
-                  : '${district.province.trim()} Province',
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: widget.mutationService == null
-                      ? 'Preview district changes (not saved)'
-                      : 'Edit district',
-                  icon: const Icon(Icons.edit, color: maroon),
-                  onPressed: _controller?.isLoading == true
-                      ? null
-                      : () => _openDistrictForm(district: district),
-                ),
-                IconButton(
-                  tooltip: widget.mutationService == null
-                      ? 'Preview delete (not saved)'
-                      : 'Delete district',
-                  icon: const Icon(Icons.delete_outline, color: maroon),
-                  onPressed: _controller?.isLoading == true
-                      ? null
-                      : () => _confirmDelete(district),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -308,35 +310,41 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
       stream: _districtsStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.cloud_off, color: maroon, size: 40),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'We couldn’t load districts right now. Please check your '
-                    'connection and try again.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.ink),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _retryLoadingDistricts,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Retry'),
-                    style: OutlinedButton.styleFrom(foregroundColor: maroon),
-                  ),
-                ],
+          return SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_off, color: maroon, size: 40),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'We couldn’t load districts right now. Please check your '
+                      'connection and try again.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.ink),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _retryLoadingDistricts,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                      style: OutlinedButton.styleFrom(foregroundColor: maroon),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
         }
 
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator(color: maroon));
+          return const SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(child: CircularProgressIndicator(color: maroon)),
+          );
         }
 
         final allDistricts = snapshot.data ?? const <DistrictModel>[];
@@ -365,155 +373,144 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
       );
     }
 
-    return Scaffold(
-      backgroundColor: cream,
-      appBar: AppBar(
-        backgroundColor: maroon,
-        foregroundColor: Colors.white,
-        title: const Text(
+    return ShowcaseTheme(
+      child: Scaffold(
+        backgroundColor: cream,
+        appBar: adminAppBar(
           'Manage Districts',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        actions: [
-          if (widget.onOpenDashboard != null)
-            IconButton(
-              key: const Key('open-dashboard'),
-              tooltip: 'My travel dashboard',
-              onPressed: widget.onOpenDashboard,
-              icon: const Icon(Icons.explore_outlined),
-            ),
-          IconButton(
-            key: const Key('open-place-management'),
-            tooltip: widget.placesStreamFactory == null
-                ? 'Manage places (preview only)'
-                : 'Manage places',
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => PlaceManagementScreen(
-                  isAdministrator: widget.isAdministrator,
-                  signOut: widget.signOut,
-                  districtsStreamFactory: widget.districtsStreamFactory,
-                  placesStreamFactory: widget.placesStreamFactory,
-                  placeMutations: widget.placeMutations,
-                  initialDistricts: _latestDistricts,
-                ),
+          actions: [
+            if (widget.onOpenDashboard != null)
+              IconButton(
+                key: const Key('open-dashboard'),
+                tooltip: 'My travel dashboard',
+                onPressed: widget.onOpenDashboard,
+                icon: const Icon(Icons.explore_outlined),
               ),
-            ),
-            icon: const Icon(Icons.place_outlined),
-          ),
-          IconButton(
-            tooltip: 'Log out',
-            onPressed: widget.signOut ?? () => FirebaseAuth.instance.signOut(),
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Explore Nepal',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    color: maroon,
+            IconButton(
+              key: const Key('open-place-management'),
+              tooltip: widget.placesStreamFactory == null
+                  ? 'Manage places (preview only)'
+                  : 'Manage places',
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => PlaceManagementScreen(
+                    isAdministrator: widget.isAdministrator,
+                    signOut: widget.signOut,
+                    districtsStreamFactory: widget.districtsStreamFactory,
+                    placesStreamFactory: widget.placesStreamFactory,
+                    placeMutations: widget.placeMutations,
+                    initialDistricts: _latestDistricts,
                   ),
                 ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Manage district information',
-                  style: TextStyle(color: AppColors.mutedText),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  widget.mutationService == null
-                      ? 'Read-only: Add, Edit, and Delete are previews; '
-                            'changes are not saved to Firestore.'
-                      : 'District changes are saved to Firestore.',
-                  style: const TextStyle(color: maroon, fontSize: 12),
-                ),
-              ],
+              ),
+              icon: const Icon(Icons.place_outlined),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-            child: TextField(
-              key: const Key('district-search-field'),
-              controller: _searchController,
-              onChanged: (_) => setState(() {}),
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                labelText: 'Search districts',
-                hintText: 'Enter a district name',
-                prefixIcon: const Icon(Icons.search, color: purple),
-                suffixIcon: _searchController.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear search',
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() {});
-                        },
-                        icon: const Icon(Icons.clear),
+            IconButton(
+              tooltip: 'Log out',
+              onPressed:
+                  widget.signOut ?? () => FirebaseAuth.instance.signOut(),
+              icon: const Icon(Icons.logout),
+            ),
+          ],
+        ),
+        body: AdminPaper(
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.mutationService == null
+                                ? 'Read-only: Add, Edit, and Delete are previews; '
+                                      'changes are not saved to Firestore.'
+                                : 'District changes are saved to Firestore.',
+                            style: const TextStyle(color: maroon, fontSize: 12),
+                          ),
+                        ],
                       ),
-                filled: true,
-                fillColor: AppColors.surface,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: DropdownButtonFormField<String>(
-              key: const Key('district-province-filter'),
-              initialValue: _selectedProvince,
-              decoration: const InputDecoration(
-                labelText: 'Filter by province',
-                prefixIcon: Icon(Icons.map, color: purple),
-                filled: true,
-                fillColor: AppColors.surface,
-              ),
-              items: [allProvincesLabel, ...NepalDistrictDirectory.provinces]
-                  .map(
-                    (province) => DropdownMenuItem(
-                      value: province,
-                      child: Text(province),
                     ),
-                  )
-                  .toList(),
-              onChanged: (province) {
-                if (province == null) return;
-                setState(() => _selectedProvince = province);
-              },
-            ),
-          ),
-          if (_controller?.isLoading == true)
-            const LinearProgressIndicator(color: maroon),
-          Expanded(child: _buildDistrictStream()),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _controller?.isLoading == true
-            ? null
-            : () => _openDistrictForm(),
-        backgroundColor: maroon,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
-        label: const Text('Add District'),
-      ),
-      bottomNavigationBar: const SafeArea(
-        child: Padding(
-          padding: EdgeInsets.all(12),
-          child: Text(
-            'MyYatra • Explore · Track · Discover',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: maroon, fontSize: 12),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                      child: TextField(
+                        key: const Key('district-search-field'),
+                        controller: _searchController,
+                        onChanged: (_) => setState(() {}),
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          labelText: 'Search districts',
+                          hintText: 'Enter a district name',
+                          prefixIcon: const Icon(Icons.search, color: maroon),
+                          suffixIcon: _searchController.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear search',
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() {});
+                                  },
+                                  icon: const Icon(Icons.clear),
+                                ),
+                          filled: true,
+                          fillColor: AppColors.surface,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                      child: DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        key: const Key('district-province-filter'),
+                        initialValue: _selectedProvince,
+                        decoration: const InputDecoration(
+                          labelText: 'Filter by province',
+                          prefixIcon: Icon(Icons.map, color: maroon),
+                          filled: true,
+                          fillColor: AppColors.surface,
+                        ),
+                        items:
+                            [
+                                  allProvincesLabel,
+                                  ...NepalDistrictDirectory.provinces,
+                                ]
+                                .map(
+                                  (province) => DropdownMenuItem(
+                                    value: province,
+                                    child: Text(province),
+                                  ),
+                                )
+                                .toList(),
+                        onChanged: (province) {
+                          if (province == null) return;
+                          setState(() => _selectedProvince = province);
+                        },
+                      ),
+                    ),
+                    if (_controller?.isLoading == true)
+                      const LinearProgressIndicator(color: maroon),
+                  ],
+                ),
+              ),
+              _buildDistrictStream(),
+            ],
           ),
         ),
+        floatingActionButton: MediaQuery.viewInsetsOf(context).bottom > 0
+            ? null
+            : FloatingActionButton.extended(
+                onPressed: _controller?.isLoading == true
+                    ? null
+                    : () => _openDistrictForm(),
+                backgroundColor: maroon,
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.add),
+                label: const Text('Add District'),
+              ),
       ),
     );
   }

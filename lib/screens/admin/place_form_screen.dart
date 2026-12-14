@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../theme/showcase_theme.dart';
 
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 import '../../models/place_model.dart';
 import '../../services/place_data_validator.dart';
 import '../../services/place_service.dart';
+import 'admin_widgets.dart';
 
 class PlaceFormScreen extends StatefulWidget {
   const PlaceFormScreen({
@@ -126,172 +128,159 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
 
     return PopScope(
       canPop: !_saving,
-      child: Scaffold(
-        backgroundColor: cream,
-        appBar: AppBar(
-          backgroundColor: maroon,
-          foregroundColor: Colors.white,
-          title: Text(widget.isEditing ? 'Edit Place' : 'Add Place'),
-        ),
-        body: SafeArea(
-          child: Form(
-            key: _formKey,
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                const Text(
-                  'Place details',
-                  style: TextStyle(
-                    color: maroon,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  isLive
-                      ? 'Changes are saved to Firestore.'
-                      : 'Preview only: place data is not saved to Firestore.',
-                  style: const TextStyle(color: maroon),
-                ),
-                if (widget.isEditing && !selectedDistrictExists) ...[
-                  const SizedBox(height: 12),
+      child: ShowcaseTheme(
+        child: Scaffold(
+          backgroundColor: cream,
+          appBar: adminAppBar(widget.isEditing ? 'Edit Place' : 'Add Place'),
+          body: AdminPaper(
+            child: Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  Text('Place details', style: adminHeading(21)),
+                  const SizedBox(height: 8),
                   Text(
                     isLive
-                        ? 'This place needs review because its district is unavailable.'
-                        : 'This place has a missing or unsupported district. Choose a '
-                              'valid district before previewing changes.',
-                    key: const Key('place-legacy-district-warning'),
-                    style: const TextStyle(color: Colors.red),
+                        ? 'Changes are saved to Firestore.'
+                        : 'Preview only: place data is not saved to Firestore.',
+                    style: const TextStyle(color: maroon),
                   ),
-                ],
-                const SizedBox(height: 20),
-                TextFormField(
-                  key: const Key('place-name-field'),
-                  controller: _nameController,
-                  readOnly: identityLocked || _saving,
-                  maxLength: PlaceDataValidator.maxNameLength,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Place name'),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Place name is required.'
-                      : value.trim().length > PlaceDataValidator.maxNameLength
-                      ? 'Place name must be 120 characters or fewer.'
-                      : null,
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  key: const Key('place-category-field'),
-                  initialValue: _category,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: NepalDistrictDirectory.experienceCategories
-                      .map(
-                        (category) => DropdownMenuItem(
-                          value: category,
-                          child: Text(category),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: _saving ? null : (value) => _category = value,
-                  validator: (value) =>
-                      value == null ? 'Category is required.' : null,
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  key: const Key('place-district-field'),
-                  initialValue: _districtId,
-                  decoration: const InputDecoration(labelText: 'District'),
-                  items: widget.districts
-                      .where(_isCanonical)
-                      .map(
-                        (district) => DropdownMenuItem(
-                          value: district.id,
-                          child: Text(
-                            '${district.name} (${district.province})',
+                  if (widget.isEditing && !selectedDistrictExists) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      isLive
+                          ? 'This place needs review because its district is unavailable.'
+                          : 'This place has a missing or unsupported district. Choose a '
+                                'valid district before previewing changes.',
+                      key: const Key('place-legacy-district-warning'),
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  TextFormField(
+                    key: const Key('place-name-field'),
+                    controller: _nameController,
+                    readOnly: identityLocked || _saving,
+                    maxLength: PlaceDataValidator.maxNameLength,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'Place name'),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Place name is required.'
+                        : value.trim().length > PlaceDataValidator.maxNameLength
+                        ? 'Place name must be 120 characters or fewer.'
+                        : null,
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    key: const Key('place-category-field'),
+                    initialValue: _category,
+                    decoration: const InputDecoration(labelText: 'Category'),
+                    items: NepalDistrictDirectory.experienceCategories
+                        .map(
+                          (category) => DropdownMenuItem(
+                            value: category,
+                            child: Text(category),
                           ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: identityLocked || _saving
-                      ? null
-                      : (value) => setState(() => _districtId = value),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Select a district.'
-                      : null,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  key: const Key('place-image-url-field'),
-                  controller: _imageUrlController,
-                  enabled: !_saving,
-                  maxLength: PlaceDataValidator.maxImageUrlLength,
-                  keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(
-                    labelText: 'Image URL (optional, HTTPS)',
+                        )
+                        .toList(),
+                    onChanged: _saving ? null : (value) => _category = value,
+                    validator: (value) =>
+                        value == null ? 'Category is required.' : null,
                   ),
-                  validator: (value) {
-                    final url = value?.trim() ?? '';
-                    if (url.isEmpty) return null;
-                    final parsedUrl = Uri.tryParse(url);
-                    if (url.length > PlaceDataValidator.maxImageUrlLength ||
-                        parsedUrl == null ||
-                        parsedUrl.scheme != 'https' ||
-                        parsedUrl.host.isEmpty) {
-                      return 'Enter a valid HTTPS image URL.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  key: const Key('place-description-field'),
-                  controller: _descriptionController,
-                  enabled: !_saving,
-                  minLines: 3,
-                  maxLines: 5,
-                  maxLength: PlaceDataValidator.maxDescriptionLength,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Description',
-                    alignLabelWithHint: true,
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    key: const Key('place-district-field'),
+                    initialValue: _districtId,
+                    decoration: const InputDecoration(labelText: 'District'),
+                    items: widget.districts
+                        .where(_isCanonical)
+                        .map(
+                          (district) => DropdownMenuItem(
+                            value: district.id,
+                            child: Text(
+                              '${district.name} (${district.province})',
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: identityLocked || _saving
+                        ? null
+                        : (value) => setState(() => _districtId = value),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Select a district.'
+                        : null,
                   ),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Description is required.'
-                      : value.trim().length >
-                            PlaceDataValidator.maxDescriptionLength
-                      ? 'Description must be 2000 characters or fewer.'
-                      : null,
-                ),
-                const SizedBox(height: 20),
-                if (_saveError != null)
-                  Text(
-                    _saveError!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const Key('place-image-url-field'),
+                    controller: _imageUrlController,
+                    enabled: !_saving,
+                    maxLength: PlaceDataValidator.maxImageUrlLength,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      labelText: 'Image URL (optional, HTTPS)',
+                    ),
+                    validator: (value) {
+                      final url = value?.trim() ?? '';
+                      if (url.isEmpty) return null;
+                      final parsedUrl = Uri.tryParse(url);
+                      if (url.length > PlaceDataValidator.maxImageUrlLength ||
+                          parsedUrl == null ||
+                          parsedUrl.scheme != 'https' ||
+                          parsedUrl.host.isEmpty) {
+                        return 'Enter a valid HTTPS image URL.';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const Key('place-description-field'),
+                    controller: _descriptionController,
+                    enabled: !_saving,
+                    minLines: 3,
+                    maxLines: 5,
+                    maxLength: PlaceDataValidator.maxDescriptionLength,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Description',
+                      alignLabelWithHint: true,
+                    ),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Description is required.'
+                        : value.trim().length >
+                              PlaceDataValidator.maxDescriptionLength
+                        ? 'Description must be 2000 characters or fewer.'
+                        : null,
+                  ),
+                  const SizedBox(height: 20),
+                  if (_saveError != null)
+                    Text(
+                      _saveError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ElevatedButton(
+                    key: const Key('place-preview-button'),
+                    onPressed:
+                        _saving || (identityLocked && !selectedDistrictExists)
+                        ? null
+                        : _submit,
+                    style: AppTheme.primaryButton,
+                    child: Text(
+                      _saving
+                          ? 'Saving…'
+                          : isLive
+                          ? 'Save Place'
+                          : widget.isEditing
+                          ? 'Preview Place Changes'
+                          : 'Preview Place',
                     ),
                   ),
-                ElevatedButton(
-                  key: const Key('place-preview-button'),
-                  onPressed:
-                      _saving || (identityLocked && !selectedDistrictExists)
-                      ? null
-                      : _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: maroon,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  child: Text(
-                    _saving
-                        ? 'Saving…'
-                        : isLive
-                        ? 'Save Place'
-                        : widget.isEditing
-                        ? 'Preview Place Changes'
-                        : 'Preview Place',
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

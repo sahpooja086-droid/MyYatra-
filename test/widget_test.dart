@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:myyatra/screens/admin/admin_dashboard_screen.dart';
+import 'package:myyatra/models/place_model.dart';
 import 'package:myyatra/main.dart';
 import 'package:myyatra/models/district_model.dart';
 import 'package:myyatra/screens/auth/idle_timeout_gate.dart';
@@ -11,6 +13,89 @@ import 'package:myyatra/services/district_mutation_service.dart';
 import 'support/fake_district_mutation_service.dart';
 
 void main() {
+  testWidgets(
+    'admin Quick Stats shows real counts and retries a failed catalog',
+    (tester) async {
+      final districts = StreamController<List<DistrictModel>>();
+      final places = StreamController<List<PlaceModel>>();
+      addTearDown(districts.close);
+      addTearDown(places.close);
+      var placeAttempts = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminDashboardScreen(
+            onManageDistricts: () {},
+            onManagePlaces: () {},
+            onSignOut: () {},
+            watchDistricts: () => districts.stream,
+            watchPlaces: () => placeAttempts++ == 0
+                ? places.stream
+                : Stream.value(const <PlaceModel>[]),
+          ),
+        ),
+      );
+      expect(find.text('Quick Stats'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
+      expect(find.text('0'), findsNothing);
+      districts.add([_kaski()]);
+      places.addError(StateError('Offline'));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('Could not load'), findsOneWidget);
+      expect(find.text('0'), findsNothing);
+      await tester.tap(find.text('Retry places'));
+      await tester.pumpAndSettle();
+      expect(find.text('Could not load'), findsNothing);
+      expect(find.text('0'), findsOneWidget);
+    },
+  );
+
+  for (final authorized in [true, false]) {
+    testWidgets(
+      'explicit admin entry checks the claim before opening admin routes ($authorized)',
+      (tester) async {
+        final sessions = StreamController<bool>();
+        final decision = Completer<bool>();
+        addTearDown(sessions.close);
+        await tester.pumpWidget(
+          _app(
+            signedInChanges: sessions.stream,
+            checker: _FakeAuthorizationChecker(pendingResult: decision),
+          ),
+        );
+        sessions.add(false);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Administrator sign-in'));
+        await tester.pumpAndSettle();
+        expect(find.text('Sign in as administrator'), findsOneWidget);
+        sessions.add(true);
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Authorizing Access'), findsOneWidget);
+        expect(find.text('Manage Districts'), findsNothing);
+
+        decision.complete(authorized);
+        await tester.pumpAndSettle();
+        expect(find.text('Manage Districts'), findsNothing);
+        if (authorized) {
+          expect(find.text('Access Granted'), findsOneWidget);
+          await tester.tap(find.text('Continue to Dashboard'));
+          await tester.pumpAndSettle();
+          expect(find.text('Manage Districts'), findsOneWidget);
+          sessions.add(false);
+          await tester.pumpAndSettle();
+          expect(find.text('Administrator sign-in'), findsOneWidget);
+        } else {
+          expect(find.text('Access Denied'), findsOneWidget);
+          await tester.tap(find.text('Back to App'));
+          await tester.pumpAndSettle();
+          expect(find.text('Access Denied'), findsNothing);
+          expect(find.text('Manage Districts'), findsNothing);
+        }
+      },
+    );
+  }
+
   testWidgets('shows checking state while admin claim is being resolved', (
     tester,
   ) async {
