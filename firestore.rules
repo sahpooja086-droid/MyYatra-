@@ -531,7 +531,8 @@ service cloud.firestore {
       allow get, list: if isOwner(uid);
       allow create, update: if isOwner(uid)
         && request.resource.data.keys().hasOnly([
-          'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt'
+          'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt',
+          'interests', 'budget', 'distance', 'season'
         ])
         && request.resource.data.keys().hasAll([
           'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt'
@@ -545,6 +546,27 @@ service cloud.firestore {
         && request.resource.data.usualCompanions in [
           'Family', 'Friends', 'Others', 'Solo'
         ]
+        && (!('interests' in request.resource.data)
+          || (request.resource.data.interests is list
+            && request.resource.data.interests.size() <= 6
+            && request.resource.data.interests.hasOnly([
+              'Nature', 'Adventure', 'Culture', 'History', 'Food',
+              'Photography'
+            ])
+            && request.resource.data.interests.toSet().size()
+              == request.resource.data.interests.size()))
+        && (!('budget' in request.resource.data)
+          || (request.resource.data.budget is string
+            && request.resource.data.budget.size() > 0
+            && request.resource.data.budget.size() <= 60))
+        && (!('distance' in request.resource.data)
+          || request.resource.data.distance in [
+            'Nearby', 'Medium distance', 'Long distance'
+          ])
+        && (!('season' in request.resource.data)
+          || request.resource.data.season in [
+            'Spring', 'Summer', 'Autumn', 'Winter'
+          ])
         && request.resource.data.updatedAt is timestamp;
       allow delete: if false;
     }

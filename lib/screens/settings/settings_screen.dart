@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/auth_widgets.dart';
 import 'data_use_screen.dart';
+import 'preferences_screen.dart';
 import 'travel_habits_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -36,6 +37,27 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
             ],
+            Card(
+              color: Colors.white,
+              child: ListTile(
+                leading: const Icon(
+                  Icons.tune_rounded,
+                  color: AuthPalette.maroon,
+                ),
+                title: const Text('Preferences'),
+                subtitle: const Text(
+                  'View your saved interests, habits, budget, distance, and '
+                  'season.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PreferencesScreen(),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             Card(
               color: Colors.white,
               child: ListTile(
