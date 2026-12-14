@@ -61,12 +61,17 @@ const FirebaseOptions _emulatorFirebaseOptions = FirebaseOptions(
 );
 
 Future<void> main() async {
+  final isAndroidDebug =
+      kDebugMode && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  // A normal Android debug run talks to the real Firebase project unless the
+  // developer explicitly opts into the local emulators. Requiring a
+  // --dart-define used to leave the launcher stuck on a setup screen.
+  final useCloudFirebase =
+      _useCloudFirebase || (isAndroidDebug && !_enableEmulatorDistrictCrud);
+
   if (_useCloudFirebase) {
     final error = cloudDebugConfigurationError(
-      isAndroidDebug:
-          kDebugMode &&
-          !kIsWeb &&
-          defaultTargetPlatform == TargetPlatform.android,
+      isAndroidDebug: isAndroidDebug,
       districtEmulator: _enableEmulatorDistrictCrud,
       placeEmulator: _enableEmulatorPlaceCrud,
       emulatorHostSpecified: const bool.hasEnvironment(
@@ -97,7 +102,7 @@ Future<void> main() async {
       !kIsWeb &&
       defaultTargetPlatform == TargetPlatform.android &&
       !_enableEmulatorDistrictCrud &&
-      !_useCloudFirebase) {
+      !useCloudFirebase) {
     _showEmulatorStartupProblem(
       'Add --dart-define=MYYATRA_ENABLE_EMULATOR_DISTRICT_CRUD=true to the '
       'Android Studio run configuration for local testing, or use '
@@ -189,7 +194,7 @@ Future<void> main() async {
     districtMutationService = districtService;
   } else {
     final options = DefaultFirebaseOptions.currentPlatform;
-    if (_useCloudFirebase && options.projectId != _cloudDebugProjectId) {
+    if (useCloudFirebase && options.projectId != _cloudDebugProjectId) {
       throw StateError(
         'Cloud debug mode requires Firebase project $_cloudDebugProjectId.',
       );
@@ -211,7 +216,7 @@ Future<void> main() async {
         firestore: firestore,
       );
     }
-    if (_useCloudFirebase) {
+    if (useCloudFirebase) {
       if (firebaseApp.options.projectId != _cloudDebugProjectId) {
         throw StateError(
           'The Android Firebase app does not match $_cloudDebugProjectId.',

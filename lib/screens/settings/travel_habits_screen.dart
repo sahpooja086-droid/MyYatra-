@@ -26,6 +26,30 @@ const List<String> usualCompanionsOptions = [
   'Solo',
 ];
 
+const List<String> travelInterestOptions = [
+  'Nature',
+  'Adventure',
+  'Culture',
+  'History',
+  'Food',
+  'Photography',
+];
+
+const List<String> travelBudgetOptions = ['Budget', 'Moderate', 'Luxury'];
+
+const List<String> travelDistanceOptions = [
+  'Nearby',
+  'Medium distance',
+  'Long distance',
+];
+
+const List<String> travelSeasonOptions = [
+  'Spring',
+  'Summer',
+  'Autumn',
+  'Winter',
+];
+
 class TravelHabitsScreen extends StatefulWidget {
   const TravelHabitsScreen({super.key, this.service});
 
@@ -44,6 +68,10 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
   String? _frequency;
   String? _style;
   String? _companions;
+  final Set<String> _interests = {};
+  String? _budget;
+  String? _distance;
+  String? _season;
 
   @override
   void initState() {
@@ -59,6 +87,12 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
         _frequency = habits?.travelFrequency;
         _style = habits?.travelStyle;
         _companions = habits?.usualCompanions;
+        _interests
+          ..clear()
+          ..addAll(habits?.interests ?? const []);
+        _budget = habits?.budget;
+        _distance = habits?.distance;
+        _season = habits?.season;
         _isLoading = false;
       });
     } catch (error) {
@@ -82,6 +116,10 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
           travelFrequency: _frequency!,
           travelStyle: _style!,
           usualCompanions: _companions!,
+          interests: _interests.toList(growable: false),
+          budget: _budget,
+          distance: _distance,
+          season: _season,
         ),
       );
       if (!mounted) return;
@@ -106,10 +144,7 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AppSectionScaffold(
-      title: 'Travel habits',
-      body: _buildBody(),
-    );
+    return AppSectionScaffold(title: 'Travel habits', body: _buildBody());
   }
 
   Widget _buildBody() {
@@ -129,7 +164,20 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
           style: TextStyle(color: AuthPalette.mutedText, fontSize: 15),
         ),
         const SizedBox(height: 18),
+        _MultiChoiceSection(
+          key: const ValueKey('interests-section'),
+          title: 'Interests',
+          options: travelInterestOptions,
+          selected: _interests,
+          onToggled: (value) => setState(() {
+            if (!_interests.remove(value)) {
+              _interests.add(value);
+            }
+          }),
+        ),
+        const SizedBox(height: 14),
         _HabitSection(
+          key: const ValueKey('frequency-section'),
           title: 'Travel Frequency',
           options: travelFrequencyOptions,
           selected: _frequency,
@@ -137,6 +185,7 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
         ),
         const SizedBox(height: 14),
         _HabitSection(
+          key: const ValueKey('style-section'),
           title: 'Travel Style',
           options: travelStyleOptions,
           selected: _style,
@@ -144,10 +193,35 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
         ),
         const SizedBox(height: 14),
         _HabitSection(
+          key: const ValueKey('companions-section'),
           title: 'Usual Companions',
           options: usualCompanionsOptions,
           selected: _companions,
           onSelected: (value) => setState(() => _companions = value),
+        ),
+        const SizedBox(height: 14),
+        _HabitSection(
+          key: const ValueKey('budget-section'),
+          title: 'Budget',
+          options: travelBudgetOptions,
+          selected: _budget,
+          onSelected: (value) => setState(() => _budget = value),
+        ),
+        const SizedBox(height: 14),
+        _HabitSection(
+          key: const ValueKey('distance-section'),
+          title: 'Distance',
+          options: travelDistanceOptions,
+          selected: _distance,
+          onSelected: (value) => setState(() => _distance = value),
+        ),
+        const SizedBox(height: 14),
+        _HabitSection(
+          key: const ValueKey('season-section'),
+          title: 'Season',
+          options: travelSeasonOptions,
+          selected: _season,
+          onSelected: (value) => setState(() => _season = value),
         ),
         const SizedBox(height: 24),
         AuthPrimaryButton(
@@ -162,6 +236,7 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
 
 class _HabitSection extends StatelessWidget {
   const _HabitSection({
+    super.key,
     required this.title,
     required this.options,
     required this.selected,
@@ -203,6 +278,64 @@ class _HabitSection extends StatelessWidget {
                     selectedColor: AuthPalette.maroon,
                     labelStyle: TextStyle(
                       color: selected == option
+                          ? Colors.white
+                          : AuthPalette.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MultiChoiceSection extends StatelessWidget {
+  const _MultiChoiceSection({
+    super.key,
+    required this.title,
+    required this.options,
+    required this.selected,
+    required this.onToggled,
+  });
+
+  final String title;
+  final List<String> options;
+  final Set<String> selected;
+  final ValueChanged<String> onToggled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AuthPalette.ink,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final option in options)
+                  FilterChip(
+                    label: Text(option),
+                    selected: selected.contains(option),
+                    onSelected: (_) => onToggled(option),
+                    selectedColor: AuthPalette.maroon,
+                    labelStyle: TextStyle(
+                      color: selected.contains(option)
                           ? Colors.white
                           : AuthPalette.ink,
                       fontWeight: FontWeight.w600,
