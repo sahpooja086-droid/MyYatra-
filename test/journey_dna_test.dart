@@ -9,7 +9,7 @@ import 'package:myyatra/models/place_model.dart';
 import 'package:myyatra/models/visit_model.dart';
 import 'package:myyatra/screens/dashboard/dashboard_screen.dart';
 import 'package:myyatra/screens/dashboard/journey_dna_screen.dart';
-import 'package:myyatra/theme/app_theme.dart';
+import 'package:myyatra/widgets/showcase_widgets.dart';
 import 'package:myyatra/services/journey_dna_service.dart';
 
 void main() {
@@ -575,6 +575,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('Journey DNA unavailable'), findsOneWidget);
+    expect(find.byType(ShowcaseCategoryIcon), findsNothing);
+    expect(find.text('Your travel insight'), findsNothing);
+    expect(find.byType(ShowcaseHimalayanArtwork), findsOneWidget);
     expect(find.text('Nature Explorer'), findsNothing);
     expect(store.writeAttempts, 0);
   });
@@ -641,10 +644,21 @@ void main() {
     expect(find.text('Food Explorer'), findsOneWidget);
     expect(find.text('Based on your preferences only.'), findsOneWidget);
     final food = find.byKey(const ValueKey('journey-score-Food'));
-    final card = tester.widget<Container>(food);
-    final decoration = card.decoration! as BoxDecoration;
-    expect(decoration.color, AppColors.rose);
-    expect((decoration.border! as Border).top.color, AppColors.maroon);
+    expect(tester.widget(food), isA<ShowcaseCard>());
+    expect(find.byType(ShowcaseCategoryIcon), findsNWidgets(6));
+    expect(
+      find.text('Food is your highest-scoring travel experience.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Food contributed 3 pts to your Journey DNA.'),
+      findsOneWidget,
+    );
+    expect(find.byType(ShowcaseHimalayanArtwork), findsOneWidget);
+    expect(
+      find.descendant(of: food, matching: find.text('Leading category')),
+      findsOneWidget,
+    );
     expect(
       find.descendant(of: food, matching: find.text('3 pts')),
       findsOneWidget,
@@ -657,7 +671,7 @@ void main() {
             .dx,
       ),
     );
-    expect(find.text('History'), findsOneWidget);
+    expect(find.text('Heritage'), findsOneWidget);
     expect(find.text('Spiritual'), findsOneWidget);
   });
 
