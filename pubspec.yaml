@@ -71,6 +71,18 @@ flutter:
     - assets/images/dashboard_himalaya.jpg
     - assets/maps/nepal_district_boundaries.json
     - assets/maps/LICENSE.nepal-geojson
+    - assets/showcase/himalayan-temple.png
+    - assets/showcase/fonts/PlayfairDisplay-OFL.txt
+    - assets/showcase/fonts/Poppins-OFL.txt
+  fonts:
+    - family: Showcase Playfair Display
+      fonts:
+        - asset: assets/showcase/fonts/PlayfairDisplay.ttf
+    - family: Showcase Poppins
+      fonts:
+        - asset: assets/showcase/fonts/Poppins-Regular.ttf
+        - asset: assets/showcase/fonts/Poppins-SemiBold.ttf
+          weight: 600
 
 
 
