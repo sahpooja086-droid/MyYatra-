@@ -8,10 +8,12 @@ import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 import '../../models/journey_dna.dart';
 import '../../models/place_model.dart';
+import '../../models/recommendation_filters.dart';
 import '../../services/journey_dna_service.dart';
 import '../../models/visit_model.dart';
 import '../../widgets/myyatra_logo.dart';
 import '../auth/register_screen.dart' show showPrivacyPolicy;
+import '../recommendations/recommendations_screen.dart';
 import 'dashboard_sections.dart';
 import 'journey_dna_screen.dart';
 
@@ -24,6 +26,8 @@ class DashboardScreen extends StatefulWidget {
     this.watchVisited,
     this.watchDistricts,
     this.watchRecommendations,
+    this.watchRankedRecommendations,
+    this.loadRecommendationPreferences,
     this.watchJourneyVisits,
     this.watchJourneyPlaces,
     this.journeyDnaStore,
@@ -41,6 +45,8 @@ class DashboardScreen extends StatefulWidget {
   final Stream<Set<String>> Function()? watchVisited;
   final Stream<List<DistrictModel>> Function()? watchDistricts;
   final Stream<Set<String>> Function()? watchRecommendations;
+  final WatchRankedRecommendations? watchRankedRecommendations;
+  final LoadRecommendationPreferences? loadRecommendationPreferences;
   final Stream<List<VisitModel>> Function()? watchJourneyVisits;
   final Stream<List<PlaceModel>> Function()? watchJourneyPlaces;
   final JourneyDnaStore? journeyDnaStore;
@@ -175,8 +181,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
     switch (index) {
       case 0:
         _explore();
-      case 1 when _recommendations != null:
-        _explore();
+      case 1:
+        Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => RecommendationsScreen(
+              watchRanked:
+                  widget.watchRankedRecommendations ??
+                  (widget.watchRecommendations != null &&
+                          widget.watchDistricts != null
+                      ? _watchCatalogRecommendations
+                      : null),
+              loadPreferences: widget.loadRecommendationPreferences,
+              onOpenDistrict: widget.onOpenDistrict,
+            ),
+          ),
+        );
       case 2:
         Navigator.of(context).push<void>(
           MaterialPageRoute(
@@ -188,6 +207,62 @@ class _DashboardScreenState extends State<DashboardScreen> {
       default:
         _message(_features[index].$1);
     }
+  }
+
+  /// Older providers supply ordered district IDs without trip metadata.
+  Stream<List<RankedRecommendation>> _watchCatalogRecommendations() {
+    final rankings = widget.watchRecommendations!();
+    final catalog = widget.watchDistricts!();
+    return Stream.multi((output) {
+      Set<String>? ids;
+      Map<String, DistrictModel>? districts;
+      var completed = 0;
+      void emit() {
+        final ordered = ids;
+        final records = districts;
+        if (ordered == null || records == null) return;
+        output.add([
+          for (final id in ordered)
+            if (records[id] case final district?)
+              RankedRecommendation(district: district),
+        ]);
+      }
+
+      void finish() {
+        if (++completed == 2) output.close();
+      }
+
+      final rankedSubscription = rankings.listen(
+        (value) {
+          ids = value;
+          emit();
+        },
+        onError: output.addError,
+        onDone: () {
+          ids ??= const {};
+          emit();
+          finish();
+        },
+      );
+      final districtSubscription = catalog.listen(
+        (value) {
+          districts = {for (final district in value) district.id: district};
+          emit();
+        },
+        onError: output.addError,
+        onDone: () {
+          districts ??= const {};
+          emit();
+          finish();
+        },
+      );
+      output.onCancel = () async {
+        await Future.wait([
+          rankedSubscription.cancel(),
+          districtSubscription.cancel(),
+        ]);
+      };
+    });
   }
 
   void _directory() {

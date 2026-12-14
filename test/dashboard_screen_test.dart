@@ -10,6 +10,50 @@ import 'package:myyatra/widgets/myyatra_logo.dart';
 
 void main() {
   testWidgets(
+    'Recommendations joins the received ID order and opens districts',
+    (tester) async {
+      final kaski = DistrictModel(
+        id: 'kaski',
+        name: 'Kaski',
+        province: 'Gandaki',
+        description: '',
+        experienceTypes: const ['Nature'],
+      );
+      final mustang = DistrictModel(
+        id: 'mustang',
+        name: 'Mustang',
+        province: 'Gandaki',
+        description: '',
+        experienceTypes: const ['Nature'],
+      );
+      DistrictModel? opened;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            onSignOut: () {},
+            watchDistricts: () => Stream.value([kaski, mustang]),
+            watchRecommendations: () =>
+                Stream.value({'mustang', 'absent', 'kaski'}),
+            onOpenDistrict: (district) => opened = district,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final entry = find.text('AI Recommendations');
+      await tester.ensureVisible(entry);
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(find.text('Recommendations'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Mustang')).dy,
+        lessThan(tester.getTopLeft(find.text('Kaski')).dy),
+      );
+      await tester.tap(find.text('Kaski'));
+      expect(opened, same(kaski));
+    },
+  );
+
+  testWidgets(
     'uses profile name, falls back to Auth, and shows live statistics',
     (tester) async {
       final names = StreamController<String?>();
@@ -161,8 +205,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('AI Recommendations'));
       await tester.pumpAndSettle();
-      expect(find.text('Coming Soon'), findsOneWidget);
-      await tester.tap(find.text('Close'));
+      expect(
+        find.text('Personalized recommendations are not available yet.'),
+        findsOneWidget,
+      );
+      await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Notifications'));
       await tester.pumpAndSettle();

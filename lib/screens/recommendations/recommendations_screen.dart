@@ -1,0 +1,505 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../data/nepal_district_directory.dart';
+import '../../models/district_model.dart';
+import '../../models/recommendation_filters.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/showcase_theme.dart';
+import '../../widgets/showcase_widgets.dart';
+
+class RecommendationsScreen extends StatefulWidget {
+  const RecommendationsScreen({
+    super.key,
+    this.watchRanked,
+    this.loadPreferences,
+    this.onOpenDistrict,
+  });
+
+  final WatchRankedRecommendations? watchRanked;
+  final LoadRecommendationPreferences? loadPreferences;
+  final ValueChanged<DistrictModel>? onOpenDistrict;
+
+  @override
+  State<RecommendationsScreen> createState() => _RecommendationsScreenState();
+}
+
+class _RecommendationsScreenState extends State<RecommendationsScreen> {
+  static const _empty = RecommendationFilters();
+  RecommendationFilters _saved = _empty;
+  RecommendationFilters _filters = _empty;
+  late Future<void> _preferences;
+  late Stream<List<RankedRecommendation>>? _recommendations;
+  bool _preferenceError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _preferences = _loadPreferences();
+    _recommendations = _watch();
+  }
+
+  Stream<List<RankedRecommendation>>? _watch() {
+    try {
+      return widget.watchRanked?.call();
+    } catch (error, stack) {
+      return Stream.error(error, stack);
+    }
+  }
+
+  Future<void> _loadPreferences() async {
+    _preferenceError = false;
+    try {
+      final saved = await widget.loadPreferences?.call() ?? _empty;
+      if (!mounted) return;
+      final validOrigin =
+          saved.originDistrictId != null &&
+          NepalDistrictDirectory.byId(saved.originDistrictId!) != null;
+      _saved = RecommendationFilters(
+        budget: saved.budget.isValid ? saved.budget : _empty.budget,
+        distance: validOrigin ? saved.distance : null,
+        originDistrictId: validOrigin ? saved.originDistrictId : null,
+        season: saved.season,
+        experience: ShowcaseCategory.fromCatalogKey(saved.experience ?? '')
+            ?.catalogKey,
+      );
+      _filters = _saved;
+    } catch (_) {
+      if (mounted) _preferenceError = true;
+    }
+  }
+
+  Future<void> _openFilters() async {
+    final filters = await showModalBottomSheet<RecommendationFilters>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      showDragHandle: true,
+      builder: (_) => _FilterSheet(initial: _filters, saved: _saved),
+    );
+    if (mounted && filters != null) setState(() => _filters = filters);
+  }
+
+  @override
+  Widget build(BuildContext context) => ShowcaseTheme(
+    child: FutureBuilder<void>(
+      future: _preferences,
+      builder: (context, preferences) {
+        final ready = preferences.connectionState == ConnectionState.done;
+        return Scaffold(
+          backgroundColor: AppColors.cream,
+          appBar: AppBar(
+            title: const Text('Recommendations'),
+            titleTextStyle: _heading(22),
+            backgroundColor: AppColors.cream,
+            foregroundColor: AppColors.maroon,
+            actions: [
+              IconButton(
+                tooltip: 'Filter recommendations',
+                onPressed: ready ? _openFilters : null,
+                icon: const Icon(Icons.filter_alt_outlined),
+              ),
+            ],
+          ),
+          body: ShowcasePaper(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                AppColors.cream,
+                ShowcaseColors.paperGradient.colors.last,
+              ],
+            ),
+            child: SafeArea(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: Column(
+                    children: [
+                      if (ready) _categories(),
+                      if (ready && _preferenceError)
+                        Padding(
+                          padding: const EdgeInsets.all(AppSpace.compact),
+                          child: Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              const Text(
+                                'Saved preferences could not be loaded.',
+                              ),
+                              TextButton(
+                                onPressed: () => setState(
+                                  () => _preferences = _loadPreferences(),
+                                ),
+                                child: const Text('Retry preferences'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Expanded(
+                        child: ready
+                            ? _results()
+                            : const Center(child: CircularProgressIndicator()),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+
+  Widget _categories() => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+    child: Row(
+      children: [
+        for (final category in <ShowcaseCategory?>[
+          null,
+          ...ShowcaseCategory.values,
+        ])
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpace.compact),
+            child: ShowcaseFilterChip(
+              label: category?.label ?? 'All',
+              selected: _filters.experience == category?.catalogKey,
+              category: category,
+              onSelected: (selected) => setState(() {
+                _filters = _filters.withExperience(
+                  selected ? category?.catalogKey : null,
+                );
+              }),
+              selectedColor: AppColors.maroon,
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _results() {
+    if (_recommendations == null) {
+      return _list(
+        notice: const Text(
+          'Personalized recommendations are not available yet.',
+        ),
+      );
+    }
+    return StreamBuilder<List<RankedRecommendation>>(
+      stream: _recommendations,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _list(
+            notice: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Recommendations could not be loaded.'),
+                TextButton(
+                  onPressed: () => setState(() => _recommendations = _watch()),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final ranked = snapshot.data ?? const [];
+        final matches = ranked.where(_filters.matches).toList(growable: false);
+        if (matches.isEmpty) {
+          return _list(
+            notice: Text(
+              ranked.isEmpty ? 'There are no recommendations to show yet.' : 'No recommendations match your filters. Try a wider budget or clear a filter.',
+            ),
+          );
+        }
+        return _list(items: matches);
+      },
+    );
+  }
+
+  Widget _list({Widget? notice, List<RankedRecommendation> items = const []}) =>
+      CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.all(AppSpace.gutter),
+            sliver: SliverList.builder(
+              itemCount: notice != null ? 1 : items.length,
+              itemBuilder: (context, index) {
+                if (notice != null) return ShowcaseCard(child: notice);
+                final item = items[index];
+                final district = item.district;
+                final detail = widget.onOpenDistrict;
+                final labels = district.experienceTypes
+                    .map((key) => ShowcaseCategory.fromCatalogKey(key)?.label)
+                    .whereType<String>();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.compact),
+                  child: ShowcaseCard(
+                    key: ValueKey(district.id),
+                    onTap: detail == null ? null : () => detail(district),
+                    padding: const EdgeInsets.all(AppSpace.gap),
+                    child: Row(
+                      children: [
+                        ShowcaseThumbnail(imageUrl: item.imageUrl),
+                        const SizedBox(width: AppSpace.gap),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(district.name, style: _heading(19)),
+                              Text(district.province),
+                              if (labels.isNotEmpty)
+                                Text(
+                                  labels.join(' · '),
+                                  style: const TextStyle(
+                                    color: AppColors.mutedText,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (detail != null)
+                          const Icon(
+                            Icons.chevron_right,
+                            color: AppColors.maroon,
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: ShowcaseHimalayanArtwork(height: 94),
+            ),
+          ),
+        ],
+      );
+}
+
+TextStyle _heading(double size) =>
+    ShowcaseTheme.heading(size: size).copyWith(color: AppColors.maroon);
+
+class _FilterSheet extends StatefulWidget {
+  const _FilterSheet({required this.initial, required this.saved});
+  final RecommendationFilters initial;
+  final RecommendationFilters saved;
+
+  @override
+  State<_FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<_FilterSheet> {
+  final _form = GlobalKey<FormState>();
+  final _minimum = TextEditingController();
+  final _maximum = TextEditingController();
+  late RecommendationFilters _draft;
+
+  @override
+  void initState() {
+    super.initState();
+    _load(widget.initial);
+  }
+
+  void _load(RecommendationFilters filters) {
+    _draft = filters;
+    _minimum.text = filters.budget.minimumNpr?.toString() ?? '';
+    _maximum.text = filters.budget.maximumNpr?.toString() ?? '';
+  }
+
+  @override
+  void dispose() {
+    _minimum.dispose();
+    _maximum.dispose();
+    super.dispose();
+  }
+
+  int? _amount(String value) => int.tryParse(value.trim());
+
+  String? _validateAmount(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+    final amount = _amount(text);
+    return amount == null || amount < 0
+        ? 'Enter a nonnegative whole amount.'
+        : null;
+  }
+
+  void _apply() {
+    if (!_form.currentState!.validate()) return;
+    Navigator.pop(
+      context,
+      RecommendationFilters(
+        budget: RecommendationBudget(
+          minimumNpr: _amount(_minimum.text),
+          maximumNpr: _amount(_maximum.text),
+        ),
+        distance: _draft.distance,
+        originDistrictId: _draft.originDistrictId,
+        season: _draft.season,
+        experience: _draft.experience,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ShowcaseTheme(
+    child: Form(
+      key: _form,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          MediaQuery.viewInsetsOf(context).bottom + 24,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Filter recommendations', style: _heading(24)),
+                const SizedBox(height: AppSpace.gutter),
+                Text('Budget (NPR)', style: _heading(17)),
+                const SizedBox(height: AppSpace.compact),
+                TextFormField(
+                  controller: _minimum,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Minimum budget',
+                  ),
+                  validator: _validateAmount,
+                ),
+                const SizedBox(height: AppSpace.compact),
+                TextFormField(
+                  controller: _maximum,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Maximum budget',
+                  ),
+                  validator: (value) {
+                    final invalid = _validateAmount(value);
+                    if (invalid != null) return invalid;
+                    final min = _amount(_minimum.text);
+                    final max = _amount(_maximum.text);
+                    return min != null && max != null && max < min
+                        ? 'Maximum must be at least the minimum.'
+                        : null;
+                  },
+                ),
+                const SizedBox(height: AppSpace.gutter),
+                Text('Distance', style: _heading(17)),
+                _choices(
+                  selected: _draft.distance,
+                  options: RecommendationDistance.values,
+                  anyLabel: 'Any distance',
+                  onSelect: (distance) => setState(
+                    () => _draft = RecommendationFilters(
+                      distance: distance,
+                      originDistrictId: _draft.originDistrictId,
+                      season: _draft.season,
+                      experience: _draft.experience,
+                    ),
+                  ),
+                ),
+                if (_draft.distance != null)
+                  DropdownButtonFormField<String>(
+                    key: ValueKey(_draft.originDistrictId),
+                    initialValue: _draft.originDistrictId,
+                    isExpanded: true,
+                    menuMaxHeight: 320,
+                    decoration: const InputDecoration(
+                      labelText: 'Starting district',
+                    ),
+                    items: [
+                      for (final district in NepalDistrictDirectory.districts)
+                        DropdownMenuItem(
+                          value: district.id,
+                          child: Text(district.name),
+                        ),
+                    ],
+                    validator: (value) =>
+                        value == null ? 'Choose a starting district.' : null,
+                    onChanged: (origin) => setState(
+                      () => _draft = RecommendationFilters(
+                        distance: _draft.distance,
+                        originDistrictId: origin,
+                        season: _draft.season,
+                        experience: _draft.experience,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: AppSpace.gutter),
+                Text('Season', style: _heading(17)),
+                _choices(
+                  selected: _draft.season,
+                  options: RecommendationSeason.values,
+                  anyLabel: 'Any season',
+                  onSelect: (season) => setState(
+                    () => _draft = RecommendationFilters(
+                      distance: _draft.distance,
+                      originDistrictId: _draft.originDistrictId,
+                      season: season,
+                      experience: _draft.experience,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpace.gutter),
+                ElevatedButton(
+                  style: AppTheme.primaryButton,
+                  onPressed: _apply,
+                  child: const Text('Apply Filters'),
+                ),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, widget.saved),
+                      child: const Text('Reset to saved preferences'),
+                    ),
+                    TextButton(
+                      onPressed: () =>
+                          Navigator.pop(context, const RecommendationFilters()),
+                      child: const Text('Clear All'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _choices<T extends Enum>({
+    required T? selected,
+    required List<T> options,
+    required String anyLabel,
+    required ValueChanged<T?> onSelect,
+  }) => Wrap(
+    spacing: AppSpace.compact,
+    children: [
+      for (final option in <T?>[null, ...options])
+        ShowcaseFilterChip(
+          label: option == null
+              ? anyLabel
+              : '${option.name[0].toUpperCase()}${option.name.substring(1)}',
+          selected: selected == option,
+          selectedColor: AppColors.maroon,
+          onSelected: (_) => onSelect(option),
+        ),
+    ],
+  );
+}
