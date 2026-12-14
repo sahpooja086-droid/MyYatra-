@@ -44,6 +44,31 @@ final _places = [
 ];
 
 void main() {
+  testWidgets('category chips compose with Place search', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlaceManagementScreen(
+          initialDistricts: [_kathmandu, _pokharaDistrict],
+          initialPlaces: _places,
+          isAdministrator: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final category = find.widgetWithText(ChoiceChip, _places.first.category);
+    await tester.ensureVisible(category);
+    await tester.tap(category);
+    await tester.pumpAndSettle();
+    expect(find.text(_places.first.name), findsOneWidget);
+    expect(find.text(_places.last.name), findsNothing);
+    await tester.enterText(
+      find.byKey(const Key('place-search-field')),
+      'no-match',
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('place-empty-state')), findsOneWidget);
+  });
+
   testWidgets(
     'emulator form saves and edits with snapshot updates, then confirms deletion',
     (tester) async {
