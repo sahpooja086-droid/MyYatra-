@@ -32,6 +32,7 @@ import '../visits/district_map_screen.dart';
 import '../visits/visits_screen.dart';
 import 'dashboard_sections.dart';
 import 'journey_dna_screen.dart';
+import 'paper_dashboard.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -303,6 +304,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         );
       case 4:
         setState(() => _tab = 3);
+      case 5:
+        setState(() => _tab = 5);
       case 6:
         _push((_) => VisitsScreen(service: _personalTravel()));
       case 7:
@@ -470,7 +473,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ListTile(
         leading: const Icon(Icons.bookmark_border),
         title: const Text('Favourites'),
-        onTap: () => action(() => _message('Favourites')),
+        onTap: () => action(() => _openFeature(5)),
       ),
       ListTile(
         leading: const Icon(Icons.settings_outlined),
@@ -528,19 +531,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _statistics(AsyncSnapshot<Set<String>> visits, {VoidCallback? onTap}) {
+  void _retryVisits() {
+    if (widget.watchJourneyVisits == null) {
+      _journeyDna.retry();
+    } else {
+      setState(() => _visits = widget.watchVisited!.call());
+    }
+  }
+
+  Widget _statistics(AsyncSnapshot<Set<String>> visits) {
     return TravelStatisticsCard(
       visits: visits,
-      onTap: onTap,
-      onRetry: widget.watchVisited == null
-          ? null
-          : () {
-              if (widget.watchJourneyVisits == null) {
-                _journeyDna.retry();
-              } else {
-                setState(() => _visits = widget.watchVisited!.call());
-              }
-            },
+      onRetry: widget.watchVisited == null ? null : _retryVisits,
     );
   }
 
@@ -551,49 +553,57 @@ class _DashboardScreenState extends State<DashboardScreen> {
   ) {
     return ListView(
       key: const PageStorageKey('dashboard-home'),
-      padding: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.only(bottom: 16),
       children: [
-        DashboardHero(
+        PaperDashboardHeader(
           name: name,
-          loadingName: loadingName,
-          statistics: _statistics(
-            visits,
-            onTap: () => setState(() => _tab = 2),
-          ),
-          onNotification: () =>
+          loading: loadingName,
+          onNotifications: () =>
               _message('Notifications', 'No notifications to show.'),
-          onProfile: () => setState(() => _tab = 4),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.gutter,
-            AppSpace.gap,
-            AppSpace.gutter,
-            0,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DashboardSectionHeading(
-                title: 'Explore MyYatra',
-                onSeeAll: _directory,
+              PaperJourneyCard(
+                visits: visits,
+                total: NepalDistrictDirectory.districts.length,
+                count:
+                    visits.data
+                        ?.where((id) => NepalDistrictDirectory.byId(id) != null)
+                        .length ??
+                    0,
+                onTap: () => setState(() => _tab = 2),
               ),
+              if (visits.hasError && widget.watchVisited != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _retryVisits,
+                    child: const Text('Retry'),
+                  ),
+                ),
+              const SizedBox(height: 12),
               ListenableBuilder(
                 listenable: _journeyDna,
-                builder: (context, child) {
-                  final type = _journeyDna.travelerType;
-                  return DashboardFeatureGrid(
-                    features: [
-                      for (final (index, feature) in _features.indexed)
-                        if (index == 2 && type != null)
-                          (feature.$1, type, feature.$3, feature.$4)
-                        else
-                          feature,
-                    ],
-                    onSelected: _openFeature,
-                  );
-                },
+                builder: (context, child) => PaperTravelStyleCard(
+                  travelerType: _journeyDna.travelerType,
+                  result: _journeyDna.result,
+                  hasError: _journeyDna.hasError,
+                  onTap: () => _openFeature(2),
+                  key: const Key('dashboard-travel-style'),
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+              PaperExploreSection(
+                onBegin: _explore,
+                onRecommendations: () => _openFeature(1),
+                onDistricts: _explore,
+                onPlan: () => _openFeature(4),
+                onSaved: () => _openFeature(5),
+                onSeeAll: _directory,
+              ),
             ],
           ),
         ),
@@ -627,9 +637,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               if (!didPop && _tab > 1) setState(() => _tab = 0);
             },
             child: Scaffold(
-              backgroundColor: AppColors.cream,
+              backgroundColor: dashboardPaper,
               drawer: Drawer(
-                backgroundColor: AppColors.cream,
+                backgroundColor: dashboardPaper,
                 child: SafeArea(
                   child: ListView(
                     children: [
@@ -716,16 +726,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                       ],
                     ),
+                    const Center(
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.bookmark_outline,
+                          color: AppColors.maroon,
+                        ),
+                        title: Text('Saved Places'),
+                        subtitle: Text('Saved places are not available yet.'),
+                      ),
+                    ),
                   ],
                 ),
               ),
               bottomNavigationBar: DashboardNavigation(
-                selected: _tab,
+                selected: switch (_tab) {
+                  1 => 1,
+                  3 => 2,
+                  5 => 3,
+                  4 => 4,
+                  _ => 0,
+                },
                 onSelected: (index) {
                   if (index == 1) {
                     _explore();
                   } else {
-                    setState(() => _tab = index);
+                    const tabs = [0, 1, 3, 5, 4];
+                    setState(() => _tab = tabs[index]);
                   }
                 },
               ),

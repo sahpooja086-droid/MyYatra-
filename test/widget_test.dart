@@ -252,7 +252,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome Back!'), findsOneWidget);
+    expect(find.text('Your Travel Journey'), findsOneWidget);
     expect(find.text('Admin Dashboard'), findsNothing);
     expect(find.text('Manage Places'), findsNothing);
     expect(find.text('Manage Districts'), findsNothing);
@@ -274,8 +274,8 @@ void main() {
       _app(signedInChanges: Stream<bool>.value(true), checker: checker),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Welcome Back!'), findsOneWidget);
-    await tester.tap(find.byTooltip('Open profile'));
+    expect(find.text('Your Travel Journey'), findsOneWidget);
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Refresh authorization'));
     await tester.tap(find.text('Refresh authorization'));
@@ -315,8 +315,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome Back!'), findsOneWidget);
-    await tester.tap(find.byTooltip('Open profile'));
+    expect(find.text('Your Travel Journey'), findsOneWidget);
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Sign out'));
     await tester.tap(find.text('Sign out'));
@@ -339,14 +339,14 @@ void main() {
     );
     authEvents.add(true);
     await tester.pumpAndSettle();
-    expect(find.text('Welcome Back!'), findsOneWidget);
+    expect(find.text('Your Travel Journey'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 31));
     await tester.pumpAndSettle();
 
     expect(find.text('Welcome back.'), findsOneWidget);
     expect(find.textContaining('inactive'), findsOneWidget);
-    expect(find.text('Welcome Back!'), findsNothing);
+    expect(find.text('Your Travel Journey'), findsNothing);
     await authEvents.close();
   });
 
@@ -390,7 +390,7 @@ void main() {
     authEvents.add(true);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Open profile'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Sign out'));
     await tester.tap(find.text('Sign out'));

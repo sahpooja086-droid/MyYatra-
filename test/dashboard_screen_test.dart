@@ -39,7 +39,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final entry = find.text('AI Recommendations');
+      final entry = find.text('For You');
       await tester.ensureVisible(entry);
       await tester.tap(entry);
       await tester.pumpAndSettle();
@@ -71,25 +71,23 @@ void main() {
         ),
       );
       expect(find.byType(MyYatraLogo), findsOneWidget);
-      expect(find.text('Auth Name'), findsOneWidget);
-      expect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is LinearProgressIndicator &&
-              widget.semanticsLabel == 'Loading travel statistics',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('0%'), findsNothing);
+      expect(find.text('Namaste, Auth Name,'), findsOneWidget);
+      expect(find.text('Loading travel history…'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       names.add('Nima Sherpa');
       visits.add({
         for (final id in ['kaski', 'kaski', 'invalid']) id,
       });
       await tester.pumpAndSettle();
-      expect(find.text('Nima Sherpa'), findsOneWidget);
-      expect(find.text('1'), findsOneWidget);
-      expect(find.text('76'), findsOneWidget);
-      expect(find.text('1%'), findsOneWidget);
+      expect(find.text('Namaste, Nima Sherpa,'), findsOneWidget);
+      final goal = NepalDistrictDirectory.districts.length;
+      expect(find.text('1 / $goal'), findsOneWidget);
+      double? progress() => tester
+          .widget<CircularProgressIndicator>(
+            find.byType(CircularProgressIndicator),
+          )
+          .value;
+      expect(progress(), closeTo(1 / goal, .0001));
       visits.add(
         NepalDistrictDirectory.districts
             .take(12)
@@ -97,21 +95,18 @@ void main() {
             .toSet(),
       );
       await tester.pumpAndSettle();
-      expect(find.text('65'), findsOneWidget);
-      expect(find.text('16%'), findsOneWidget);
+      expect(progress(), closeTo(12 / goal, .0001));
       visits.add(
         NepalDistrictDirectory.districts.map((district) => district.id).toSet(),
       );
       await tester.pumpAndSettle();
-      expect(find.text('77'), findsOneWidget);
-      expect(find.text('0'), findsOneWidget);
-      expect(find.text('100%'), findsOneWidget);
+      expect(progress(), 1);
       visits.add({});
       await tester.pumpAndSettle();
-      expect(find.text('0%'), findsOneWidget);
+      expect(progress(), 0);
       names.addError(StateError('private details'));
       await tester.pumpAndSettle();
-      expect(find.text('Auth Name'), findsOneWidget);
+      expect(find.text('Namaste, Auth Name,'), findsOneWidget);
       expect(find.textContaining('private details'), findsNothing);
     },
   );
@@ -131,11 +126,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Could not load travel progress.'), findsOneWidget);
+    expect(find.text('Travel history could not load'), findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.text('77'), findsOneWidget);
-    expect(find.text('0%'), findsOneWidget);
+    expect(
+      tester
+          .widget<CircularProgressIndicator>(
+            find.byType(CircularProgressIndicator),
+          )
+          .value,
+      0,
+    );
   });
 
   testWidgets('Edit Profile opens the connected profile screen', (
@@ -161,6 +162,8 @@ void main() {
   testWidgets(
     'connects features, directory, drawer, account and the five navigation items',
     (tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 860));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       var openedMap = 0;
       var openedSetup = 0;
       await tester.pumpWidget(
@@ -178,31 +181,40 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      for (final tab in ['Home', 'Map', 'My Journey', 'Trips', 'Profile']) {
+      for (final tab in ['Home', 'Explore', 'Plan', 'Saved', 'Profile']) {
         expect(find.text(tab), findsOneWidget);
       }
-      final grid = find.byType(DashboardFeatureGrid);
       for (final title in [
-        'Explore Districts',
-        'AI Recommendations',
-        'Journey DNA',
-        'Exploration Gap',
+        'Begin a Yatra',
+        'For You',
+        'Districts',
         'Plan a Trip',
-        'Favourites',
+        'Saved Places',
       ]) {
-        expect(
-          find.descendant(of: grid, matching: find.text(title)),
-          findsOneWidget,
-        );
+        final entry = find.text(title);
+        await tester.ensureVisible(entry);
+        await tester.pumpAndSettle();
+        expect(entry.hitTestable(), findsOneWidget);
       }
-      await tester.tap(find.text('Explore Districts'));
+      final districts = find.text('Districts');
+      await tester.ensureVisible(districts);
+      await tester.tap(districts);
       await tester.pumpAndSettle();
       expect(openedMap, 1);
-      await tester.tap(find.text('Map'));
+      final begin = find.text('Begin a Yatra');
+      await tester.ensureVisible(begin);
+      await tester.tap(begin);
       await tester.pumpAndSettle();
       expect(openedMap, 2);
-      await tester.tap(find.text('See All').first);
+      await tester.tap(find.text('Explore'));
       await tester.pumpAndSettle();
+      expect(openedMap, 3);
+      final seeAll = find.text('See All').first;
+      await tester.ensureVisible(seeAll);
+      await tester.tap(seeAll);
+      await tester.pumpAndSettle();
+      expect(find.text('Exploration Gap'), findsOneWidget);
+      expect(find.text('Favourites'), findsOneWidget);
       await tester.tap(find.text('AI Recommendations'));
       await tester.pumpAndSettle();
       expect(
@@ -210,6 +222,12 @@ void main() {
         findsOneWidget,
       );
       await tester.pageBack();
+      await tester.pumpAndSettle();
+      final home = find.byKey(const PageStorageKey('dashboard-home'));
+      final scrollable = find
+          .descendant(of: home, matching: find.byType(Scrollable))
+          .first;
+      tester.state<ScrollableState>(scrollable).position.jumpTo(0);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Notifications'));
       await tester.pumpAndSettle();
@@ -223,16 +241,20 @@ void main() {
       await tester.tap(find.text('Set Up Visited Districts'));
       await tester.pumpAndSettle();
       expect(openedSetup, 1);
-      await tester.tap(find.text('Trips'));
+      await tester.tap(find.text('Plan'));
       await tester.pumpAndSettle();
       expect(find.text('Coming Soon'), findsOneWidget);
       final nav = tester.widget<DashboardNavigation>(
         find.byType(DashboardNavigation),
       );
-      expect(nav.selected, 3);
+      expect(nav.selected, 2);
+      await tester.tap(find.text('Saved'));
+      await tester.pumpAndSettle();
+      expect(find.text('Saved places are not available yet.'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Welcome Back!'), findsOneWidget);
+      expect(find.text('Your Travel Journey'), findsOneWidget);
+      await tester.ensureVisible(find.text('Districts Visited'));
       await tester.tap(find.text('Districts Visited'));
       await tester.pumpAndSettle();
       expect(
@@ -316,12 +338,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     final home = find.byKey(const PageStorageKey('dashboard-home'));
+    final scrollable = find
+        .descendant(of: home, matching: find.byType(Scrollable))
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('Saved Places'),
+      160,
+      scrollable: scrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Saved Places').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.scrollUntilVisible(
       find.text('Discover Nepal'),
       250,
-      scrollable: find
-          .descendant(of: home, matching: find.byType(Scrollable))
-          .first,
+      scrollable: scrollable,
     );
     await tester.pumpAndSettle();
     expect(find.text('Discover Nepal'), findsOneWidget);
