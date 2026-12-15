@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
@@ -9,10 +12,16 @@ import '../../models/district_model.dart';
 import '../../models/journey_dna.dart';
 import '../../models/place_model.dart';
 import '../../models/recommendation_filters.dart';
+import '../../services/district_visits_service.dart';
+import '../../services/insights_service.dart';
 import '../../services/journey_dna_service.dart';
+import '../../services/personal_travel_service.dart';
+import '../../services/review_service.dart';
+import '../../services/travel_habits_service.dart';
 import '../../models/visit_model.dart';
 import '../../widgets/myyatra_logo.dart';
 import '../auth/register_screen.dart' show showPrivacyPolicy;
+import '../recommendations/recommendations_screen.dart';
 import '../insights/journey_insights_screen.dart';
 import '../journal/journal_screen.dart';
 import '../photos/photos_screen.dart';
@@ -21,7 +30,6 @@ import '../settings/settings_screen.dart';
 import '../settings/travel_habits_screen.dart';
 import '../visits/district_map_screen.dart';
 import '../visits/visits_screen.dart';
-import '../recommendations/recommendations_screen.dart';
 import 'dashboard_sections.dart';
 import 'journey_dna_screen.dart';
 import 'paper_dashboard.dart';
@@ -31,6 +39,7 @@ class DashboardScreen extends StatefulWidget {
     super.key,
     required this.onSignOut,
     this.authDisplayName,
+    this.firebaseAuth,
     this.watchProfileName,
     this.watchVisited,
     this.watchDistricts,
@@ -50,6 +59,7 @@ class DashboardScreen extends StatefulWidget {
 
   final VoidCallback onSignOut;
   final String? authDisplayName;
+  final FirebaseAuth? firebaseAuth;
   final Stream<String?> Function()? watchProfileName;
   final Stream<Set<String>> Function()? watchVisited;
   final Stream<List<DistrictModel>> Function()? watchDistricts;
@@ -232,6 +242,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (mounted) setState(() => _tab = previous);
   }
 
+  FirebaseFirestore? get _firestore {
+    final auth = widget.firebaseAuth;
+    return auth == null ? null : FirebaseFirestore.instanceFor(app: auth.app);
+  }
+
+  PersonalTravelService? _personalTravel() {
+    final auth = widget.firebaseAuth;
+    if (auth == null) return null;
+    return PersonalTravelService(
+      auth: auth,
+      firestore: _firestore,
+      photoStorage: FirebasePhotoStorage(
+        storage: FirebaseStorage.instanceFor(app: auth.app),
+      ),
+    );
+  }
+
+  TravelHabitsService? _travelHabits() {
+    final auth = widget.firebaseAuth;
+    if (auth == null) return null;
+    return FirestoreTravelHabitsService(auth: auth, firestore: _firestore);
+  }
+
+  SettingsScreen _settings() => SettingsScreen(travelHabits: _travelHabits());
+
   void _openFeature(int index) {
     switch (index) {
       case 0:
@@ -258,25 +293,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         );
       case 3:
-        _push((_) => const JourneyInsightsScreen(initialIndex: 1));
+        _push(
+          (_) => JourneyInsightsScreen(
+            initialIndex: 1,
+            service: TravelInsightsService(
+              personal: _personalTravel(),
+              firestore: _firestore,
+            ),
+          ),
+        );
       case 4:
         setState(() => _tab = 3);
       case 5:
         setState(() => _tab = 5);
       case 6:
-        _push((_) => const VisitsScreen());
+        _push((_) => VisitsScreen(service: _personalTravel()));
       case 7:
-        _push((_) => const DistrictMapScreen());
+        _push(
+          (_) => DistrictMapScreen(
+            visitsService: FirestoreDistrictVisitsService(
+              auth: widget.firebaseAuth,
+              firestore: _firestore,
+            ),
+          ),
+        );
       case 8:
-        _push((_) => const JournalScreen());
+        _push((_) => JournalScreen(service: _personalTravel()));
       case 9:
-        _push((_) => const PhotosScreen());
+        _push((_) => PhotosScreen(service: _personalTravel()));
       case 10:
-        _push((_) => const MyReviewsScreen());
+        _push(
+          (_) => MyReviewsScreen(
+            service: ReviewService(
+              auth: widget.firebaseAuth,
+              firestore: _firestore,
+            ),
+          ),
+        );
       case 11:
-        _push((_) => const TravelHabitsScreen());
+        _push((_) => TravelHabitsScreen(service: _travelHabits()));
       case 12:
-        _push((_) => const SettingsScreen());
+        _push((_) => _settings());
       default:
         _message(_features[index].$1);
     }
@@ -421,7 +478,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ListTile(
         leading: const Icon(Icons.settings_outlined),
         title: const Text('Settings'),
-        onTap: () => action(() => _push((_) => const SettingsScreen())),
+        onTap: () => action(() => _push((_) => _settings())),
       ),
       ListTile(
         leading: const Icon(Icons.privacy_tip_outlined),
