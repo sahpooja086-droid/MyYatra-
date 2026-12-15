@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
@@ -9,11 +12,24 @@ import '../../models/district_model.dart';
 import '../../models/journey_dna.dart';
 import '../../models/place_model.dart';
 import '../../models/recommendation_filters.dart';
+import '../../services/district_visits_service.dart';
+import '../../services/insights_service.dart';
 import '../../services/journey_dna_service.dart';
+import '../../services/personal_travel_service.dart';
+import '../../services/review_service.dart';
+import '../../services/travel_habits_service.dart';
 import '../../models/visit_model.dart';
 import '../../widgets/myyatra_logo.dart';
 import '../auth/register_screen.dart' show showPrivacyPolicy;
 import '../recommendations/recommendations_screen.dart';
+import '../insights/journey_insights_screen.dart';
+import '../journal/journal_screen.dart';
+import '../photos/photos_screen.dart';
+import '../reviews/my_reviews_screen.dart';
+import '../settings/settings_screen.dart';
+import '../settings/travel_habits_screen.dart';
+import '../visits/district_map_screen.dart';
+import '../visits/visits_screen.dart';
 import 'dashboard_sections.dart';
 import 'journey_dna_screen.dart';
 
@@ -22,6 +38,7 @@ class DashboardScreen extends StatefulWidget {
     super.key,
     required this.onSignOut,
     this.authDisplayName,
+    this.firebaseAuth,
     this.watchProfileName,
     this.watchVisited,
     this.watchDistricts,
@@ -41,6 +58,7 @@ class DashboardScreen extends StatefulWidget {
 
   final VoidCallback onSignOut;
   final String? authDisplayName;
+  final FirebaseAuth? firebaseAuth;
   final Stream<String?> Function()? watchProfileName;
   final Stream<Set<String>> Function()? watchVisited;
   final Stream<List<DistrictModel>> Function()? watchDistricts;
@@ -138,6 +156,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
       Icons.bookmark_border,
       AppColors.blush,
     ),
+    (
+      'My Visits',
+      'Places you have explored',
+      Icons.place_outlined,
+      AppColors.rose,
+    ),
+    (
+      'District Map',
+      'Mark districts you have visited',
+      Icons.public,
+      AppColors.blue,
+    ),
+    (
+      'My Journal',
+      'Private travel memories',
+      Icons.menu_book_outlined,
+      AppColors.lavender,
+    ),
+    (
+      'My Photos',
+      'Kept in your private folder',
+      Icons.photo_library_outlined,
+      AppColors.sand,
+    ),
+    (
+      'My Reviews',
+      'Public, display name only',
+      Icons.reviews_outlined,
+      AppColors.blush,
+    ),
+    (
+      'Travel Habits',
+      'Your frequency, style, and companions',
+      Icons.luggage_outlined,
+      AppColors.green,
+    ),
+    (
+      'Settings',
+      'Data use and privacy',
+      Icons.settings_outlined,
+      AppColors.rose,
+    ),
   ];
 
   late final _profile = widget.watchProfileName?.call();
@@ -165,6 +225,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  void _push(WidgetBuilder builder) {
+    Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: builder));
+  }
+
   Future<void> _explore() async {
     final open = widget.onExploreDistricts;
     if (open == null) {
@@ -176,6 +240,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await open();
     if (mounted) setState(() => _tab = previous);
   }
+
+  FirebaseFirestore? get _firestore {
+    final auth = widget.firebaseAuth;
+    return auth == null ? null : FirebaseFirestore.instanceFor(app: auth.app);
+  }
+
+  PersonalTravelService? _personalTravel() {
+    final auth = widget.firebaseAuth;
+    if (auth == null) return null;
+    return PersonalTravelService(
+      auth: auth,
+      firestore: _firestore,
+      photoStorage: FirebasePhotoStorage(
+        storage: FirebaseStorage.instanceFor(app: auth.app),
+      ),
+    );
+  }
+
+  TravelHabitsService? _travelHabits() {
+    final auth = widget.firebaseAuth;
+    if (auth == null) return null;
+    return FirestoreTravelHabitsService(auth: auth, firestore: _firestore);
+  }
+
+  SettingsScreen _settings() => SettingsScreen(travelHabits: _travelHabits());
 
   void _openFeature(int index) {
     switch (index) {
@@ -202,8 +291,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
             builder: (_) => JourneyDnaScreen(service: _journeyDna),
           ),
         );
+      case 3:
+        _push(
+          (_) => JourneyInsightsScreen(
+            initialIndex: 1,
+            service: TravelInsightsService(
+              personal: _personalTravel(),
+              firestore: _firestore,
+            ),
+          ),
+        );
       case 4:
         setState(() => _tab = 3);
+      case 6:
+        _push((_) => VisitsScreen(service: _personalTravel()));
+      case 7:
+        _push(
+          (_) => DistrictMapScreen(
+            visitsService: FirestoreDistrictVisitsService(
+              auth: widget.firebaseAuth,
+              firestore: _firestore,
+            ),
+          ),
+        );
+      case 8:
+        _push((_) => JournalScreen(service: _personalTravel()));
+      case 9:
+        _push((_) => PhotosScreen(service: _personalTravel()));
+      case 10:
+        _push(
+          (_) => MyReviewsScreen(
+            service: ReviewService(
+              auth: widget.firebaseAuth,
+              firestore: _firestore,
+            ),
+          ),
+        );
+      case 11:
+        _push((_) => TravelHabitsScreen(service: _travelHabits()));
+      case 12:
+        _push((_) => _settings());
       default:
         _message(_features[index].$1);
     }
@@ -348,7 +475,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ListTile(
         leading: const Icon(Icons.settings_outlined),
         title: const Text('Settings'),
-        onTap: () => action(() => _message('Settings')),
+        onTap: () => action(() => _push((_) => _settings())),
       ),
       ListTile(
         leading: const Icon(Icons.privacy_tip_outlined),
@@ -552,6 +679,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           title: 'Profile & Account',
                         ),
                         ..._accountActions(name),
+                        ListenableBuilder(
+                          listenable: _journeyDna,
+                          builder: (context, child) {
+                            final type = _journeyDna.travelerType;
+                            final hasResult = _journeyDna.result != null;
+                            final preferencesOnly =
+                                _journeyDna.result?.basis ==
+                                JourneyDnaBasis.preferencesOnly;
+                            final subtitle =
+                                type ??
+                                (_journeyDna.hasError
+                                    ? 'Journey DNA could not load.'
+                                    : hasResult
+                                    ? 'Add visits or preferences to reveal your '
+                                          'traveler type.'
+                                    : 'Calculating your Journey DNA…');
+                            return ListTile(
+                              leading: const Icon(
+                                Icons.biotech_outlined,
+                                color: AppColors.maroon,
+                              ),
+                              title: const Text('Traveler type'),
+                              subtitle: Text(subtitle),
+                              trailing: preferencesOnly
+                                  ? const Text(
+                                      'Preferences only',
+                                      style: TextStyle(
+                                        color: AppColors.maroon,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    )
+                                  : null,
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ],

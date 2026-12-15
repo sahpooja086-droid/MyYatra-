@@ -396,7 +396,7 @@ class DashboardFeatureGrid extends StatelessWidget {
                   children: [
                     for (
                       var index = start;
-                      index < start + columns;
+                      index < start + columns && index < features.length;
                       index++
                     ) ...[
                       if (index > start) const SizedBox(width: gap),

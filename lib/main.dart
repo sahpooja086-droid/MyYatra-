@@ -847,6 +847,7 @@ class _AuthGateState extends State<AuthGate> {
         return DashboardScreen(
           key: ValueKey(user?.uid),
           authDisplayName: user?.displayName,
+          firebaseAuth: userAuth,
           watchProfileName: catalog?.watchProfileName,
           watchVisited: catalog?.watchVisitedIds,
           watchJourneyVisits: catalog?.watchVisits,
