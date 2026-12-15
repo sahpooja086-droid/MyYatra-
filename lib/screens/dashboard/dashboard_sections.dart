@@ -684,16 +684,15 @@ class DashboardNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     const items = [
       ('Home', Icons.home_outlined, Icons.home),
-      ('Map', Icons.location_on_outlined, Icons.location_on),
-      ('My Journey', Icons.bar_chart_outlined, Icons.bar_chart),
-      ('Trips', Icons.calendar_month_outlined, Icons.calendar_month),
+      ('Explore', Icons.explore_outlined, Icons.explore),
+      ('Plan', Icons.calendar_month_outlined, Icons.calendar_month),
+      ('Saved', Icons.bookmark_outline, Icons.bookmark),
       ('Profile', Icons.person_outline, Icons.person),
     ];
     return DecoratedBox(
       decoration: const BoxDecoration(
-        color: AppColors.surface,
+        color: Color(0xFFFFFBF5),
         borderRadius: AppShape.navigation,
-        border: Border(top: BorderSide(color: AppColors.fieldBorder)),
         boxShadow: AppShadows.standard,
       ),
       child: SafeArea(
@@ -725,7 +724,7 @@ class DashboardNavigation extends StatelessWidget {
                               DecoratedBox(
                                 decoration: BoxDecoration(
                                   color: selected == index
-                                      ? AppColors.rose
+                                      ? const Color(0xFFFBE1E3)
                                       : Colors.transparent,
                                   borderRadius: AppShape.control,
                                 ),
@@ -736,8 +735,8 @@ class DashboardNavigation extends StatelessWidget {
                                     selected == index ? item.$3 : item.$2,
                                     size: 22,
                                     color: selected == index
-                                        ? AppColors.maroon
-                                        : AppColors.mutedText,
+                                        ? const Color(0xFF86263B)
+                                        : const Color(0xFF624A45),
                                   ),
                                 ),
                               ),
@@ -748,11 +747,22 @@ class DashboardNavigation extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: selected == index
-                                      ? AppColors.maroon
-                                      : AppColors.mutedText,
+                                      ? const Color(0xFF86263B)
+                                      : const Color(0xFF624A45),
                                   fontWeight: selected == index
                                       ? FontWeight.w800
                                       : FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Container(
+                                width: 18,
+                                height: 2,
+                                decoration: BoxDecoration(
+                                  color: selected == index
+                                      ? const Color(0xFF86263B)
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(2),
                                 ),
                               ),
                             ],

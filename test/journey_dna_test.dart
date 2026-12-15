@@ -282,7 +282,7 @@ void main() {
     catalog.add(const [trail]);
     await tester.pumpAndSettle();
     expect(find.text('Mixed Traveler'), findsOneWidget);
-    final tile = find.text('Journey DNA');
+    final tile = find.byKey(const Key('dashboard-travel-style'));
     await tester.ensureVisible(tile);
     await tester.tap(tile);
     await tester.pumpAndSettle();
@@ -503,7 +503,7 @@ void main() {
         ),
       ),
     );
-    final tile = find.text('Journey DNA');
+    final tile = find.byKey(const Key('dashboard-travel-style'));
     await tester.ensureVisible(tile);
     await tester.tap(tile);
     await tester.pump();
@@ -702,7 +702,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final tile = find.text('Journey DNA');
+    final tile = find.byKey(const Key('dashboard-travel-style'));
     await tester.ensureVisible(tile);
     await tester.tap(tile);
     await tester.pumpAndSettle();
