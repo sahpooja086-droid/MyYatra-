@@ -22,8 +22,8 @@ class MyYatraLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     final compact = size == MyYatraLogoSize.compact;
     final width = switch (size) {
-      MyYatraLogoSize.full => 136.0,
-      MyYatraLogoSize.medium => 92.0,
+      MyYatraLogoSize.full => 112.0,
+      MyYatraLogoSize.medium => 82.0,
       MyYatraLogoSize.compact => 36.0,
     };
 
@@ -45,7 +45,7 @@ class MyYatraLogo extends StatelessWidget {
               child: Image.asset(
                 compact ? _symbol : _logo,
                 fit: BoxFit.contain,
-                filterQuality: FilterQuality.medium,
+                filterQuality: FilterQuality.high,
               ),
             ),
           ),
