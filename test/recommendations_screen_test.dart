@@ -45,6 +45,44 @@ const _saved = RecommendationFilters(
 );
 
 void main() {
+  testWidgets('live defaults update until the traveler edits their filters', (
+    tester,
+  ) async {
+    final preferences = StreamController<RecommendationFilters>();
+    addTearDown(preferences.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RecommendationsScreen(
+          watchRanked: () => Stream.value(_ranked),
+          watchPreferences: () => preferences.stream,
+        ),
+      ),
+    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    preferences.add(const RecommendationFilters());
+    await tester.pumpAndSettle();
+    expect(find.text('Manang'), findsOneWidget);
+    preferences.add(
+      const RecommendationFilters(
+        preferredExperiences: {'Adventure', 'Nature'},
+        season: RecommendationSeason.autumn,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Manang'), findsOneWidget);
+    expect(find.text('Kaski'), findsNothing);
+    await _sheet(tester);
+    await _tapVisible(tester, 'Clear All');
+    preferences.add(_saved);
+    await tester.pumpAndSettle();
+    expect(find.text('Manang'), findsOneWidget);
+    expect(find.text('Mustang'), findsOneWidget);
+    await _sheet(tester);
+    await _tapVisible(tester, 'Reset to saved preferences');
+    expect(find.text('Kaski'), findsOneWidget);
+    expect(find.text('Manang'), findsNothing);
+  });
+
   test('budget, distance, season, and category filters work independently', () {
     const cases = [
       (

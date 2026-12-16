@@ -977,11 +977,18 @@ test('private travel records reject malformed data and foreign photo paths',
       setDoc(doc(owner, 'users/traveler-uid/photos', 'bad'), foreignPhoto),
     );
 
-    const invalidProfile = userProfile('traveler-uid');
-    delete invalidProfile.displayName;
-    await assertFails(
-      setDoc(doc(owner, 'users', 'traveler-uid'), invalidProfile),
-    );
+    const profileRef = doc(owner, 'users', 'traveler-uid');
+    const legacyProfile = userProfile('traveler-uid');
+    delete legacyProfile.displayName;
+    await assertSucceeds(setDoc(profileRef, legacyProfile));
+
+    const missingFullName = userProfile('traveler-uid');
+    delete missingFullName.fullName;
+    await assertFails(setDoc(profileRef, missingFullName));
+
+    const invalidDisplayName = userProfile('traveler-uid');
+    invalidDisplayName.displayName = 42;
+    await assertFails(setDoc(profileRef, invalidDisplayName));
   },
 );
 

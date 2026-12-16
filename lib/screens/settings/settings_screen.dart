@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../services/travel_habits_service.dart';
 import '../auth/auth_widgets.dart';
 import 'data_use_screen.dart';
 import 'preferences_screen.dart';
 import 'travel_habits_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, this.email});
+  const SettingsScreen({super.key, this.email, this.travelHabits});
 
   final String? email;
+  final TravelHabitsService? travelHabits;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +54,7 @@ class SettingsScreen extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => const PreferencesScreen(),
+                    builder: (_) => PreferencesScreen(service: travelHabits),
                   ),
                 ),
               ),
@@ -72,7 +74,7 @@ class SettingsScreen extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => const TravelHabitsScreen(),
+                    builder: (_) => TravelHabitsScreen(service: travelHabits),
                   ),
                 ),
               ),

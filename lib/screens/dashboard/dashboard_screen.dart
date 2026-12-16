@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
@@ -8,11 +11,19 @@ import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 import '../../models/journey_dna.dart';
 import '../../models/place_model.dart';
+import '../../models/recommendation_filters.dart';
+import '../../services/district_visits_service.dart';
+import '../../services/insights_service.dart';
 import '../../services/journey_dna_service.dart';
+import '../../services/personal_travel_service.dart';
 import '../../services/regional_progress_service.dart';
+import '../../services/review_service.dart';
+import '../../services/saved_travel_preferences.dart';
+import '../../services/travel_habits_service.dart';
 import '../../models/visit_model.dart';
 import '../../widgets/myyatra_logo.dart';
 import '../auth/register_screen.dart' show showPrivacyPolicy;
+import '../recommendations/recommendations_screen.dart';
 import '../insights/journey_insights_screen.dart';
 import '../journal/journal_screen.dart';
 import '../photos/photos_screen.dart';
@@ -24,16 +35,21 @@ import '../visits/district_map_screen.dart';
 import '../visits/visits_screen.dart';
 import 'dashboard_sections.dart';
 import 'journey_dna_screen.dart';
+import 'paper_dashboard.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
     super.key,
     required this.onSignOut,
     this.authDisplayName,
+    this.firebaseAuth,
     this.watchProfileName,
     this.watchVisited,
     this.watchDistricts,
     this.watchRecommendations,
+    this.watchRankedRecommendations,
+    this.loadRecommendationPreferences,
+    this.watchSavedPreferences,
     this.watchJourneyVisits,
     this.watchJourneyPlaces,
     this.journeyDnaStore,
@@ -47,10 +63,14 @@ class DashboardScreen extends StatefulWidget {
 
   final VoidCallback onSignOut;
   final String? authDisplayName;
+  final FirebaseAuth? firebaseAuth;
   final Stream<String?> Function()? watchProfileName;
   final Stream<Set<String>> Function()? watchVisited;
   final Stream<List<DistrictModel>> Function()? watchDistricts;
   final Stream<Set<String>> Function()? watchRecommendations;
+  final WatchRankedRecommendations? watchRankedRecommendations;
+  final LoadRecommendationPreferences? loadRecommendationPreferences;
+  final Stream<SavedTravelPreferences> Function()? watchSavedPreferences;
   final Stream<List<VisitModel>> Function()? watchJourneyVisits;
   final Stream<List<PlaceModel>> Function()? watchJourneyPlaces;
   final JourneyDnaStore? journeyDnaStore;
@@ -73,7 +93,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
     watchPlaces: widget.watchJourneyPlaces,
     store: widget.journeyDnaStore,
     preferences: widget.journeyDnaPreferences,
+    watchPreferences: _watchSavedPreferences == null
+        ? null
+        : () => _watchSavedPreferences().map((saved) => saved.journeyDna),
   );
+
+  FirebaseAuth? get _sessionAuth {
+    final store = widget.journeyDnaStore;
+    return widget.firebaseAuth ??
+        (store is FirestoreJourneyDnaStore ? store.sessionAuth : null);
+  }
+
+  late final Stream<SavedTravelPreferences> Function()? _watchSavedPreferences =
+      widget.watchSavedPreferences ?? _firestorePreferences();
+
+  Stream<SavedTravelPreferences> Function()? _firestorePreferences() {
+    final store = widget.journeyDnaStore;
+    if (store is! FirestoreJourneyDnaStore || !store.isCurrentOwner) {
+      return null;
+    }
+    final auth = store.sessionAuth;
+    final uid = auth.currentUser?.uid;
+    if (uid == null) return null;
+    return FirestoreSavedTravelPreferences(auth, uid).watch;
+  }
 
   final _journeyVisitedIds = StreamController<Set<String>>();
 
@@ -107,9 +150,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   static const _features = [
     (
-      'Explore Districts',
+      'Explore Places',
       'Discover places, culture and experiences',
-      Icons.map_outlined,
+      Icons.landscape_outlined,
       AppColors.rose,
     ),
     (
@@ -149,7 +192,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       AppColors.rose,
     ),
     (
-      'District Map',
+      'My District Map',
       'Mark districts you have visited',
       Icons.public,
       AppColors.blue,
@@ -233,12 +276,76 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (mounted) setState(() => _tab = previous);
   }
 
+  void _explorePlaces() {
+    final districts = widget.watchDistricts?.call();
+    _push(
+      (_) => Scaffold(
+        backgroundColor: dashboardPaper,
+        appBar: AppBar(title: const Text('Explore Places')),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            child: DashboardDestinations(
+              browse: true,
+              districts: districts,
+              onOpen: widget.onOpenDistrict,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  FirebaseFirestore? get _firestore {
+    final auth = _sessionAuth;
+    return auth == null ? null : FirebaseFirestore.instanceFor(app: auth.app);
+  }
+
+  PersonalTravelService? _personalTravel() {
+    final auth = _sessionAuth;
+    if (auth == null) return null;
+    return PersonalTravelService(
+      auth: auth,
+      firestore: _firestore,
+      photoStorage: FirebasePhotoStorage(
+        storage: FirebaseStorage.instanceFor(app: auth.app),
+      ),
+    );
+  }
+
+  TravelHabitsService? _travelHabits() {
+    final auth = _sessionAuth;
+    if (auth == null) return null;
+    return FirestoreTravelHabitsService(auth: auth, firestore: _firestore);
+  }
+
+  SettingsScreen _settings() => SettingsScreen(travelHabits: _travelHabits());
+
   void _openFeature(int index) {
     switch (index) {
       case 0:
-        _explore();
-      case 1 when _recommendations != null:
-        _explore();
+        _explorePlaces();
+      case 1:
+        Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => RecommendationsScreen(
+              watchRanked:
+                  widget.watchRankedRecommendations ??
+                  (widget.watchRecommendations != null &&
+                          widget.watchDistricts != null
+                      ? _watchCatalogRecommendations
+                      : null),
+              loadPreferences: widget.loadRecommendationPreferences,
+              watchPreferences:
+                  widget.loadRecommendationPreferences != null ||
+                      _watchSavedPreferences == null
+                  ? null
+                  : () => _watchSavedPreferences().map(
+                      (saved) => saved.recommendations,
+                    ),
+              onOpenDistrict: widget.onOpenDistrict,
+            ),
+          ),
+        );
       case 2:
         Navigator.of(context).push<void>(
           MaterialPageRoute(
@@ -246,23 +353,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         );
       case 3:
-        _push((_) => const JourneyInsightsScreen(initialIndex: 1));
+        _push(
+          (_) => JourneyInsightsScreen(
+            initialIndex: 1,
+            service: TravelInsightsService(
+              personal: _personalTravel(),
+              firestore: _firestore,
+            ),
+          ),
+        );
       case 4:
         setState(() => _tab = 3);
+      case 5:
+        setState(() => _tab = 5);
       case 6:
-        _push((_) => const VisitsScreen());
+        _push((_) => VisitsScreen(service: _personalTravel()));
       case 7:
-        _push((_) => const DistrictMapScreen());
+        _push(
+          (_) => DistrictMapScreen(
+            visitsService: FirestoreDistrictVisitsService(
+              auth: _sessionAuth,
+              firestore: _firestore,
+            ),
+          ),
+        );
       case 8:
-        _push((_) => const JournalScreen());
+        _push((_) => JournalScreen(service: _personalTravel()));
       case 9:
-        _push((_) => const PhotosScreen());
+        _push((_) => PhotosScreen(service: _personalTravel()));
       case 10:
-        _push((_) => const MyReviewsScreen());
+        _push(
+          (_) => MyReviewsScreen(
+            service: ReviewService(auth: _sessionAuth, firestore: _firestore),
+          ),
+        );
       case 11:
-        _push((_) => const TravelHabitsScreen());
+        _push((_) => TravelHabitsScreen(service: _travelHabits()));
       case 12:
-        _push((_) => const SettingsScreen());
+        _push((_) => _settings());
       case 13:
         _openRegionalProgress();
       default:
@@ -276,6 +404,62 @@ class _DashboardScreenState extends State<DashboardScreen> {
         service: RegionalProgressService(watchVisits: widget.watchJourneyVisits),
       ),
     );
+  }
+
+  /// Older providers supply ordered district IDs without trip metadata.
+  Stream<List<RankedRecommendation>> _watchCatalogRecommendations() {
+    final rankings = widget.watchRecommendations!();
+    final catalog = widget.watchDistricts!();
+    return Stream.multi((output) {
+      Set<String>? ids;
+      Map<String, DistrictModel>? districts;
+      var completed = 0;
+      void emit() {
+        final ordered = ids;
+        final records = districts;
+        if (ordered == null || records == null) return;
+        output.add([
+          for (final id in ordered)
+            if (records[id] case final district?)
+              RankedRecommendation(district: district),
+        ]);
+      }
+
+      void finish() {
+        if (++completed == 2) output.close();
+      }
+
+      final rankedSubscription = rankings.listen(
+        (value) {
+          ids = value;
+          emit();
+        },
+        onError: output.addError,
+        onDone: () {
+          ids ??= const {};
+          emit();
+          finish();
+        },
+      );
+      final districtSubscription = catalog.listen(
+        (value) {
+          districts = {for (final district in value) district.id: district};
+          emit();
+        },
+        onError: output.addError,
+        onDone: () {
+          districts ??= const {};
+          emit();
+          finish();
+        },
+      );
+      output.onCancel = () async {
+        await Future.wait([
+          rankedSubscription.cancel(),
+          districtSubscription.cancel(),
+        ]);
+      };
+    });
   }
 
   void _directory() {
@@ -356,12 +540,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ListTile(
         leading: const Icon(Icons.bookmark_border),
         title: const Text('Favourites'),
-        onTap: () => action(() => _message('Favourites')),
+        onTap: () => action(() => _openFeature(5)),
       ),
       ListTile(
         leading: const Icon(Icons.settings_outlined),
         title: const Text('Settings'),
-        onTap: () => action(() => _push((_) => const SettingsScreen())),
+        onTap: () => action(() => _push((_) => _settings())),
       ),
       ListTile(
         leading: const Icon(Icons.privacy_tip_outlined),
@@ -414,19 +598,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _statistics(AsyncSnapshot<Set<String>> visits, {VoidCallback? onTap}) {
+  void _retryVisits() {
+    if (widget.watchJourneyVisits == null) {
+      _journeyDna.retry();
+    } else {
+      setState(() => _visits = widget.watchVisited!.call());
+    }
+  }
+
+  Widget _statistics(AsyncSnapshot<Set<String>> visits) {
     return TravelStatisticsCard(
       visits: visits,
-      onTap: onTap,
-      onRetry: widget.watchVisited == null
-          ? null
-          : () {
-              if (widget.watchJourneyVisits == null) {
-                _journeyDna.retry();
-              } else {
-                setState(() => _visits = widget.watchVisited!.call());
-              }
-            },
+      onRetry: widget.watchVisited == null ? null : _retryVisits,
     );
   }
 
@@ -437,56 +620,64 @@ class _DashboardScreenState extends State<DashboardScreen> {
   ) {
     return ListView(
       key: const PageStorageKey('dashboard-home'),
-      padding: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.only(bottom: 16),
       children: [
-        DashboardHero(
+        PaperDashboardHeader(
           name: name,
-          loadingName: loadingName,
-          statistics: _statistics(
-            visits,
-            onTap: () => setState(() => _tab = 2),
-          ),
-          onNotification: () =>
+          loading: loadingName,
+          onNotifications: () =>
               _message('Notifications', 'No notifications to show.'),
-          onProfile: () => setState(() => _tab = 4),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.gutter,
-            AppSpace.gap,
-            AppSpace.gutter,
-            0,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DashboardSectionHeading(
-                title: 'Explore MyYatra',
-                onSeeAll: _directory,
+              PaperJourneyCard(
+                visits: visits,
+                total: NepalDistrictDirectory.districts.length,
+                count:
+                    visits.data
+                        ?.where((id) => NepalDistrictDirectory.byId(id) != null)
+                        .length ??
+                    0,
+                onTap: () => setState(() => _tab = 2),
               ),
+              if (visits.hasError && widget.watchVisited != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _retryVisits,
+                    child: const Text('Retry'),
+                  ),
+                ),
+              const SizedBox(height: 12),
               ListenableBuilder(
                 listenable: _journeyDna,
-                builder: (context, child) {
-                  final type = _journeyDna.travelerType;
-                  return DashboardFeatureGrid(
-                    features: [
-                      for (final (index, feature) in _features.indexed)
-                        if (index == 2 && type != null)
-                          (feature.$1, type, feature.$3, feature.$4)
-                        else
-                          feature,
-                    ],
-                    onSelected: _openFeature,
-                  );
-                },
+                builder: (context, child) => PaperTravelStyleCard(
+                  travelerType: _journeyDna.travelerType,
+                  result: _journeyDna.result,
+                  hasError: _journeyDna.hasError,
+                  onTap: () => _openFeature(2),
+                  key: const Key('dashboard-travel-style'),
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+              PaperExploreSection(
+                onBegin: () => _openFeature(1),
+                onRecommendations: () => _openFeature(1),
+                onDistricts: _explore,
+                onPlan: () => _openFeature(4),
+                onSaved: () => _openFeature(5),
+                onSeeAll: _directory,
+              ),
             ],
           ),
         ),
         DashboardDestinations(
           districts: _districts,
           recommendations: _recommendations,
-          onSeeAll: widget.onExploreDistricts == null ? null : _explore,
+          onSeeAll: _districts == null ? null : _explorePlaces,
           onOpen: widget.onOpenDistrict,
         ),
       ],
@@ -513,9 +704,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               if (!didPop && _tab > 1) setState(() => _tab = 0);
             },
             child: Scaffold(
-              backgroundColor: AppColors.cream,
+              backgroundColor: dashboardPaper,
               drawer: Drawer(
-                backgroundColor: AppColors.cream,
+                backgroundColor: dashboardPaper,
                 child: SafeArea(
                   child: ListView(
                     children: [
@@ -523,19 +714,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         child: MyYatraLogo(size: MyYatraLogoSize.medium),
                       ),
                       ListTile(
-                        leading: const Icon(Icons.map_outlined),
-                        title: const Text('Explore Districts'),
+                        leading: const Icon(Icons.landscape_outlined),
+                        title: const Text('Explore Places'),
                         onTap: () {
                           Navigator.of(context).pop();
-                          _explore();
-                        },
-                      ),
-                      ListTile(
-                        leading: const Icon(Icons.explore_outlined),
-                        title: const Text('Regional Travel Progress'),
-                        onTap: () {
-                          Navigator.of(context).pop();
-                          _openRegionalProgress();
+                          _explorePlaces();
                         },
                       ),
                       ..._accountActions(name, drawer: true),
@@ -610,16 +793,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                       ],
                     ),
+                    const Center(
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.bookmark_outline,
+                          color: AppColors.maroon,
+                        ),
+                        title: Text('Saved Places'),
+                        subtitle: Text('Saved places are not available yet.'),
+                      ),
+                    ),
                   ],
                 ),
               ),
               bottomNavigationBar: DashboardNavigation(
-                selected: _tab,
+                selected: switch (_tab) {
+                  1 => 1,
+                  3 => 2,
+                  5 => 3,
+                  4 => 4,
+                  _ => 0,
+                },
                 onSelected: (index) {
                   if (index == 1) {
-                    _explore();
+                    _explorePlaces();
                   } else {
-                    setState(() => _tab = index);
+                    const tabs = [0, 1, 3, 5, 4];
+                    setState(() => _tab = tabs[index]);
                   }
                 },
               ),

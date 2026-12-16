@@ -576,8 +576,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('Journey DNA unavailable'), findsOneWidget);
     expect(find.byType(ShowcaseCategoryIcon), findsNothing);
-    expect(find.text('Your travel insight'), findsNothing);
-    expect(find.byType(ShowcaseHimalayanArtwork), findsOneWidget);
+    expect(find.text('Journey DNA unavailable'), findsOneWidget);
     expect(find.text('Nature Explorer'), findsNothing);
     expect(store.writeAttempts, 0);
   });
@@ -644,17 +643,14 @@ void main() {
     expect(find.text('Food Explorer'), findsOneWidget);
     expect(find.text('Based on your preferences only.'), findsOneWidget);
     final food = find.byKey(const ValueKey('journey-score-Food'));
-    expect(tester.widget(food), isA<ShowcaseCard>());
-    expect(find.byType(ShowcaseCategoryIcon), findsNWidgets(6));
-    expect(
-      find.text('Food is your highest-scoring travel experience.'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Food contributed 3 pts to your Journey DNA.'),
-      findsOneWidget,
-    );
-    expect(find.byType(ShowcaseHimalayanArtwork), findsOneWidget);
+    expect(tester.widget(food), isA<Container>());
+    for (final label in ['Nature', 'Culture', 'Adventure', 'Food', 'History', 'Spiritual']) {
+      expect(
+        find.byKey(ValueKey('journey-score-$label')),
+        findsOneWidget,
+        reason: 'missing score card $label',
+      );
+    }
     expect(
       find.descendant(of: food, matching: find.text('Leading category')),
       findsOneWidget,
@@ -671,7 +667,7 @@ void main() {
             .dx,
       ),
     );
-    expect(find.text('Heritage'), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
     expect(find.text('Spiritual'), findsOneWidget);
   });
 

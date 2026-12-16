@@ -8,7 +8,6 @@ import '../data/nepal_district_boundaries.dart';
 import '../data/nepal_district_directory.dart';
 import '../models/district_model.dart';
 import '../models/recommendation_filters.dart';
-import '../models/travel_habits_model.dart';
 import 'travel_habits_service.dart';
 
 /// Loads the owner-scoped preferences used as the initial recommendation
@@ -34,7 +33,6 @@ class RecommendationFeedService {
     Future<List<DistrictBoundary>> Function()? loadBoundaries,
   }) : _watchDistricts = watchDistricts,
        _loadBoundaries = loadBoundaries ?? NepalDistrictBoundaries.load {
-    _firestore = firestore;
     _districts = watchDistricts == null
         ? firestore.collection('districts').snapshots().map(
             (snapshot) => snapshot.docs
@@ -46,7 +44,6 @@ class RecommendationFeedService {
 
   final Stream<List<DistrictModel>> Function()? _watchDistricts;
   final Future<List<DistrictBoundary>> Function() _loadBoundaries;
-  late final FirebaseFirestore _firestore;
   Stream<List<DistrictModel>>? _districts;
 
   Stream<List<RankedRecommendation>> watchRanked() async* {

@@ -25,6 +25,7 @@ void main() {
             : 'assets/images/myyatra_logo.png',
       );
       expect(image.fit, BoxFit.contain);
+      expect(image.filterQuality, FilterQuality.high);
       expect(
         find.text(MyYatraLogo.tagline),
         size == MyYatraLogoSize.full ? findsOneWidget : findsNothing,

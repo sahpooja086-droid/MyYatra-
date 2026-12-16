@@ -127,8 +127,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _openRegistration() {
     FocusScope.of(context).unfocus();
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen()));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RegisterScreen(auth: widget.auth),
+      ),
+    );
   }
 
   @override

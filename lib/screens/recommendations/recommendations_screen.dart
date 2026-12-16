@@ -14,11 +14,13 @@ class RecommendationsScreen extends StatefulWidget {
     super.key,
     this.watchRanked,
     this.loadPreferences,
+    this.watchPreferences,
     this.onOpenDistrict,
   });
 
   final WatchRankedRecommendations? watchRanked;
   final LoadRecommendationPreferences? loadPreferences;
+  final Stream<RecommendationFilters> Function()? watchPreferences;
   final ValueChanged<DistrictModel>? onOpenDistrict;
 
   @override
@@ -32,6 +34,8 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
   late Future<void> _preferences;
   late Stream<List<RankedRecommendation>>? _recommendations;
   bool _preferenceError = false;
+  bool _manuallySelected = false;
+  StreamSubscription<RecommendationFilters>? _preferenceSubscription;
 
   @override
   void initState() {
@@ -50,24 +54,67 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
 
   Future<void> _loadPreferences() async {
     _preferenceError = false;
+    final watchPreferences = widget.watchPreferences;
+    if (watchPreferences != null) {
+      await _preferenceSubscription?.cancel();
+      if (!mounted) return;
+      final first = Completer<void>();
+      void loaded() {
+        if (!first.isCompleted) first.complete();
+      }
+
+      try {
+        _preferenceSubscription = watchPreferences().listen(
+          (saved) {
+            if (!mounted) return;
+            setState(() => _acceptSaved(saved));
+            loaded();
+          },
+          onError: (Object _) {
+            if (!mounted) return;
+            setState(() => _preferenceError = true);
+            loaded();
+          },
+          onDone: loaded,
+        );
+      } catch (_) {
+        _preferenceError = true;
+        loaded();
+      }
+      return first.future;
+    }
     try {
       final saved = await widget.loadPreferences?.call() ?? _empty;
       if (!mounted) return;
-      final validOrigin =
-          saved.originDistrictId != null &&
-          NepalDistrictDirectory.byId(saved.originDistrictId!) != null;
-      _saved = RecommendationFilters(
-        budget: saved.budget.isValid ? saved.budget : _empty.budget,
-        distance: validOrigin ? saved.distance : null,
-        originDistrictId: validOrigin ? saved.originDistrictId : null,
-        season: saved.season,
-        experience: ShowcaseCategory.fromCatalogKey(saved.experience ?? '')
-            ?.catalogKey,
-      );
-      _filters = _saved;
+      _acceptSaved(saved);
     } catch (_) {
       if (mounted) _preferenceError = true;
     }
+  }
+
+  void _acceptSaved(RecommendationFilters saved) {
+    final origin = saved.originDistrictId;
+    final validOrigin =
+        origin != null && NepalDistrictDirectory.byId(origin) != null;
+    _preferenceError = false;
+    _saved = RecommendationFilters(
+      budget: saved.budget.isValid ? saved.budget : _empty.budget,
+      distance: validOrigin ? saved.distance : null,
+      originDistrictId: validOrigin ? origin : null,
+      season: saved.season,
+      preferredExperiences: {
+        for (final value in saved.experiences)
+          if (ShowcaseCategory.fromCatalogKey(value) case final category?)
+            category.catalogKey,
+      },
+    );
+    if (!_manuallySelected) _filters = _saved;
+  }
+
+  @override
+  void dispose() {
+    unawaited(_preferenceSubscription?.cancel());
+    super.dispose();
   }
 
   Future<void> _openFilters() async {
@@ -79,7 +126,12 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
       showDragHandle: true,
       builder: (_) => _FilterSheet(initial: _filters, saved: _saved),
     );
-    if (mounted && filters != null) setState(() => _filters = filters);
+    if (mounted && filters != null) {
+      setState(() {
+        _manuallySelected = true;
+        _filters = filters;
+      });
+    }
   }
 
   @override
@@ -167,9 +219,12 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
             padding: const EdgeInsets.only(right: AppSpace.compact),
             child: ShowcaseFilterChip(
               label: category?.label ?? 'All',
-              selected: _filters.experience == category?.catalogKey,
+              selected: category == null
+                  ? _filters.experiences.isEmpty
+                  : _filters.experiences.contains(category.catalogKey),
               category: category,
               onSelected: (selected) => setState(() {
+                _manuallySelected = true;
                 _filters = _filters.withExperience(
                   selected ? category?.catalogKey : null,
                 );
@@ -348,6 +403,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         originDistrictId: _draft.originDistrictId,
         season: _draft.season,
         experience: _draft.experience,
+        preferredExperiences: _draft.preferredExperiences,
       ),
     );
   }
@@ -410,6 +466,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                       originDistrictId: _draft.originDistrictId,
                       season: _draft.season,
                       experience: _draft.experience,
+                      preferredExperiences: _draft.preferredExperiences,
                     ),
                   ),
                 ),
@@ -437,6 +494,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                         originDistrictId: origin,
                         season: _draft.season,
                         experience: _draft.experience,
+                        preferredExperiences: _draft.preferredExperiences,
                       ),
                     ),
                   ),
@@ -452,6 +510,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                       originDistrictId: _draft.originDistrictId,
                       season: season,
                       experience: _draft.experience,
+                      preferredExperiences: _draft.preferredExperiences,
                     ),
                   ),
                 ),
