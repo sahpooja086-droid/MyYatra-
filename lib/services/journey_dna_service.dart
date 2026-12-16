@@ -85,6 +85,9 @@ class FirestoreJourneyDnaStore implements JourneyDnaStore {
   final String _uid;
   final DocumentReference<Map<String, dynamic>> _document;
 
+  /// Lets the dashboard use the same Firebase app for its other owner reads.
+  FirebaseAuth get sessionAuth => _auth;
+
   @override
   final bool canWrite;
 
@@ -134,6 +137,7 @@ class JourneyDnaService extends ChangeNotifier {
     this.watchDistricts,
     this.watchPlaces,
     this.preferences = const JourneyDnaPreferences(),
+    this.watchPreferences,
     this.activityCategories = const [],
     this.store,
   });
@@ -143,6 +147,7 @@ class JourneyDnaService extends ChangeNotifier {
   final Stream<List<DistrictModel>> Function()? watchDistricts;
   final Stream<List<PlaceModel>> Function()? watchPlaces;
   final JourneyDnaPreferences preferences;
+  final Stream<JourneyDnaPreferences> Function()? watchPreferences;
   final Iterable<String> activityCategories;
   final JourneyDnaStore? store;
 
@@ -200,9 +205,13 @@ class JourneyDnaService extends ChangeNotifier {
     List<VisitModel>? visits = watchVisits == null ? const [] : null;
     List<DistrictModel>? districts = watchDistricts == null ? const [] : null;
     List<PlaceModel>? places = watchPlaces == null ? const [] : null;
+    JourneyDnaPreferences? savedPreferences = watchPreferences == null
+        ? preferences
+        : null;
     var visitError = false;
     var districtError = false;
     var placeError = false;
+    var preferenceError = false;
 
     void calculate() {
       final districtIds = watchVisits == null
@@ -222,9 +231,11 @@ class JourneyDnaService extends ChangeNotifier {
           false;
       _hasError =
           visitError ||
+          preferenceError ||
           (needsDistricts && districtError) ||
           (needsPlaces && placeError);
       if (_hasError ||
+          savedPreferences == null ||
           districtIds == null ||
           (needsDistricts && districts == null) ||
           (needsPlaces && places == null)) {
@@ -232,7 +243,7 @@ class JourneyDnaService extends ChangeNotifier {
         _queueSave(null);
       } else {
         _result = JourneyDna.score(
-          preferences: preferences,
+          preferences: savedPreferences!,
           visitedDistrictIds: districtIds,
           visits: visits ?? const [],
           districts: districts ?? const [],
@@ -300,6 +311,10 @@ class JourneyDnaService extends ChangeNotifier {
     observe(watchPlaces, (value, failed) {
       places = value;
       placeError = failed;
+    });
+    observe(watchPreferences, (value, failed) {
+      savedPreferences = value;
+      preferenceError = failed;
     });
     unawaited(_loadSaved(attempt));
     calculate();

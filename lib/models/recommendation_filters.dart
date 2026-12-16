@@ -61,6 +61,7 @@ class RecommendationFilters {
     this.originDistrictId,
     this.season,
     this.experience,
+    this.preferredExperiences = const {},
   });
 
   final RecommendationBudget budget;
@@ -68,12 +69,16 @@ class RecommendationFilters {
   final String? originDistrictId;
   final RecommendationSeason? season;
   final String? experience;
+  final Set<String> preferredExperiences;
+
+  Set<String> get experiences =>
+      experience == null ? preferredExperiences : {experience!};
 
   bool get isActive =>
       budget.isActive ||
       distance != null ||
       season != null ||
-      experience != null;
+      experiences.isNotEmpty;
 
   RecommendationFilters withExperience(String? value) => RecommendationFilters(
     budget: budget,
@@ -89,6 +94,6 @@ class RecommendationFilters {
           (originDistrictId != null &&
               item.distanceByOrigin[originDistrictId] == distance)) &&
       (season == null || item.seasons.contains(season)) &&
-      (experience == null ||
-          item.district.experienceTypes.contains(experience));
+      (experiences.isEmpty ||
+          item.district.experienceTypes.any(experiences.contains));
 }
