@@ -395,7 +395,7 @@ class PaperExploreSection extends StatelessWidget {
               Expanded(
                 child: _shortcut(
                   'Begin a Yatra',
-                  Icons.map_outlined,
+                  Icons.hiking_outlined,
                   _pink,
                   onBegin,
                 ),
@@ -419,8 +419,8 @@ class PaperExploreSection extends StatelessWidget {
             children: [
               Expanded(
                 child: _shortcut(
-                  'Districts',
-                  Icons.terrain_rounded,
+                  'District Map',
+                  Icons.map_outlined,
                   _lavender,
                   onDistricts,
                 ),

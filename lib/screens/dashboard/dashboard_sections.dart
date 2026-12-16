@@ -480,11 +480,13 @@ class DashboardDestinations extends StatelessWidget {
     this.recommendations,
     this.onSeeAll,
     this.onOpen,
+    this.browse = false,
   });
   final Stream<List<DistrictModel>>? districts;
   final Stream<Set<String>>? recommendations;
   final VoidCallback? onSeeAll;
   final ValueChanged<DistrictModel>? onOpen;
+  final bool browse;
 
   @override
   Widget build(BuildContext context) {
@@ -492,14 +494,15 @@ class DashboardDestinations extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: DashboardSectionHeading(
-            title: personalized ? 'Recommended for You' : 'Discover Nepal',
-            icon: personalized ? Icons.auto_awesome : Icons.explore_outlined,
-            onSeeAll: onSeeAll,
+        if (!browse)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: DashboardSectionHeading(
+              title: personalized ? 'Recommended for You' : 'Discover Nepal',
+              icon: personalized ? Icons.auto_awesome : Icons.explore_outlined,
+              onSeeAll: onSeeAll,
+            ),
           ),
-        ),
         StreamBuilder<List<DistrictModel>>(
           stream: districts,
           builder: (context, catalog) => StreamBuilder<Set<String>>(
@@ -524,20 +527,38 @@ class DashboardDestinations extends StatelessWidget {
               }
               final candidates = catalog.data ?? const <DistrictModel>[];
               final ids = recommended.data ?? const <String>{};
-              final cards = candidates
-                  .where(
-                    (district) =>
-                        NepalDistrictDirectory.byId(district.id) != null &&
-                        (!personalized || ids.contains(district.id)),
-                  )
-                  .take(12)
-                  .toList();
+              final matches = candidates.where(
+                (district) =>
+                    NepalDistrictDirectory.byId(district.id) != null &&
+                    (!personalized || ids.contains(district.id)),
+              );
+              final cards = (browse ? matches : matches.take(12)).toList();
               if (cards.isEmpty) {
                 return ListTile(
                   title: Text(
                     personalized
                         ? 'No recommendations available yet.'
                         : 'No destinations available yet.',
+                  ),
+                );
+              }
+              if (browse) {
+                return Padding(
+                  padding: const EdgeInsets.all(AppSpace.gutter),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final district in cards)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpace.gap),
+                          child: _DestinationCard(
+                            district: district,
+                            onTap: onOpen == null
+                                ? null
+                                : () => onOpen!(district),
+                          ),
+                        ),
+                    ],
                   ),
                 );
               }
@@ -684,7 +705,7 @@ class DashboardNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     const items = [
       ('Home', Icons.home_outlined, Icons.home),
-      ('Explore', Icons.explore_outlined, Icons.explore),
+      ('Explore Places', Icons.landscape_outlined, Icons.landscape),
       ('Plan', Icons.calendar_month_outlined, Icons.calendar_month),
       ('Saved', Icons.bookmark_outline, Icons.bookmark),
       ('Profile', Icons.person_outline, Icons.person),

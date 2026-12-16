@@ -39,7 +39,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final entry = find.text('For You');
+      final entry = find.text('Begin a Yatra');
       await tester.ensureVisible(entry);
       await tester.tap(entry);
       await tester.pumpAndSettle();
@@ -166,28 +166,58 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       var openedMap = 0;
       var openedSetup = 0;
+      final navigator = GlobalKey<NavigatorState>();
+      final kaski = DistrictModel(
+        id: 'kaski',
+        name: 'Kaski',
+        province: 'Gandaki',
+        description: 'District fixture',
+        experienceTypes: const ['Nature'],
+      );
       await tester.pumpWidget(
         MaterialApp(
+          navigatorKey: navigator,
           home: DashboardScreen(
             onSignOut: () {},
             onExploreDistricts: () async {
               openedMap++;
+              await navigator.currentState!.push<void>(
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('District map')),
+                  ),
+                ),
+              );
             },
             onVisitedDistrictSetup: () {
               openedSetup++;
             },
             watchVisited: () => Stream.value(<String>{}),
+            watchDistricts: () => Stream.value([kaski]),
+            onOpenDistrict: (district) => navigator.currentState!.push<void>(
+              MaterialPageRoute(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: Text('${district.name} details')),
+                ),
+              ),
+            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      for (final tab in ['Home', 'Explore', 'Plan', 'Saved', 'Profile']) {
+      for (final tab in [
+        'Home',
+        'Explore Places',
+        'Plan',
+        'Saved',
+        'Profile',
+      ]) {
         expect(find.text(tab), findsOneWidget);
       }
       for (final title in [
         'Begin a Yatra',
         'For You',
-        'Districts',
+        'District Map',
         'Plan a Trip',
         'Saved Places',
       ]) {
@@ -196,19 +226,34 @@ void main() {
         await tester.pumpAndSettle();
         expect(entry.hitTestable(), findsOneWidget);
       }
-      final districts = find.text('Districts');
+      final districts = find.text('District Map');
       await tester.ensureVisible(districts);
       await tester.tap(districts);
       await tester.pumpAndSettle();
       expect(openedMap, 1);
+      expect(find.text('District map'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       final begin = find.text('Begin a Yatra');
       await tester.ensureVisible(begin);
       await tester.tap(begin);
       await tester.pumpAndSettle();
-      expect(openedMap, 2);
-      await tester.tap(find.text('Explore'));
+      expect(find.text('Recommendations'), findsOneWidget);
+      await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(openedMap, 3);
+      await tester.tap(find.text('Explore Places'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kaski'), findsOneWidget);
+      expect(find.text('District map'), findsNothing);
+      await tester.tap(find.text('Kaski'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kaski details'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Kaski'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(openedMap, 1);
       final seeAll = find.text('See All').first;
       await tester.ensureVisible(seeAll);
       await tester.tap(seeAll);
