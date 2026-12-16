@@ -9,12 +9,14 @@ import '../../models/district_model.dart';
 import '../../models/journey_dna.dart';
 import '../../models/place_model.dart';
 import '../../services/journey_dna_service.dart';
+import '../../services/regional_progress_service.dart';
 import '../../models/visit_model.dart';
 import '../../widgets/myyatra_logo.dart';
 import '../auth/register_screen.dart' show showPrivacyPolicy;
 import '../insights/journey_insights_screen.dart';
 import '../journal/journal_screen.dart';
 import '../photos/photos_screen.dart';
+import '../regional/regional_progress_screen.dart';
 import '../reviews/my_reviews_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/travel_habits_screen.dart';
@@ -182,6 +184,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       Icons.settings_outlined,
       AppColors.rose,
     ),
+    (
+      'Regional Progress',
+      'Visited districts across all provinces',
+      Icons.explore_outlined,
+      AppColors.blue,
+    ),
   ];
 
   late final _profile = widget.watchProfileName?.call();
@@ -255,9 +263,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _push((_) => const TravelHabitsScreen());
       case 12:
         _push((_) => const SettingsScreen());
+      case 13:
+        _openRegionalProgress();
       default:
         _message(_features[index].$1);
     }
+  }
+
+  void _openRegionalProgress() {
+    _push(
+      (_) => RegionalProgressScreen(
+        service: RegionalProgressService(watchVisits: widget.watchJourneyVisits),
+      ),
+    );
   }
 
   void _directory() {
@@ -510,6 +528,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         onTap: () {
                           Navigator.of(context).pop();
                           _explore();
+                        },
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.explore_outlined),
+                        title: const Text('Regional Travel Progress'),
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          _openRegionalProgress();
                         },
                       ),
                       ..._accountActions(name, drawer: true),

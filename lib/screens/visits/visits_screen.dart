@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/visit_model.dart';
+import '../../services/insights_service.dart';
 import '../../services/personal_travel_service.dart';
 import '../auth/auth_widgets.dart';
 import '../common/app_ui.dart';
@@ -26,6 +27,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
     if (visit == null) return;
     try {
       await _service.addVisit(visit);
+      TravelProfileSync.instance.request();
     } catch (error) {
       _show(error);
     }
@@ -35,6 +37,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
     if (!await confirmDelete(context, 'this visit')) return;
     try {
       await _service.deleteVisit(visit.id);
+      TravelProfileSync.instance.request();
     } catch (error) {
       _show(error);
     }

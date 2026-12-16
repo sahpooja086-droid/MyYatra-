@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../data/data_use_inputs.dart';
 import '../models/district_model.dart';
@@ -6,8 +7,10 @@ import '../models/journal_entry_model.dart';
 import '../models/journey_models.dart';
 import '../models/photo_model.dart';
 import '../models/place_model.dart';
+import '../models/travel_habits_model.dart';
 import '../models/visit_model.dart';
 import 'personal_travel_service.dart';
+import 'travel_habits_service.dart';
 
 /// Everything derived from the user's own data, together in one snapshot.
 class TravelInsights {
@@ -15,11 +18,106 @@ class TravelInsights {
     required this.dna,
     required this.gapAnalysis,
     required this.recommendations,
+    this.dnaScores = const {},
+    this.updatedAt,
   });
 
   final JourneyDnaModel dna;
   final GapAnalysisModel gapAnalysis;
   final List<RecommendationModel> recommendations;
+
+  /// Points per experience category, used by the DNA chart.
+  final Map<String, int> dnaScores;
+
+  /// When this snapshot was last calculated and saved.
+  final DateTime? updatedAt;
+
+  /// The same snapshot read back from Firestore.
+  factory TravelInsights.fromMap(Map<String, dynamic>? data) {
+    final values = data ?? const <String, dynamic>{};
+    final updatedAt = switch (values['updatedAt']) {
+      Timestamp timestamp => timestamp.toDate(),
+      DateTime dateTime => dateTime,
+      _ => null,
+    };
+    return TravelInsights(
+      dna: JourneyDnaModel(
+        traits: _stringList(values['traits']),
+        summary: values['dnaSummary'] is String
+            ? values['dnaSummary'] as String
+            : '',
+        updatedAt: updatedAt,
+      ),
+      gapAnalysis: GapAnalysisModel(
+        visitedDistricts: values['gapVisited'] is int
+            ? values['gapVisited'] as int
+            : 0,
+        targetDistricts: values['gapTarget'] is int
+            ? values['gapTarget'] as int
+            : 0,
+        unvisitedDistricts: _stringList(values['gapUnvisited']),
+        missingExperienceTypes: _stringList(values['gapMissingTypes']),
+        coveragePercent: values['gapCoverage'] is int
+            ? values['gapCoverage'] as int
+            : 0,
+      ),
+      recommendations: [
+        for (final raw
+            in values['recommendations'] is List
+                ? values['recommendations'] as List
+                : const [])
+          if (raw is Map)
+            RecommendationModel(
+              title: raw['title'] is String ? raw['title'] as String : '',
+              reason: raw['reason'] is String ? raw['reason'] as String : '',
+              districtId: raw['districtId'] is String
+                  ? raw['districtId'] as String
+                  : '',
+              experienceType: raw['experienceType'] is String
+                  ? raw['experienceType'] as String
+                  : '',
+              placeId: raw['placeId'] is String
+                  ? raw['placeId'] as String
+                  : null,
+            ),
+      ],
+      dnaScores: {
+        if (values['dnaScores'] is Map)
+          for (final entry in (values['dnaScores'] as Map).entries)
+            if (entry.value is int) entry.key.toString(): entry.value as int,
+      },
+      updatedAt: updatedAt,
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'traits': dna.traits,
+      'dnaSummary': dna.summary,
+      'dnaScores': dnaScores,
+      'gapVisited': gapAnalysis.visitedDistricts,
+      'gapTarget': gapAnalysis.targetDistricts,
+      'gapUnvisited': gapAnalysis.unvisitedDistricts,
+      'gapMissingTypes': gapAnalysis.missingExperienceTypes,
+      'gapCoverage': gapAnalysis.coveragePercent,
+      'recommendations': [
+        for (final idea in recommendations)
+          {
+            'title': idea.title,
+            'reason': idea.reason,
+            'districtId': idea.districtId,
+            'experienceType': idea.experienceType,
+            if (idea.placeId != null) 'placeId': idea.placeId,
+          },
+      ],
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+  }
+
+  static List<String> _stringList(Object? value) {
+    if (value is! List) return const [];
+    return value.whereType<String>().toList(growable: false);
+  }
 }
 
 /// Builds Journey DNA, gap analysis, and recommendations from private user
@@ -28,13 +126,61 @@ class TravelInsightsService {
   TravelInsightsService({
     PersonalTravelService? personal,
     FirebaseFirestore? firestore,
+    FirebaseAuth? auth,
+    TravelHabitsService? habits,
   }) : _personal = personal ?? PersonalTravelService(),
-       _firestore = firestore ?? FirebaseFirestore.instance;
+       _firestore = firestore ?? FirebaseFirestore.instance,
+       _auth = auth ?? FirebaseAuth.instance,
+       _habits = habits ?? FirestoreTravelHabitsService();
 
   final PersonalTravelService _personal;
   final FirebaseFirestore _firestore;
+  final FirebaseAuth _auth;
+  final TravelHabitsService _habits;
+
+  String get _uid {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null || uid.isEmpty) {
+      throw const PersonalTravelException('Please sign in again.');
+    }
+    return uid;
+  }
+
+  DocumentReference<Map<String, dynamic>> get _snapshotDocument =>
+      _firestore.doc('users/$_uid/insights/current');
+
+  /// Reads the last saved snapshot straight from the server so a reopened page
+  /// never shows cached or outdated results.
+  Future<TravelInsights?> loadSaved() async {
+    final snapshot = await _snapshotDocument.get(
+      const GetOptions(source: Source.server),
+    );
+    if (!snapshot.exists) return null;
+    return TravelInsights.fromMap(snapshot.data());
+  }
+
+  /// Rebuilds DNA and gaps from the latest saved user data and persists the
+  /// result with a fresh timestamp.
+  Future<TravelInsights> recalculate() async {
+    final insights = await build();
+    final saved = TravelInsights(
+      dna: insights.dna,
+      gapAnalysis: insights.gapAnalysis,
+      recommendations: insights.recommendations,
+      dnaScores: insights.dnaScores,
+      updatedAt: DateTime.now(),
+    );
+    await _snapshotDocument.set(saved.toFirestore());
+    return saved;
+  }
 
   Future<TravelInsights> build({bool saveDna = false}) async {
+    TravelHabitsModel? preferences;
+    try {
+      preferences = await _habits.load();
+    } catch (_) {
+      // Preferences are optional; the rest of the insight inputs still work.
+    }
     final visits = await _personal.getVisitsOnce();
     final journal = await _personal.getJournalEntriesOnce();
     final photos = await _personal.getPhotosOnce();
@@ -53,6 +199,7 @@ class TravelInsightsService {
       photos: photos,
       districts: districts,
       places: places,
+      preferences: preferences,
     );
     if (saveDna) {
       await _personal.saveJourneyDna(insights.dna);
@@ -67,11 +214,24 @@ class TravelInsightsService {
     required List<PhotoModel> photos,
     required List<DistrictModel> districts,
     required List<PlaceModel> places,
+    TravelHabitsModel? preferences,
   }) {
     final districtById = {
       for (final district in districts) district.id: district,
     };
     final scores = {for (final type in journeyExperienceTypes) type: 0};
+
+    if (preferences != null) {
+      for (final interest in preferences.interests) {
+        if (scores.containsKey(interest)) {
+          scores[interest] = scores[interest]! + 3;
+        }
+      }
+      final style = _styleToCategory[preferences.travelStyle];
+      if (style != null && scores.containsKey(style)) {
+        scores[style] = scores[style]! + 2;
+      }
+    }
 
     void addKeywordScores(String text, int weight) {
       final lower = text.toLowerCase();
@@ -175,6 +335,7 @@ class TravelInsightsService {
       dna: dna,
       gapAnalysis: gap,
       recommendations: recommendations,
+      dnaScores: Map<String, int>.unmodifiable(scores),
     );
   }
 
@@ -244,6 +405,13 @@ class TravelInsightsService {
     });
     return results.take(5).toList(growable: false);
   }
+
+  static const Map<String, String> _styleToCategory = {
+    'Adventure': 'Adventure',
+    'Cultural': 'Culture',
+    'Historical': 'History',
+    'Nature': 'Nature',
+  };
 
   static const Map<String, List<String>> _keywords = {
     'Nature': [
@@ -321,4 +489,53 @@ class TravelInsightsService {
       'panorama',
     ],
   };
+}
+
+/// Coordinates background recalculation after a successful user-data change.
+///
+/// Calls made while a recalculation is already running are coalesced into a
+/// single follow-up run, so rapid edits cannot pile up duplicate calculations.
+class TravelProfileSync {
+  TravelProfileSync._();
+
+  static final TravelProfileSync instance = TravelProfileSync._();
+
+  /// Test hook: replaces the Firestore-backed recalculation.
+  Future<void> Function()? recalculateOverride;
+
+  Future<void>? _running;
+  bool _again = false;
+  Future<void> _settled = Future<void>.value();
+
+  /// Requests a recalculation without blocking the caller.
+  void request() {
+    if (_running != null) {
+      _again = true;
+      return;
+    }
+    _settled = _run().whenComplete(() {
+      _running = null;
+      if (_again) {
+        _again = false;
+        request();
+      }
+    });
+    _running = _settled;
+  }
+
+  /// Awaits any running recalculation so a page can show fresh results.
+  Future<void> settled() => _running ?? _settled;
+
+  Future<void> _run() async {
+    try {
+      final override = recalculateOverride;
+      if (override != null) {
+        await override();
+      } else {
+        await TravelInsightsService().recalculate();
+      }
+    } catch (_) {
+      // Background refresh is best-effort; the next visit retries.
+    }
+  }
 }

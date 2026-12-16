@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/journal_entry_model.dart';
+import '../../services/insights_service.dart';
 import '../../services/personal_travel_service.dart';
 import '../auth/auth_widgets.dart';
 import '../common/app_ui.dart';
@@ -30,6 +31,7 @@ class _JournalScreenState extends State<JournalScreen> {
       } else {
         await _service.updateJournalEntry(entry);
       }
+      TravelProfileSync.instance.request();
     } catch (error) {
       _show(error);
     }
@@ -39,6 +41,7 @@ class _JournalScreenState extends State<JournalScreen> {
     if (!await confirmDelete(context, 'this journal entry')) return;
     try {
       await _service.deleteJournalEntry(entry.id);
+      TravelProfileSync.instance.request();
     } catch (error) {
       _show(error);
     }
@@ -46,9 +49,8 @@ class _JournalScreenState extends State<JournalScreen> {
 
   void _show(Object error) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error.toString())),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(error.toString())));
   }
 
   @override

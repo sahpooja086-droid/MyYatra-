@@ -7,6 +7,7 @@ import '../../models/visit_model.dart';
 import '../../services/journey_dna_service.dart';
 import '../../theme/app_theme.dart';
 import '../auth/auth_widgets.dart' show authHeadingStyle;
+import '../common/app_ui.dart' show lastUpdatedLabel;
 
 class JourneyDnaScreen extends StatefulWidget {
   const JourneyDnaScreen({
@@ -136,6 +137,8 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
           description: explanation,
           leading: const Icon(Icons.biotech_outlined, color: AppColors.maroon),
         ),
+        const SizedBox(height: AppSpace.compact),
+        _UpdatedLabel(updatedAt: _dna.lastUpdatedAt),
         if (_dna.hasSaveError)
           ListTile(
             title: const Text('Journey DNA could not be saved'),
@@ -173,6 +176,26 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
       ],
     );
   }
+}
+
+class _UpdatedLabel extends StatelessWidget {
+  const _UpdatedLabel({required this.updatedAt});
+
+  final DateTime? updatedAt;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      const Icon(Icons.schedule, size: 16, color: AppColors.mutedText),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Text(
+          lastUpdatedLabel(updatedAt),
+          style: const TextStyle(color: AppColors.mutedText, fontSize: 13),
+        ),
+      ),
+    ],
+  );
 }
 
 class _SummaryCard extends StatelessWidget {
