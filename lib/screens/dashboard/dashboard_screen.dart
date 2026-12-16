@@ -17,6 +17,7 @@ import '../../services/insights_service.dart';
 import '../../services/journey_dna_service.dart';
 import '../../services/personal_travel_service.dart';
 import '../../services/review_service.dart';
+import '../../services/saved_travel_preferences.dart';
 import '../../services/travel_habits_service.dart';
 import '../../models/visit_model.dart';
 import '../../widgets/myyatra_logo.dart';
@@ -46,6 +47,7 @@ class DashboardScreen extends StatefulWidget {
     this.watchRecommendations,
     this.watchRankedRecommendations,
     this.loadRecommendationPreferences,
+    this.watchSavedPreferences,
     this.watchJourneyVisits,
     this.watchJourneyPlaces,
     this.journeyDnaStore,
@@ -66,6 +68,7 @@ class DashboardScreen extends StatefulWidget {
   final Stream<Set<String>> Function()? watchRecommendations;
   final WatchRankedRecommendations? watchRankedRecommendations;
   final LoadRecommendationPreferences? loadRecommendationPreferences;
+  final Stream<SavedTravelPreferences> Function()? watchSavedPreferences;
   final Stream<List<VisitModel>> Function()? watchJourneyVisits;
   final Stream<List<PlaceModel>> Function()? watchJourneyPlaces;
   final JourneyDnaStore? journeyDnaStore;
@@ -88,7 +91,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
     watchPlaces: widget.watchJourneyPlaces,
     store: widget.journeyDnaStore,
     preferences: widget.journeyDnaPreferences,
+    watchPreferences: _watchSavedPreferences == null
+        ? null
+        : () => _watchSavedPreferences().map((saved) => saved.journeyDna),
   );
+
+  FirebaseAuth? get _sessionAuth {
+    final store = widget.journeyDnaStore;
+    return widget.firebaseAuth ??
+        (store is FirestoreJourneyDnaStore ? store.sessionAuth : null);
+  }
+
+  late final Stream<SavedTravelPreferences> Function()? _watchSavedPreferences =
+      widget.watchSavedPreferences ?? _firestorePreferences();
+
+  Stream<SavedTravelPreferences> Function()? _firestorePreferences() {
+    final store = widget.journeyDnaStore;
+    if (store is! FirestoreJourneyDnaStore || !store.isCurrentOwner) {
+      return null;
+    }
+    final auth = store.sessionAuth;
+    final uid = auth.currentUser?.uid;
+    if (uid == null) return null;
+    return FirestoreSavedTravelPreferences(auth, uid).watch;
+  }
 
   final _journeyVisitedIds = StreamController<Set<String>>();
 
@@ -243,12 +269,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   FirebaseFirestore? get _firestore {
-    final auth = widget.firebaseAuth;
+    final auth = _sessionAuth;
     return auth == null ? null : FirebaseFirestore.instanceFor(app: auth.app);
   }
 
   PersonalTravelService? _personalTravel() {
-    final auth = widget.firebaseAuth;
+    final auth = _sessionAuth;
     if (auth == null) return null;
     return PersonalTravelService(
       auth: auth,
@@ -260,7 +286,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   TravelHabitsService? _travelHabits() {
-    final auth = widget.firebaseAuth;
+    final auth = _sessionAuth;
     if (auth == null) return null;
     return FirestoreTravelHabitsService(auth: auth, firestore: _firestore);
   }
@@ -282,6 +308,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ? _watchCatalogRecommendations
                       : null),
               loadPreferences: widget.loadRecommendationPreferences,
+              watchPreferences:
+                  widget.loadRecommendationPreferences != null ||
+                      _watchSavedPreferences == null
+                  ? null
+                  : () => _watchSavedPreferences().map(
+                      (saved) => saved.recommendations,
+                    ),
               onOpenDistrict: widget.onOpenDistrict,
             ),
           ),
@@ -312,7 +345,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _push(
           (_) => DistrictMapScreen(
             visitsService: FirestoreDistrictVisitsService(
-              auth: widget.firebaseAuth,
+              auth: _sessionAuth,
               firestore: _firestore,
             ),
           ),
@@ -324,10 +357,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 10:
         _push(
           (_) => MyReviewsScreen(
-            service: ReviewService(
-              auth: widget.firebaseAuth,
-              firestore: _firestore,
-            ),
+            service: ReviewService(auth: _sessionAuth, firestore: _firestore),
           ),
         );
       case 11:
