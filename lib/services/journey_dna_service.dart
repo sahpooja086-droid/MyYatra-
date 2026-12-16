@@ -60,7 +60,13 @@ abstract interface class JourneyDnaStore {
   });
 }
 
-class FirestoreJourneyDnaStore implements JourneyDnaStore {
+/// Optional capability for stores that also expose when the DNA last saved.
+abstract interface class JourneyDnaTimestampStore {
+  Future<DateTime?> loadUpdatedAt();
+}
+
+class FirestoreJourneyDnaStore
+    implements JourneyDnaStore, JourneyDnaTimestampStore {
   FirestoreJourneyDnaStore({
     required FirebaseAuth auth,
     required FirebaseFirestore firestore,
@@ -107,6 +113,21 @@ class FirestoreJourneyDnaStore implements JourneyDnaStore {
     if (!isCurrentOwner) return null;
     final summary = snapshot.data()?['summary'];
     return summary is String && summary.trim().isNotEmpty ? summary : null;
+  }
+
+  @override
+  Future<DateTime?> loadUpdatedAt() async {
+    if (!isCurrentOwner) return null;
+    try {
+      final snapshot = await _document.get(
+        const GetOptions(source: Source.server),
+      );
+      if (!isCurrentOwner) return null;
+      final value = snapshot.data()?['updatedAt'];
+      return value is Timestamp ? value.toDate() : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -160,6 +181,7 @@ class JourneyDnaService extends ChangeNotifier {
   bool _started = false;
   JourneyDna? _result;
   String? _savedType;
+  DateTime? _lastUpdatedAt;
   bool _hasError = false;
   bool _hasSaveError = false;
   bool _resolvedLive = false;
@@ -176,6 +198,9 @@ class JourneyDnaService extends ChangeNotifier {
     final live = _result;
     return live == null ? _savedType : live.travelerType;
   }
+
+  /// When the latest DNA result was last saved, or null if never generated.
+  DateTime? get lastUpdatedAt => _active ? _lastUpdatedAt : null;
 
   void start() {
     if (_started) return;
@@ -197,6 +222,7 @@ class JourneyDnaService extends ChangeNotifier {
     final attempt = _attempt;
     _result = null;
     _savedType = null;
+    _lastUpdatedAt = null;
     _hasError = false;
     _hasSaveError = false;
     _desired = null;
@@ -323,10 +349,14 @@ class JourneyDnaService extends ChangeNotifier {
   Future<void> _loadSaved(int attempt) async {
     try {
       final saved = await store?.load();
+      final updatedAt = store is JourneyDnaTimestampStore
+          ? await (store as JourneyDnaTimestampStore).loadUpdatedAt()
+          : null;
       if (!_active || attempt != _attempt || _resolvedLive) {
         return;
       }
       _savedType = saved;
+      _lastUpdatedAt = updatedAt;
       notifyListeners();
     } catch (_) {
       // The saved summary is optional. Live inputs own the loading/error UI.
@@ -349,6 +379,9 @@ class JourneyDnaService extends ChangeNotifier {
       if (!isCurrent()) return;
       try {
         await storage.save(summary, isCurrent: isCurrent);
+        if (!isCurrent()) return;
+        _lastUpdatedAt = DateTime.now();
+        notifyListeners();
       } catch (_) {
         if (!isCurrent()) return;
         _hasSaveError = true;

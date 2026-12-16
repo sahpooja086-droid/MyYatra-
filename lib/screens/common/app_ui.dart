@@ -149,8 +149,33 @@ Future<bool> confirmDelete(BuildContext context, String what) async {
 String formatDate(DateTime date) {
   final local = date.toLocal();
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   return '${local.day} ${months[local.month - 1]} ${local.year}';
+}
+
+/// Human readable timestamp such as `14 Dec 2026, 7:30 PM`.
+String formatDateTime(DateTime value) {
+  final local = value.toLocal();
+  final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  final minute = local.minute.toString().padLeft(2, '0');
+  final period = local.hour < 12 ? 'AM' : 'PM';
+  return '${formatDate(local)}, $hour:$minute $period';
+}
+
+/// The label shown on DNA and gap screens for the last calculation time.
+String lastUpdatedLabel(DateTime? value) {
+  if (value == null) return 'Not generated yet';
+  return 'Last updated: ${formatDateTime(value)}';
 }

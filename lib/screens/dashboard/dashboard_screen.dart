@@ -16,6 +16,7 @@ import '../../services/district_visits_service.dart';
 import '../../services/insights_service.dart';
 import '../../services/journey_dna_service.dart';
 import '../../services/personal_travel_service.dart';
+import '../../services/regional_progress_service.dart';
 import '../../services/review_service.dart';
 import '../../services/saved_travel_preferences.dart';
 import '../../services/travel_habits_service.dart';
@@ -26,6 +27,7 @@ import '../recommendations/recommendations_screen.dart';
 import '../insights/journey_insights_screen.dart';
 import '../journal/journal_screen.dart';
 import '../photos/photos_screen.dart';
+import '../regional/regional_progress_screen.dart';
 import '../reviews/my_reviews_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/travel_habits_screen.dart';
@@ -225,6 +227,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       Icons.settings_outlined,
       AppColors.rose,
     ),
+    (
+      'Regional Progress',
+      'Visited districts across all provinces',
+      Icons.explore_outlined,
+      AppColors.blue,
+    ),
   ];
 
   late final _profile = widget.watchProfileName?.call();
@@ -383,9 +391,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _push((_) => TravelHabitsScreen(service: _travelHabits()));
       case 12:
         _push((_) => _settings());
+      case 13:
+        _openRegionalProgress();
       default:
         _message(_features[index].$1);
     }
+  }
+
+  void _openRegionalProgress() {
+    _push(
+      (_) => RegionalProgressScreen(
+        service: RegionalProgressService(watchVisits: widget.watchJourneyVisits),
+      ),
+    );
   }
 
   /// Older providers supply ordered district IDs without trip metadata.

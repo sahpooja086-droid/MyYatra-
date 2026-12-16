@@ -1,5 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../data/nepal_district_directory.dart';
+import 'recommendation_filters.dart';
+
 /// The signed-in user's stated travel preferences.
 ///
 /// The document lives at `users/{uid}/travelHabits/current`. The three habit
@@ -14,6 +17,9 @@ class TravelHabitsModel {
     this.budget,
     this.distance,
     this.season,
+    this.budgetMinimumNpr,
+    this.budgetMaximumNpr,
+    this.startingDistrictId,
   });
 
   final String travelFrequency;
@@ -32,6 +38,13 @@ class TravelHabitsModel {
   /// Preferred travel season (spring, summer, autumn, or winter).
   final String? season;
 
+  /// Optional inclusive numeric budget range in NPR.
+  final int? budgetMinimumNpr;
+  final int? budgetMaximumNpr;
+
+  /// Canonical district ID the traveller prefers to start from.
+  final String? startingDistrictId;
+
   /// True when the saved record has at least one meaningful preference value.
   bool get hasSavedPreferences =>
       travelFrequency.trim().isNotEmpty ||
@@ -40,7 +53,60 @@ class TravelHabitsModel {
       interests.isNotEmpty ||
       _isSet(budget) ||
       _isSet(distance) ||
-      _isSet(season);
+      _isSet(season) ||
+      budgetMinimumNpr != null ||
+      budgetMaximumNpr != null ||
+      _isSet(startingDistrictId);
+
+  /// Converts the saved fields into the session filter contract used by the
+  /// Recommendations screen. Invalid or unsupported values are left inactive.
+  RecommendationFilters toRecommendationFilters() {
+    final validOrigin = startingDistrictId != null &&
+        NepalDistrictDirectory.byId(startingDistrictId!) != null;
+    final minimum = budgetMinimumNpr;
+    final maximum = budgetMaximumNpr;
+    final validRange = (minimum == null || minimum >= 0) &&
+        (maximum == null || maximum >= 0) &&
+        (minimum == null || maximum == null || minimum <= maximum);
+    return RecommendationFilters(
+      budget: validRange
+          ? RecommendationBudget(minimumNpr: minimum, maximumNpr: maximum)
+          : const RecommendationBudget(),
+      distance: validOrigin
+          ? switch (distance) {
+              'Nearby' => RecommendationDistance.near,
+              'Medium distance' => RecommendationDistance.medium,
+              'Long distance' => RecommendationDistance.far,
+              _ => null,
+            }
+          : null,
+      originDistrictId: validOrigin ? startingDistrictId : null,
+      season: switch (season) {
+        'Spring' => RecommendationSeason.spring,
+        'Summer' => RecommendationSeason.summer,
+        'Autumn' => RecommendationSeason.autumn,
+        'Winter' => RecommendationSeason.winter,
+        _ => null,
+      },
+      experience: _preferredExperience(),
+    );
+  }
+
+  String? _preferredExperience() {
+    for (final interest in interests) {
+      final mapped = switch (interest) {
+        'History' => 'Historical',
+        'Nature' ||
+        'Adventure' ||
+        'Culture' ||
+        'Food' ||
+        'Historical' => interest,
+        _ => null,
+      };
+      if (mapped != null) return mapped;
+    }
+    return null;
+  }
 
   factory TravelHabitsModel.fromMap(Map<String, dynamic>? data) {
     final values = data ?? const <String, dynamic>{};
@@ -52,6 +118,9 @@ class TravelHabitsModel {
       budget: _optionalText(values['budget']),
       distance: _optionalText(values['distance']),
       season: _optionalText(values['season']),
+      budgetMinimumNpr: _optionalInt(values['budgetMinimumNpr']),
+      budgetMaximumNpr: _optionalInt(values['budgetMaximumNpr']),
+      startingDistrictId: _optionalText(values['startingDistrictId']),
     );
   }
 
@@ -74,12 +143,23 @@ class TravelHabitsModel {
     if (_isSet(season)) {
       data['season'] = season;
     }
+    if (budgetMinimumNpr != null) {
+      data['budgetMinimumNpr'] = budgetMinimumNpr;
+    }
+    if (budgetMaximumNpr != null) {
+      data['budgetMaximumNpr'] = budgetMaximumNpr;
+    }
+    if (_isSet(startingDistrictId)) {
+      data['startingDistrictId'] = startingDistrictId;
+    }
     return data;
   }
 
   static bool _isSet(String? value) => value != null && value.trim().isNotEmpty;
 
   static String _text(Object? value) => value is String ? value : '';
+
+  static int? _optionalInt(Object? value) => value is int ? value : null;
 
   static String? _optionalText(Object? value) {
     if (value is! String || value.trim().isEmpty) return null;

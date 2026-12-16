@@ -17,6 +17,7 @@ class VisitModel {
     this.visitedAt,
     this.notes = '',
     this.rating,
+    this.activityTypes = const [],
     this.createdAt,
     this.updatedAt,
   });
@@ -35,6 +36,7 @@ class VisitModel {
     required PlaceModel place,
     required DateTime visitedAt,
     required int rating,
+    List<String> activityTypes = const [],
   }) {
     final snapshot = place.toVisitSnapshot();
     return VisitModel(
@@ -44,6 +46,7 @@ class VisitModel {
       placeName: snapshot['placeName']!,
       visitedAt: visitedAt,
       rating: rating,
+      activityTypes: activityTypes,
     );
   }
 
@@ -63,6 +66,9 @@ class VisitModel {
   final DateTime? visitedAt;
   final String notes;
   final int? rating;
+
+  /// Activities experienced during this visit, such as Nature or Food.
+  final List<String> activityTypes;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -85,23 +91,27 @@ class VisitModel {
       visitedAt: _asDate(values['visitedAt']),
       notes: values['notes'] as String? ?? '',
       rating: values['rating'] as int?,
+      activityTypes: _activityTypes(values['activityTypes']),
       createdAt: _asDate(values['createdAt']),
       updatedAt: _asDate(values['updatedAt']),
     );
   }
 
-  Map<String, dynamic> toFirestore() => {
+  /// [asPlaceVisit] lets an edit turn a legacy district-only record into a
+  /// full place visit while keeping the same document ID.
+  Map<String, dynamic> toFirestore({bool asPlaceVisit = false}) => {
     'districtId': districtId,
     'visitedAt': _timestamp(visitedAt),
     'createdAt': _timestamp(createdAt) ?? FieldValue.serverTimestamp(),
     'updatedAt': FieldValue.serverTimestamp(),
-    if (isDistrictOnlyVisit)
+    if (isDistrictOnlyVisit && !asPlaceVisit)
       'districtName': districtName
     else ...{
       'placeId': placeId,
       'placeName': placeName,
       'notes': notes,
       'rating': rating,
+      if (activityTypes.isNotEmpty) 'activityTypes': activityTypes,
     },
   };
 }
@@ -114,3 +124,16 @@ DateTime? _asDate(Object? value) => switch (value) {
   DateTime dateTime => dateTime,
   _ => null,
 };
+
+List<String> _activityTypes(Object? value) {
+  if (value is! List) return const [];
+  final result = <String>[];
+  for (final item in value) {
+    if (item is! String) continue;
+    final trimmed = item.trim();
+    if (trimmed.isNotEmpty && !result.contains(trimmed)) {
+      result.add(trimmed);
+    }
+  }
+  return result;
+}

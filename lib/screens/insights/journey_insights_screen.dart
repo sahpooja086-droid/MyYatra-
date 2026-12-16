@@ -6,11 +6,7 @@ import '../auth/auth_widgets.dart';
 import '../common/app_ui.dart';
 
 class JourneyInsightsScreen extends StatefulWidget {
-  const JourneyInsightsScreen({
-    super.key,
-    this.initialIndex = 0,
-    this.service,
-  });
+  const JourneyInsightsScreen({super.key, this.initialIndex = 0, this.service});
 
   final int initialIndex;
   final TravelInsightsService? service;
@@ -22,10 +18,16 @@ class JourneyInsightsScreen extends StatefulWidget {
 class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
   late final TravelInsightsService _service =
       widget.service ?? TravelInsightsService();
-  late Future<TravelInsights> _future = _service.build();
+  late Future<TravelInsights> _future = _load();
+
+  Future<TravelInsights> _load() async {
+    await TravelProfileSync.instance.settled();
+    final saved = await _service.loadSaved();
+    return saved ?? await _service.recalculate();
+  }
 
   void _reload() {
-    setState(() => _future = _service.build());
+    setState(() => _future = _service.recalculate());
   }
 
   @override
@@ -69,8 +71,15 @@ class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
             final insights = snapshot.data!;
             return TabBarView(
               children: [
-                _DnaTab(dna: insights.dna),
-                _GapTab(gaps: insights.gapAnalysis),
+                _DnaTab(
+                  dna: insights.dna,
+                  scores: insights.dnaScores,
+                  updatedAt: insights.updatedAt,
+                ),
+                _GapTab(
+                  gaps: insights.gapAnalysis,
+                  updatedAt: insights.updatedAt,
+                ),
                 _IdeasTab(recommendations: insights.recommendations),
               ],
             );
@@ -82,12 +91,21 @@ class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
 }
 
 class _DnaTab extends StatelessWidget {
-  const _DnaTab({required this.dna});
+  const _DnaTab({
+    required this.dna,
+    required this.scores,
+    required this.updatedAt,
+  });
 
   final JourneyDnaModel dna;
+  final Map<String, int> scores;
+  final DateTime? updatedAt;
 
   @override
   Widget build(BuildContext context) {
+    final ranked = scores.entries.where((entry) => entry.value > 0).toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final highest = ranked.isEmpty ? 0 : ranked.first.value;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -110,7 +128,9 @@ class _DnaTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  dna.summary,
+                  dna.summary.isEmpty
+                      ? 'Add a visit, activity, or preference to build your DNA.'
+                      : dna.summary,
                   style: const TextStyle(height: 1.4),
                 ),
                 if (dna.traits.isNotEmpty) ...[
@@ -119,19 +139,67 @@ class _DnaTab extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final trait in dna.traits)
-                        AppInfoChip(label: trait),
+                      for (final trait in dna.traits) AppInfoChip(label: trait),
                     ],
                   ),
                 ],
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.schedule,
+                      size: 16,
+                      color: AuthPalette.mutedText,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        lastUpdatedLabel(updatedAt),
+                        style: const TextStyle(
+                          color: AuthPalette.mutedText,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
         ),
+        if (ranked.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const Text(
+            'DNA chart',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AuthPalette.ink,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            color: Colors.white,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  for (final entry in ranked)
+                    _ScoreBar(
+                      label: entry.key,
+                      value: entry.value,
+                      max: highest,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         const Text(
-          'Built from your visits, journal entries, photo captions, and the '
-          'experience types of the districts you have visited.',
+          'Built from your visits, activities, travel preferences, journal '
+          'entries, photo captions, and the experience types of the districts '
+          'you have visited.',
           style: TextStyle(color: AuthPalette.mutedText, height: 1.4),
         ),
       ],
@@ -139,13 +207,62 @@ class _DnaTab extends StatelessWidget {
   }
 }
 
-class _GapTab extends StatelessWidget {
-  const _GapTab({required this.gaps});
+class _ScoreBar extends StatelessWidget {
+  const _ScoreBar({
+    required this.label,
+    required this.value,
+    required this.max,
+  });
 
-  final GapAnalysisModel gaps;
+  final String label;
+  final int value;
+  final int max;
 
   @override
   Widget build(BuildContext context) {
+    final fraction = max == 0 ? 0.0 : value / max;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(label)),
+              Text(
+                '$value',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AuthPalette.maroon,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: fraction,
+              minHeight: 8,
+              backgroundColor: const Color(0xFFF0E4E8),
+              color: AuthPalette.maroon,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GapTab extends StatelessWidget {
+  const _GapTab({required this.gaps, required this.updatedAt});
+
+  final GapAnalysisModel gaps;
+  final DateTime? updatedAt;
+
+  @override
+  Widget build(BuildContext context) {
+    final coverage = gaps.coveragePercent.clamp(0, 100);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -159,17 +276,47 @@ class _GapTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${gaps.coveragePercent}% district coverage',
+                  '$coverage% district coverage',
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
                     color: AuthPalette.ink,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: coverage / 100,
+                    minHeight: 12,
+                    backgroundColor: const Color(0xFFF0E4E8),
+                    color: AuthPalette.maroon,
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Text(
                   'You have recorded visits in ${gaps.visitedDistricts} of '
                   '${gaps.targetDistricts} published districts.',
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.schedule,
+                      size: 16,
+                      color: AuthPalette.mutedText,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        lastUpdatedLabel(updatedAt),
+                        style: const TextStyle(
+                          color: AuthPalette.mutedText,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 if (gaps.missingExperienceTypes.isNotEmpty) ...[
                   const SizedBox(height: 16),
@@ -202,10 +349,7 @@ class _GapTab extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             gaps.unvisitedDistricts.join(', '),
-            style: const TextStyle(
-              color: AuthPalette.mutedText,
-              height: 1.4,
-            ),
+            style: const TextStyle(color: AuthPalette.mutedText, height: 1.4),
           ),
         ],
       ],
