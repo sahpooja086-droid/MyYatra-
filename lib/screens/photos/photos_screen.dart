@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../models/photo_model.dart';
+import '../../services/insights_service.dart';
 import '../../services/personal_travel_service.dart';
 import '../auth/auth_widgets.dart';
 import '../common/app_ui.dart';
@@ -72,6 +73,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
         districtId: draft.districtId,
         capturedAt: draft.capturedAt,
       );
+      TravelProfileSync.instance.request();
     } catch (error) {
       _show(error);
     }
@@ -81,6 +83,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
     if (!await confirmDelete(context, 'this photo')) return;
     try {
       await _service.deletePhoto(photo);
+      TravelProfileSync.instance.request();
     } catch (error) {
       _show(error);
     }
@@ -88,9 +91,8 @@ class _PhotosScreenState extends State<PhotosScreen> {
 
   void _show(Object error) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error.toString())),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(error.toString())));
   }
 
   @override
@@ -257,9 +259,9 @@ class _PhotoFormDialogState extends State<_PhotoFormDialog> {
     if (!_formKey.currentState!.validate()) return;
     final picked = _picked;
     if (picked == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Choose an image first.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Choose an image first.')));
       return;
     }
     Navigator.pop(
@@ -288,9 +290,7 @@ class _PhotoFormDialogState extends State<_PhotoFormDialog> {
                 onPressed: _picking ? null : _pick,
                 icon: const Icon(Icons.photo_library_outlined),
                 label: Text(
-                  _picked == null
-                      ? 'Choose image'
-                      : 'Choose a different image',
+                  _picked == null ? 'Choose image' : 'Choose a different image',
                 ),
               ),
               if (_picked != null)

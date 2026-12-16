@@ -5,6 +5,7 @@ import '../data/nepal_district_directory.dart';
 import '../models/place_model.dart';
 import '../models/visit_model.dart';
 import 'district_service.dart';
+import 'insights_service.dart';
 import 'place_service.dart';
 
 /// Shares the published catalog and the existing owner-private visit collection.
@@ -125,6 +126,7 @@ class TravelerDistrictCatalog {
       );
       transaction.set(record, visit.toFirestore());
     });
+    TravelProfileSync.instance.request();
   }
 
   Future<void> markVisited(String districtId) async {
@@ -160,6 +162,7 @@ class TravelerDistrictCatalog {
       final saved = await document.get(const GetOptions(source: Source.server));
       if (_auth.currentUser?.uid != uid || !saved.exists) rethrow;
     }
+    TravelProfileSync.instance.request();
   }
 
   String _requireUid() {

@@ -148,6 +148,10 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function journeyTraitTypes() {
+      return ['Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography'];
+    }
+
     function validReview(reviewId, data) {
       return data.keys().hasOnly([
           'ownerUid', 'displayName', 'targetType', 'targetId', 'rating', 'text',
@@ -524,6 +528,46 @@ service cloud.firestore {
       allow get, list: if isOwner(uid);
       allow create, update: if isOwner(uid)
         && validJourneyDna(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
+    // Saved Travel DNA and Travel Gap snapshot, refreshed after user data
+    // changes so reopened pages show the last successful calculation.
+    match /users/{uid}/insights/{documentId} {
+      allow get, list: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly([
+          'traits', 'dnaSummary', 'dnaScores', 'gapVisited', 'gapTarget',
+          'gapUnvisited', 'gapMissingTypes', 'gapCoverage', 'recommendations',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'traits', 'dnaSummary', 'dnaScores', 'gapVisited', 'gapTarget',
+          'gapUnvisited', 'gapMissingTypes', 'gapCoverage', 'recommendations',
+          'updatedAt'
+        ])
+        && request.resource.data.traits is list
+        && request.resource.data.traits.size() <= 6
+        && request.resource.data.traits.hasOnly([
+          'Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography'
+        ])
+        && request.resource.data.dnaSummary is string
+        && request.resource.data.dnaSummary.size() <= 1000
+        && request.resource.data.dnaScores is map
+        && request.resource.data.gapVisited is int
+        && request.resource.data.gapVisited >= 0
+        && request.resource.data.gapTarget is int
+        && request.resource.data.gapTarget >= 0
+        && request.resource.data.gapUnvisited is list
+        && request.resource.data.gapUnvisited.size() <= 200
+        && request.resource.data.gapMissingTypes is list
+        && request.resource.data.gapMissingTypes.hasOnly(journeyTraitTypes())
+        && request.resource.data.gapCoverage is int
+        && request.resource.data.gapCoverage >= 0
+        && request.resource.data.gapCoverage <= 100
+        && request.resource.data.recommendations is list
+        && request.resource.data.recommendations.size() <= 20
+        && request.resource.data.updatedAt is timestamp;
       allow delete: if isOwner(uid);
     }
 

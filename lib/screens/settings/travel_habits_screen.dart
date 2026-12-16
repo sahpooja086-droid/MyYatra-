@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/travel_habits_model.dart';
+import '../../services/insights_service.dart';
 import '../../services/travel_habits_service.dart';
 import '../auth/auth_widgets.dart';
 import '../common/app_ui.dart';
@@ -124,6 +125,7 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
       );
       if (!mounted) return;
       setState(() => _isLoading = false);
+      TravelProfileSync.instance.request();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Travel habits saved'),
