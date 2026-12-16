@@ -148,9 +148,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   static const _features = [
     (
-      'Explore Districts',
+      'Explore Places',
       'Discover places, culture and experiences',
-      Icons.map_outlined,
+      Icons.landscape_outlined,
       AppColors.rose,
     ),
     (
@@ -190,7 +190,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       AppColors.rose,
     ),
     (
-      'District Map',
+      'My District Map',
       'Mark districts you have visited',
       Icons.public,
       AppColors.blue,
@@ -268,6 +268,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (mounted) setState(() => _tab = previous);
   }
 
+  void _explorePlaces() {
+    final districts = widget.watchDistricts?.call();
+    _push(
+      (_) => Scaffold(
+        backgroundColor: dashboardPaper,
+        appBar: AppBar(title: const Text('Explore Places')),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            child: DashboardDestinations(
+              browse: true,
+              districts: districts,
+              onOpen: widget.onOpenDistrict,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   FirebaseFirestore? get _firestore {
     final auth = _sessionAuth;
     return auth == null ? null : FirebaseFirestore.instanceFor(app: auth.app);
@@ -296,7 +315,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _openFeature(int index) {
     switch (index) {
       case 0:
-        _explore();
+        _explorePlaces();
       case 1:
         Navigator.of(context).push<void>(
           MaterialPageRoute(
@@ -627,7 +646,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 16),
               PaperExploreSection(
-                onBegin: _explore,
+                onBegin: () => _openFeature(1),
                 onRecommendations: () => _openFeature(1),
                 onDistricts: _explore,
                 onPlan: () => _openFeature(4),
@@ -640,7 +659,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         DashboardDestinations(
           districts: _districts,
           recommendations: _recommendations,
-          onSeeAll: widget.onExploreDistricts == null ? null : _explore,
+          onSeeAll: _districts == null ? null : _explorePlaces,
           onOpen: widget.onOpenDistrict,
         ),
       ],
@@ -677,11 +696,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         child: MyYatraLogo(size: MyYatraLogoSize.medium),
                       ),
                       ListTile(
-                        leading: const Icon(Icons.map_outlined),
-                        title: const Text('Explore Districts'),
+                        leading: const Icon(Icons.landscape_outlined),
+                        title: const Text('Explore Places'),
                         onTap: () {
                           Navigator.of(context).pop();
-                          _explore();
+                          _explorePlaces();
                         },
                       ),
                       ..._accountActions(name, drawer: true),
@@ -779,7 +798,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 },
                 onSelected: (index) {
                   if (index == 1) {
-                    _explore();
+                    _explorePlaces();
                   } else {
                     const tabs = [0, 1, 3, 5, 4];
                     setState(() => _tab = tabs[index]);
