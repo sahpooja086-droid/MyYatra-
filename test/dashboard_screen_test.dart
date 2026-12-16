@@ -39,7 +39,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final entry = find.text('Begin a Yatra');
+      final entry = find.text('For You');
       await tester.ensureVisible(entry);
       await tester.tap(entry);
       await tester.pumpAndSettle();
@@ -238,7 +238,9 @@ void main() {
       await tester.ensureVisible(begin);
       await tester.tap(begin);
       await tester.pumpAndSettle();
-      expect(find.text('Recommendations'), findsOneWidget);
+      expect(find.text('Plan Your Yatra'), findsOneWidget);
+      await tester.tap(find.text('Find My Yatra'));
+      await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Explore Places'));

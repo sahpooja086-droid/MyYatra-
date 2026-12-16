@@ -316,6 +316,13 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                                     color: AppColors.mutedText,
                                   ),
                                 ),
+                              for (final reason in item.reasons)
+                                Text(
+                                  reason,
+                                  style: const TextStyle(
+                                    color: AppColors.mutedText,
+                                  ),
+                                ),
                             ],
                           ),
                         ),
