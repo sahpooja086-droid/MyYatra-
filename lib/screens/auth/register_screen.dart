@@ -40,7 +40,9 @@ Future<void> showPrivacyPolicy(BuildContext context) async {
 }
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.auth});
+
+  final FirebaseAuth? auth;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -88,11 +90,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
-      final credential = await FirebaseAuth.instance
-          .createUserWithEmailAndPassword(
-            email: _emailController.text.trim(),
-            password: _passwordController.text.trim(),
-          );
+      final auth = widget.auth ?? FirebaseAuth.instance;
+      final firestore = FirebaseFirestore.instanceFor(app: auth.app);
+      final credential = await auth.createUserWithEmailAndPassword(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+      );
 
       final user = credential.user;
 
@@ -102,7 +105,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       await user.updateDisplayName(_nameController.text.trim());
 
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+      await firestore.collection('users').doc(user.uid).set({
         'uid': user.uid,
         'fullName': _nameController.text.trim(),
         'displayName': _nameController.text.trim(),
@@ -113,7 +116,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'createdAt': FieldValue.serverTimestamp(),
       });
 
-      if (!mounted) return;
+      // AuthGate may already be closing this route after account creation.
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
