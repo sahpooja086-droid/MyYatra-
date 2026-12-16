@@ -182,7 +182,10 @@ void main() {
     testWidgets('Register here link opens the registration screen', (
       tester,
     ) async {
-      await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+      final auth = _RecordingAuth();
+      await tester.pumpWidget(
+        MaterialApp(home: LoginScreen(auth: auth, useEmulator: true)),
+      );
 
       expect(find.text('Register here'), findsOneWidget);
       await tester.ensureVisible(find.text('Register here'));
@@ -190,6 +193,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(RegisterScreen), findsOneWidget);
+      expect(
+        tester.widget<RegisterScreen>(find.byType(RegisterScreen)).auth,
+        same(auth),
+      );
       expect(
         find.text('Create your account and explore Nepal'),
         findsOneWidget,
