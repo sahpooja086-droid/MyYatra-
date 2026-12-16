@@ -15,6 +15,7 @@ import '../../models/recommendation_filters.dart';
 import '../../services/district_visits_service.dart';
 import '../../services/insights_service.dart';
 import '../../services/journey_dna_service.dart';
+import '../../services/live_recommendation_provider.dart';
 import '../../services/personal_travel_service.dart';
 import '../../services/review_service.dart';
 import '../../services/saved_travel_preferences.dart';
@@ -23,6 +24,7 @@ import '../../models/visit_model.dart';
 import '../../widgets/myyatra_logo.dart';
 import '../auth/register_screen.dart' show showPrivacyPolicy;
 import '../recommendations/recommendations_screen.dart';
+import '../recommendations/yatra_planner_screen.dart';
 import '../insights/journey_insights_screen.dart';
 import '../journal/journal_screen.dart';
 import '../photos/photos_screen.dart';
@@ -84,6 +86,7 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  final _liveRecommendationProvider = const LiveRecommendationProvider();
   late final _journeyDna = JourneyDnaService(
     watchVisited: widget.watchVisited == null ? null : _watchJourneyDistrictIds,
     watchVisits: widget.watchJourneyVisits,
@@ -320,12 +323,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Navigator.of(context).push<void>(
           MaterialPageRoute(
             builder: (_) => RecommendationsScreen(
-              watchRanked:
-                  widget.watchRankedRecommendations ??
-                  (widget.watchRecommendations != null &&
-                          widget.watchDistricts != null
-                      ? _watchCatalogRecommendations
-                      : null),
+              watchRanked: _recommendationWatch,
               loadPreferences: widget.loadRecommendationPreferences,
               watchPreferences:
                   widget.loadRecommendationPreferences != null ||
@@ -388,40 +386,80 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  /// Older providers supply ordered district IDs without trip metadata.
+  WatchRankedRecommendations? get _recommendationWatch =>
+      widget.watchRankedRecommendations ??
+      (widget.watchRecommendations != null && widget.watchDistricts != null
+          ? _watchCatalogRecommendations
+          : widget.watchDistricts != null &&
+                widget.watchVisited != null &&
+                _sessionAuth?.currentUser != null
+          ? _watchLiveRecommendations
+          : null);
+
+  void _beginYatra() => _push(
+    (_) => YatraPlannerScreen(
+      watchRanked: _recommendationWatch,
+      onOpenDistrict: widget.onOpenDistrict,
+    ),
+  );
+
+  /// Builds live recommendations from the current catalog and owner data.
+  Stream<List<RankedRecommendation>> _watchLiveRecommendations() {
+    final catalog = widget.watchDistricts!();
+    final visited = widget.watchVisited!();
+    final saved = _watchSavedPreferences?.call().map((value) => value.recommendations) ??
+        Stream<RecommendationFilters>.value(const RecommendationFilters());
+    return _combineRecommendations(catalog, visited, saved);
+  }
+
+  /// Preserves the established injected ID order for legacy providers.
   Stream<List<RankedRecommendation>> _watchCatalogRecommendations() {
-    final rankings = widget.watchRecommendations!();
+    final ids = widget.watchRecommendations!();
     final catalog = widget.watchDistricts!();
     return Stream.multi((output) {
-      Set<String>? ids;
-      Map<String, DistrictModel>? districts;
-      var completed = 0;
+      Set<String>? order;
+      Map<String, DistrictModel>? records;
       void emit() {
-        final ordered = ids;
-        final records = districts;
-        if (ordered == null || records == null) return;
+        if (order == null || records == null) return;
         output.add([
-          for (final id in ordered)
-            if (records[id] case final district?)
+          for (final id in order!)
+            if (records![id] case final district?)
               RankedRecommendation(district: district),
         ]);
       }
+      final idSubscription = ids.listen((value) { order = value; emit(); }, onError: output.addError);
+      final catalogSubscription = catalog.listen((value) { records = {for (final item in value) item.id: item}; emit(); }, onError: output.addError);
+      output.onCancel = () async => Future.wait([idSubscription.cancel(), catalogSubscription.cancel()]);
+    });
+  }
 
-      void finish() {
-        if (++completed == 2) output.close();
+  Stream<List<RankedRecommendation>> _combineRecommendations(
+    Stream<List<DistrictModel>> catalog,
+    Stream<Set<String>> visited,
+    Stream<RecommendationFilters> saved,
+  ) {
+    return Stream.multi((output) {
+      Set<String>? visitedIds;
+      Map<String, DistrictModel>? districts;
+      var preferences = const RecommendationFilters();
+      var hasPreferences = _watchSavedPreferences == null;
+      void emit() {
+        final records = districts;
+        final visits = visitedIds;
+        if (records == null || visits == null || !hasPreferences) return;
+        output.add(_liveRecommendationProvider.rank(
+          districts: records.values.toList(),
+          visitedDistrictIds: visits,
+          preferences: preferences,
+          journeyDna: _journeyDna.result,
+        ));
       }
-
-      final rankedSubscription = rankings.listen(
+      final visitedSubscription = visited.listen(
         (value) {
-          ids = value;
+          visitedIds = value;
           emit();
         },
         onError: output.addError,
-        onDone: () {
-          ids ??= const {};
-          emit();
-          finish();
-        },
       );
       final districtSubscription = catalog.listen(
         (value) {
@@ -429,16 +467,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
           emit();
         },
         onError: output.addError,
-        onDone: () {
-          districts ??= const {};
-          emit();
-          finish();
-        },
       );
+      final preferenceSubscription = saved.listen((value) {
+        preferences = value;
+        hasPreferences = true;
+        emit();
+      }, onError: output.addError);
+      void refreshDna() => emit();
+      _journeyDna.addListener(refreshDna);
       output.onCancel = () async {
+        _journeyDna.removeListener(refreshDna);
         await Future.wait([
-          rankedSubscription.cancel(),
+          visitedSubscription.cancel(),
           districtSubscription.cancel(),
+          preferenceSubscription.cancel(),
         ]);
       };
     });
@@ -646,7 +688,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 16),
               PaperExploreSection(
-                onBegin: () => _openFeature(1),
+                onBegin: _beginYatra,
                 onRecommendations: () => _openFeature(1),
                 onDistricts: _explore,
                 onPlan: () => _openFeature(4),

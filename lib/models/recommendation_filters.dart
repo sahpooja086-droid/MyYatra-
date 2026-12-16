@@ -45,6 +45,7 @@ class RankedRecommendation {
     this.estimatedBudget,
     this.distanceByOrigin = const {},
     this.seasons = const {},
+    this.reasons = const [],
   });
 
   final DistrictModel district;
@@ -52,6 +53,7 @@ class RankedRecommendation {
   final RecommendationBudget? estimatedBudget;
   final Map<String, RecommendationDistance> distanceByOrigin;
   final Set<RecommendationSeason> seasons;
+  final List<String> reasons;
 }
 
 class RecommendationFilters {
