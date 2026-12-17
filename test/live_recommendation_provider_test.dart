@@ -14,21 +14,31 @@ void main() {
     experienceTypes: experiences,
   );
 
-  test('ranks interest matches first and explains factual preference matches', () {
-    final results = provider.rank(
-      districts: [district('culture', ['Culture']), district('nature', ['Nature'])],
-      visitedDistrictIds: const {},
-      preferences: const RecommendationFilters(
-        preferredExperiences: {'Nature'},
-      ),
-    );
-    expect(results.map((value) => value.district.id), ['nature', 'culture']);
-    expect(results.first.reasons, ['Matches your interest in Nature.']);
-  });
+  test(
+    'ranks interest matches first and explains factual preference matches',
+    () {
+      final results = provider.rank(
+        districts: [
+          district('culture', ['Culture']),
+          district('nature', ['Nature']),
+        ],
+        visitedDistrictIds: const {},
+        preferences: const RecommendationFilters(
+          preferredExperiences: {'Nature'},
+        ),
+      );
+      expect(results.map((value) => value.district.id), ['nature', 'culture']);
+      expect(results.first.reasons, ['Matches your interest in Nature.']);
+    },
+  );
 
   test('excludes visited districts and uses deterministic ties', () {
     final results = provider.rank(
-      districts: [district('z', ['Culture']), district('a', ['Culture']), district('seen', ['Nature'])],
+      districts: [
+        district('z', ['Culture']),
+        district('a', ['Culture']),
+        district('seen', ['Nature']),
+      ],
       visitedDistrictIds: const {'seen'},
       preferences: const RecommendationFilters(),
     );
@@ -37,11 +47,11 @@ void main() {
   });
 
   test('uses Journey DNA category scores when available', () {
-    final dna = JourneyDna.score(
-      activityCategories: const ['Adventure'],
-    );
+    final dna = JourneyDna.score(activityCategories: const ['Adventure']);
     final results = provider.rank(
-      districts: [district('trail', ['Adventure'])],
+      districts: [
+        district('trail', ['Adventure']),
+      ],
       visitedDistrictIds: const {},
       preferences: const RecommendationFilters(),
       journeyDna: dna,
@@ -50,10 +60,68 @@ void main() {
   });
 
   test('empty catalog returns no recommendations', () {
-    expect(provider.rank(
-      districts: const [],
-      visitedDistrictIds: const {},
-      preferences: const RecommendationFilters(),
-    ), isEmpty);
+    expect(
+      provider.rank(
+        districts: const [],
+        visitedDistrictIds: const {},
+        preferences: const RecommendationFilters(),
+      ),
+      isEmpty,
+    );
+  });
+
+  test('connects catalog cost ranges and best-season labels to filters', () {
+    final result = provider
+        .rank(
+          districts: [
+            DistrictModel(
+              id: 'verified',
+              name: 'Verified',
+              province: 'Bagmati',
+              description: '',
+              experienceTypes: const ['Nature'],
+              travelDetails: const {
+                'estimatedCost': 'NPR 1,000 to 2,500',
+                'bestSeason': 'Spring and October',
+              },
+            ),
+          ],
+          visitedDistrictIds: const {},
+          preferences: const RecommendationFilters(),
+        )
+        .single;
+
+    expect(result.estimatedBudget?.minimumNpr, 1000);
+    expect(result.estimatedBudget?.maximumNpr, 2500);
+    expect(result.seasons, {
+      RecommendationSeason.spring,
+      RecommendationSeason.autumn,
+    });
+  });
+
+  test('leaves missing and ambiguous catalog metadata unavailable', () {
+    final results = provider
+        .rank(
+          districts: [
+            DistrictModel(
+              id: 'ambiguous',
+              name: 'Ambiguous',
+              province: 'Bagmati',
+              description: '',
+              experienceTypes: const ['Nature'],
+              travelDetails: const {
+                'estimatedCost': '1,000 per day, 2,000 total',
+                'bestSeason': 'Information not available yet',
+              },
+            ),
+          ],
+          visitedDistrictIds: const {},
+          preferences: const RecommendationFilters(),
+        )
+        .single;
+
+    expect(results.estimatedBudget, isNull);
+    expect(results.distanceByOrigin, isEmpty);
+    expect(results.seasons, isEmpty);
   });
 }

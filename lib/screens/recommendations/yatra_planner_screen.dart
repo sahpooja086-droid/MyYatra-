@@ -8,7 +8,11 @@ import '../../theme/showcase_theme.dart';
 
 /// Trip-specific selections remain local to this route and never save to profile.
 class YatraPlannerScreen extends StatefulWidget {
-  const YatraPlannerScreen({super.key, required this.watchRanked, this.onOpenDistrict});
+  const YatraPlannerScreen({
+    super.key,
+    required this.watchRanked,
+    this.onOpenDistrict,
+  });
 
   final WatchRankedRecommendations? watchRanked;
   final ValueChanged<DistrictModel>? onOpenDistrict;
@@ -22,6 +26,34 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
   String? _experience;
   RecommendationSeason? _season;
   bool _search = false;
+  Stream<List<RankedRecommendation>>? _tripResults;
+
+  void _findYatra() {
+    try {
+      _tripResults = widget.watchRanked?.call();
+    } catch (error, stack) {
+      _tripResults = Stream.error(error, stack);
+    }
+    setState(() => _search = true);
+  }
+
+  bool _matchesTrip(RankedRecommendation item) {
+    // The selected origin is used to avoid recommending the same district as
+    // the destination. It does not imply a route or distance calculation.
+    if (_origin != null && item.district.id == _origin) return false;
+    if (_experience != null &&
+        !item.district.experienceTypes.any(
+          (value) => value.toLowerCase() == _experience!.toLowerCase(),
+        )) {
+      return false;
+    }
+    if (_season != null &&
+        !item.seasons.contains(_season) &&
+        !_catalogSeasonMatches(item.district, _season!)) {
+      return false;
+    }
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -31,45 +63,119 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text('Plan your next journey', style: ShowcaseTheme.heading(size: 26).copyWith(color: AppColors.maroon)),
+          Text(
+            'Plan your next journey',
+            style: ShowcaseTheme.heading(size: 26)
+                .copyWith(color: AppColors.maroon),
+          ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
             initialValue: _origin,
+            isExpanded: true,
+            menuMaxHeight: 320,
             decoration: const InputDecoration(labelText: 'Starting district'),
-            items: [for (final district in NepalDistrictDirectory.districts) DropdownMenuItem(value: district.id, child: Text(district.name, overflow: TextOverflow.ellipsis))],
+            items: [
+              for (final district in NepalDistrictDirectory.districts)
+                DropdownMenuItem(
+                  value: district.id,
+                  child: Text(district.name, overflow: TextOverflow.ellipsis),
+                ),
+            ],
             onChanged: (value) => setState(() => _origin = value),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text(
+              'The starting district is excluded from destinations. Distance ranking is unavailable without verified route or coordinate data.',
+            ),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: _experience,
-            decoration: const InputDecoration(labelText: 'Experience preference'),
-            items: const ['Nature', 'Adventure', 'Culture', 'Historical', 'Food', 'Religious/Spiritual'].map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+            decoration: const InputDecoration(
+              labelText: 'Experience preference',
+            ),
+            items:
+                const [
+                      'Nature',
+                      'Adventure',
+                      'Culture',
+                      'Historical',
+                      'Food',
+                      'Religious/Spiritual',
+                    ]
+                    .map(
+                      (value) =>
+                          DropdownMenuItem(value: value, child: Text(value)),
+                    )
+                    .toList(),
             onChanged: (value) => setState(() => _experience = value),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<RecommendationSeason>(
             initialValue: _season,
             decoration: const InputDecoration(labelText: 'Preferred season'),
-            items: RecommendationSeason.values.map((value) => DropdownMenuItem(value: value, child: Text(value.name))).toList(),
+            items: RecommendationSeason.values
+                .map(
+                  (value) =>
+                      DropdownMenuItem(value: value, child: Text(value.name)),
+                )
+                .toList(),
             onChanged: (value) => setState(() => _season = value),
           ),
           const SizedBox(height: 12),
-          const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('Budget and duration filters are unavailable until verified district costs and trip-duration data are provided.'))),
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Text(
+                'Budget and duration filters are unavailable until verified district costs and trip-duration data are provided.',
+              ),
+            ),
+          ),
           const SizedBox(height: 12),
-          FilledButton(onPressed: widget.watchRanked == null ? null : () => setState(() => _search = true), child: const Text('Find My Yatra')),
+          FilledButton(
+            onPressed: widget.watchRanked == null ? null : _findYatra,
+            child: const Text('Find My Yatra'),
+          ),
           if (_search) ...[
             const SizedBox(height: 18),
             StreamBuilder<List<RankedRecommendation>>(
-              stream: widget.watchRanked?.call(),
+              stream: _tripResults,
               builder: (context, snapshot) {
-                if (snapshot.hasError) return Column(children: [const Text('Trips could not be loaded.'), TextButton(onPressed: () => setState(() {}), child: const Text('Retry'))]);
-                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-                final results = snapshot.data!.where((item) =>
-                  (_experience == null || item.district.experienceTypes.any((value) => value.toLowerCase() == _experience!.toLowerCase())) &&
-                  (_season == null || item.seasons.contains(_season) || _catalogSeasonMatches(item.district, _season!))
-                ).toList();
-                if (results.isEmpty) return const Text('No destinations match these trip preferences yet.');
-                return Column(children: [for (final item in results) Card(child: ListTile(title: Text(item.district.name), subtitle: Text(item.reasons.join(' ')), onTap: widget.onOpenDistrict == null ? null : () => widget.onOpenDistrict!(item.district)))]);
+                if (snapshot.hasError) {
+                  return Column(
+                    children: [
+                      const Text('Trips could not be loaded.'),
+                      TextButton(
+                        onPressed: () => setState(() {}),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final results = snapshot.data!.where(_matchesTrip).toList();
+                if (results.isEmpty) {
+                  return const Text(
+                    'No destinations match these trip preferences yet.',
+                  );
+                }
+                return Column(
+                  children: [
+                    for (final item in results)
+                      Card(
+                        child: ListTile(
+                          title: Text(item.district.name),
+                          subtitle: Text(item.reasons.join(' ')),
+                          onTap: widget.onOpenDistrict == null
+                              ? null
+                              : () => widget.onOpenDistrict!(item.district),
+                        ),
+                      ),
+                  ],
+                );
               },
             ),
           ],
@@ -79,17 +185,32 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
   );
 }
 
-bool _catalogSeasonMatches(DistrictModel district, RecommendationSeason season) {
+bool _catalogSeasonMatches(
+  DistrictModel district,
+  RecommendationSeason season,
+) {
   final catalogValue = district.travelDetails['bestSeason']?.toLowerCase();
-  if (catalogValue == null || catalogValue.trim().isEmpty ||
+  if (catalogValue == null ||
+      catalogValue.trim().isEmpty ||
       catalogValue == DistrictModel.unavailableInformation.toLowerCase()) {
     return false;
   }
   final aliases = switch (season) {
     RecommendationSeason.spring => const ['spring', 'march', 'april', 'may'],
     RecommendationSeason.summer => const ['summer', 'june', 'july', 'august'],
-    RecommendationSeason.autumn => const ['autumn', 'fall', 'september', 'october', 'november'],
-    RecommendationSeason.winter => const ['winter', 'december', 'january', 'february'],
+    RecommendationSeason.autumn => const [
+      'autumn',
+      'fall',
+      'september',
+      'october',
+      'november',
+    ],
+    RecommendationSeason.winter => const [
+      'winter',
+      'december',
+      'january',
+      'february',
+    ],
   };
   return aliases.any(catalogValue.contains);
 }

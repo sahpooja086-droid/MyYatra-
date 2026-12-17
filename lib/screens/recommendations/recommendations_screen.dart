@@ -267,15 +267,33 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
         final ranked = snapshot.data ?? const [];
         final matches = ranked.where(_filters.matches).toList(growable: false);
         if (matches.isEmpty) {
-          return _list(
-            notice: Text(
-              ranked.isEmpty ? 'There are no recommendations to show yet.' : 'No recommendations match your filters. Try a wider budget or clear a filter.',
-            ),
-          );
+          return _list(notice: Text(_emptyMessage(ranked)));
         }
         return _list(items: matches);
       },
     );
+  }
+
+  String _emptyMessage(List<RankedRecommendation> ranked) {
+    if (ranked.isEmpty) return 'There are no recommendations to show yet.';
+    final unavailable = <String>[];
+    if (_filters.budget.isActive &&
+        ranked.any((item) => item.estimatedBudget == null)) {
+      unavailable.add('verified cost ranges');
+    }
+    if (_filters.distance != null &&
+        ranked.any(
+          (item) => item.distanceByOrigin[_filters.originDistrictId] == null,
+        )) {
+      unavailable.add('verified distances for the selected origin');
+    }
+    if (_filters.season != null && ranked.any((item) => item.seasons.isEmpty)) {
+      unavailable.add('catalog season information');
+    }
+    if (unavailable.isNotEmpty) {
+      return 'No recommendations match your filters using the available data. Some destinations could not be checked because ${unavailable.join(', ')} are missing. Clear or change a filter to see more destinations.';
+    }
+    return 'No recommendations match your filters. Try a wider budget or clear a filter.';
   }
 
   Widget _list({Widget? notice, List<RankedRecommendation> items = const []}) =>
@@ -435,6 +453,9 @@ class _FilterSheetState extends State<_FilterSheet> {
                 Text('Filter recommendations', style: _heading(24)),
                 const SizedBox(height: AppSpace.gutter),
                 Text('Budget (NPR)', style: _heading(17)),
+                const Text(
+                  'Budget filtering uses only catalog cost ranges; destinations without a usable range cannot match.',
+                ),
                 const SizedBox(height: AppSpace.compact),
                 TextFormField(
                   controller: _minimum,
@@ -463,6 +484,9 @@ class _FilterSheetState extends State<_FilterSheet> {
                 ),
                 const SizedBox(height: AppSpace.gutter),
                 Text('Distance', style: _heading(17)),
+                const Text(
+                  'Distance filtering requires verified distance data for the selected starting district.',
+                ),
                 _choices(
                   selected: _draft.distance,
                   options: RecommendationDistance.values,
