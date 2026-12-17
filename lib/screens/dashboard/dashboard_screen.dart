@@ -243,8 +243,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       widget.watchJourneyVisits == null && widget.watchVisited != null
       ? _journeyVisitedIds.stream
       : widget.watchVisited?.call();
-  late final _districts = widget.watchDistricts?.call();
-  late final _recommendations = widget.watchRecommendations?.call();
   int _tab = 0;
 
   void _message(String title, [String message = 'Coming Soon']) {
@@ -450,8 +448,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
               RankedRecommendation(district: district),
         ]);
       }
-      final idSubscription = ids.listen((value) { order = value; emit(); }, onError: output.addError, onDone: () { order ??= const {}; emit(); finish(); });
-      final catalogSubscription = catalog.listen((value) { records = {for (final item in value) item.id: item}; emit(); }, onError: output.addError, onDone: () { records ??= const {}; emit(); finish(); });
+      final idSubscription = ids.listen(
+        (value) {
+          order = value;
+          emit();
+        },
+        onError: output.addError,
+        onDone: () {
+          order ??= const {};
+          emit();
+          finish();
+        },
+      );
+      final catalogSubscription = catalog.listen(
+        (value) {
+          records = {for (final item in value) item.id: item};
+          emit();
+        },
+        onError: output.addError,
+        onDone: () {
+          records ??= const {};
+          emit();
+          finish();
+        },
+      );
       output.onCancel = () async => Future.wait([idSubscription.cancel(), catalogSubscription.cancel()]);
     });
   }
@@ -477,6 +497,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           journeyDna: _journeyDna.result,
         ));
       }
+
       final visitedSubscription = visited.listen(
         (value) {
           visitedIds = value;
@@ -667,7 +688,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   ) {
     return ListView(
       key: const PageStorageKey('dashboard-home'),
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 8),
       children: [
         PaperDashboardHeader(
           name: name,
@@ -698,7 +719,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: const Text('Retry'),
                   ),
                 ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               ListenableBuilder(
                 listenable: _journeyDna,
                 builder: (context, child) => PaperTravelStyleCard(
@@ -714,18 +735,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 onBegin: _beginYatra,
                 onRecommendations: () => _openFeature(1),
                 onDistricts: _explore,
-                onPlan: () => _openFeature(4),
-                onSaved: () => _openFeature(5),
+                onExplorationGaps: () => _openFeature(3),
                 onSeeAll: _directory,
               ),
             ],
           ),
-        ),
-        DashboardDestinations(
-          districts: _districts,
-          recommendations: _recommendations,
-          onSeeAll: _districts == null ? null : _explorePlaces,
-          onOpen: widget.onOpenDistrict,
         ),
       ],
     );
