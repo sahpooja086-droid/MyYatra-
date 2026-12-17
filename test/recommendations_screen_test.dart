@@ -236,6 +236,35 @@ void main() {
     },
   );
 
+  testWidgets('explains when active filters need missing catalog metadata', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RecommendationsScreen(
+          watchRanked: () => Stream.value([
+            RankedRecommendation(
+              district: _district('unknown-cost', 'Unknown cost', 'Nature'),
+            ),
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _sheet(tester);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Maximum budget'),
+      '2500',
+    );
+    await _tapVisible(tester, 'Apply Filters');
+
+    expect(
+      find.textContaining('verified cost ranges are missing'),
+      findsOneWidget,
+    );
+    expect(find.text('No recommendations match your filters.'), findsNothing);
+  });
+
   testWidgets('distance requires an origin and season selection applies', (
     tester,
   ) async {

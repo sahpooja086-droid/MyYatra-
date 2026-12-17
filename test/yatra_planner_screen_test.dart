@@ -84,4 +84,48 @@ void main() {
       );
     },
   );
+
+  testWidgets('starting district is excluded from its destination results', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: YatraPlannerScreen(
+          watchRanked: () => Stream.value([
+            RankedRecommendation(
+              district: district('kathmandu', ['Culture'], 'Spring'),
+            ),
+            RankedRecommendation(
+              district: district('kaski', ['Nature'], 'Spring'),
+            ),
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final origin = find.byType(DropdownButtonFormField<String>).first;
+    await tester.ensureVisible(origin);
+    await tester.tap(origin);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Kathmandu'),
+      180,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Kathmandu').last);
+    await tester.pumpAndSettle();
+
+    final findYatra = find.text('Find My Yatra');
+    await tester.ensureVisible(findYatra);
+    await tester.tap(findYatra);
+    await tester.pumpAndSettle();
+
+    expect(find.text('kaski'), findsOneWidget);
+    expect(find.text('kathmandu'), findsNothing);
+    expect(
+      find.textContaining('Distance ranking is unavailable'),
+      findsOneWidget,
+    );
+  });
 }
