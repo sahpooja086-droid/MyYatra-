@@ -75,6 +75,39 @@ class UserProfileService {
     );
   }
 
+  Future<List<String>> loadInterests() async =>
+      (await loadCurrentProfile()).interests;
+
+  /// Updates only the interest field on the existing authenticated profile.
+  /// `update` is intentionally used so a missing profile cannot be recreated
+  /// as an incomplete registration document.
+  Future<void> saveInterests(Iterable<String> interests) async {
+    final uid = _requireUid();
+    final requested = interests.toSet();
+    if (requested.isEmpty ||
+        requested.any(
+          (interest) => !supportedTravelInterests.contains(interest),
+        )) {
+      throw ArgumentError('Choose one or more valid travel interests.');
+    }
+    final selected = supportedTravelInterests
+        .where(requested.contains)
+        .toList(growable: false);
+    final reference = _profile(uid);
+    final existing = await reference.get(
+      const GetOptions(source: Source.server),
+    );
+    if (!existing.exists) {
+      throw StateError(
+        'Your profile could not be found. Please contact support.',
+      );
+    }
+    if (_requireUid() != uid) {
+      throw StateError('The signed-in account changed. Please try again.');
+    }
+    await reference.update({'interests': selected});
+  }
+
   Future<void> updatePhotoUrl(String photoUrl) async {
     final uid = _requireUid();
     final trimmedUrl = photoUrl.trim();

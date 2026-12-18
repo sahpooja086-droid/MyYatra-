@@ -14,6 +14,7 @@ void main() {
         'location': 'Kathmandu',
         'travellerType': 'Nature Explorer',
         'profilePictureUrl': 'https://example.test/profile.png',
+        'interests': ['Food', 'Nature', 'Unknown', 4],
         'policyAccepted': true,
       });
 
@@ -26,7 +27,12 @@ void main() {
       expect(profile.location, 'Kathmandu');
       expect(profile.travellerType, 'Nature Explorer');
       expect(profile.photoUrl, 'https://example.test/profile.png');
+      expect(profile.interests, ['Nature', 'Food']);
       expect(profile.copyWith(fullName: 'Updated').location, 'Kathmandu');
+      expect(profile.copyWith(fullName: 'Updated').interests, [
+        'Nature',
+        'Food',
+      ]);
     },
   );
 

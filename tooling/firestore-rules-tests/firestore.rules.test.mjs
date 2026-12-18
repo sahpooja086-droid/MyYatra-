@@ -219,11 +219,15 @@ test('both registration payloads work without allowing profile privilege injecti
 test('profile interests accept only valid nonempty owner updates and preserve profile fields', async () => {
   const owner = testEnvironment.authenticatedContext('interest-owner').firestore();
   const other = testEnvironment.authenticatedContext('other').firestore();
+  const unauthenticated = testEnvironment.unauthenticatedContext().firestore();
   const ref = doc(owner, 'users', 'interest-owner');
+  const photoUrl =
+    'http://10.0.2.2:9199/v0/b/demo-myyatra.appspot.com/o/users%2Finterest-owner%2Fphotos%2Fprofile.jpg?alt=media&token=download-token';
   await assertSucceeds(setDoc(ref, {
     uid: 'interest-owner',
     fullName: 'Interest Traveler',
     email: 'interest@example.test',
+    photoUrl,
     policyAccepted: true,
     policyVersion: '1.0',
     policyAcceptedAt: serverTimestamp(),
@@ -239,6 +243,7 @@ test('profile interests accept only valid nonempty owner updates and preserve pr
   assert.deepEqual(updated.interests, interests);
   assert.equal(updated.fullName, 'Interest Traveler');
   assert.equal(updated.email, 'interest@example.test');
+  assert.equal(updated.photoUrl, photoUrl);
   assert.equal(updated.policyAccepted, true);
   assert.ok(updated.createdAt instanceof Timestamp);
 
@@ -249,6 +254,15 @@ test('profile interests accept only valid nonempty owner updates and preserve pr
   await assertFails(updateDoc(ref, { interests: ['History'] }));
   await assertFails(updateDoc(ref, { interests: ['Nature', 'Nature'] }));
   await assertFails(updateDoc(doc(other, ref.path), { interests: ['Nature'] }));
+  await assertFails(updateDoc(doc(unauthenticated, ref.path), {
+    interests: ['Nature'],
+  }));
+  await assertFails(updateDoc(ref, {
+    photoUrl: 'http://storage.example.test/users/interest-owner/photo.jpg',
+  }));
+  await assertFails(updateDoc(ref, {
+    photoUrl: 'http://10.0.2.2:9198/v0/b/demo-myyatra.appspot.com/o/users%2Finterest-owner%2Fphotos%2Fprofile.jpg?alt=media&token=download-token',
+  }));
 });
 
 test('account owner can remove their profile and visited-district onboarding marker', async () => {

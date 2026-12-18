@@ -1,3 +1,12 @@
+const supportedTravelInterests = <String>[
+  'Nature',
+  'Adventure',
+  'Culture',
+  'Food',
+  'Historical',
+  'Religious / Spiritual',
+];
+
 class UserProfile {
   const UserProfile({
     required this.uid,
@@ -9,6 +18,7 @@ class UserProfile {
     this.location,
     this.travellerType,
     this.photoUrl,
+    this.interests = const [],
   });
 
   final String uid;
@@ -20,6 +30,7 @@ class UserProfile {
   final String? location;
   final String? travellerType;
   final String? photoUrl;
+  final List<String> interests;
 
   factory UserProfile.fromFirestore(String uid, Map<String, dynamic> data) {
     return UserProfile(
@@ -42,6 +53,7 @@ class UserProfile {
         'profilePhotoUrl',
         'profilePictureUrl',
       ]),
+      interests: _travelInterests(data['interests']),
     );
   }
 
@@ -50,6 +62,7 @@ class UserProfile {
     String? ageRange,
     String? occupation,
     List<String>? travelCompanions,
+    List<String>? interests,
   }) {
     return UserProfile(
       uid: uid,
@@ -61,6 +74,7 @@ class UserProfile {
       location: location,
       travellerType: travellerType,
       photoUrl: photoUrl,
+      interests: interests ?? this.interests,
     );
   }
 
@@ -77,6 +91,12 @@ class UserProfile {
     }
     return remaining.isEmpty;
   }
+}
+
+List<String> _travelInterests(Object? value) {
+  if (value is! List) return const [];
+  final selected = value.whereType<String>().toSet();
+  return List.unmodifiable(supportedTravelInterests.where(selected.contains));
 }
 
 String? _profileLocation(Map<String, dynamic> data) {
