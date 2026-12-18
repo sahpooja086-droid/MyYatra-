@@ -327,6 +327,36 @@ void main() {
     expect(find.text('Manang'), findsOneWidget);
   });
 
+  testWidgets(
+    'asks to finish setup first and unlocks recommendations once complete',
+    (tester) async {
+      final setup = StreamController<bool>();
+      addTearDown(setup.close);
+      var finishTapped = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecommendationsScreen(
+            watchRanked: () => Stream.value(_ranked),
+            watchSetupComplete: () => setup.stream,
+            onFinishSetup: () => finishTapped++,
+          ),
+        ),
+      );
+      await tester.pump();
+      setup.add(false);
+      await tester.pumpAndSettle();
+      expect(find.text('Finish your setup first'), findsOneWidget);
+      expect(find.text('Manang'), findsNothing);
+      await _tapVisible(tester, 'Finish setup');
+      expect(finishTapped, 1);
+
+      setup.add(true);
+      await tester.pumpAndSettle();
+      expect(find.text('Finish your setup first'), findsNothing);
+      expect(find.text('Manang'), findsOneWidget);
+    },
+  );
+
   testWidgets('narrow large-text layout and district navigation work', (
     tester,
   ) async {
