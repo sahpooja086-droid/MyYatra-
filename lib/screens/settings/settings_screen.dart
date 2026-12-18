@@ -1,16 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../../services/travel_habits_service.dart';
+import '../../services/travel_interest_service.dart';
 import '../auth/auth_widgets.dart';
 import 'data_use_screen.dart';
 import 'preferences_screen.dart';
+import 'travel_interest_selection_screen.dart';
 import 'travel_habits_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, this.email, this.travelHabits});
+  const SettingsScreen({
+    super.key,
+    this.email,
+    this.travelHabits,
+    this.travelInterests,
+  });
 
   final String? email;
   final TravelHabitsService? travelHabits;
+  final TravelInterestService? travelInterests;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +65,35 @@ class SettingsScreen extends StatelessWidget {
                     builder: (_) => PreferencesScreen(service: travelHabits),
                   ),
                 ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              color: Colors.white,
+              child: ListTile(
+                leading: const Icon(
+                  Icons.explore_outlined,
+                  color: AuthPalette.maroon,
+                ),
+                title: const Text('Travel interests'),
+                subtitle: const Text(
+                  'Choose the travel experiences that inspire you.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final saved = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute<bool>(
+                      builder: (_) => TravelInterestSelectionScreen(
+                        service: travelInterests,
+                      ),
+                    ),
+                  );
+                  if (saved == true && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Travel interests saved.')),
+                    );
+                  }
+                },
               ),
             ),
             const SizedBox(height: 12),

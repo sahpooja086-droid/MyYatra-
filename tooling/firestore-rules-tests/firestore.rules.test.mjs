@@ -216,6 +216,41 @@ test('both registration payloads work without allowing profile privilege injecti
   await assertSucceeds(deleteDoc(ref));
 });
 
+test('profile interests accept only valid nonempty owner updates and preserve profile fields', async () => {
+  const owner = testEnvironment.authenticatedContext('interest-owner').firestore();
+  const other = testEnvironment.authenticatedContext('other').firestore();
+  const ref = doc(owner, 'users', 'interest-owner');
+  await assertSucceeds(setDoc(ref, {
+    uid: 'interest-owner',
+    fullName: 'Interest Traveler',
+    email: 'interest@example.test',
+    policyAccepted: true,
+    policyVersion: '1.0',
+    policyAcceptedAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+  }));
+
+  const interests = [
+    'Nature', 'Adventure', 'Culture', 'Food', 'Historical',
+    'Religious / Spiritual',
+  ];
+  await assertSucceeds(updateDoc(ref, { interests }));
+  const updated = (await getDoc(ref)).data();
+  assert.deepEqual(updated.interests, interests);
+  assert.equal(updated.fullName, 'Interest Traveler');
+  assert.equal(updated.email, 'interest@example.test');
+  assert.equal(updated.policyAccepted, true);
+  assert.ok(updated.createdAt instanceof Timestamp);
+
+  await assertSucceeds(updateDoc(ref, { interests: ['Nature', 'Food'] }));
+  assert.deepEqual((await getDoc(ref)).data().interests, ['Nature', 'Food']);
+  await assertFails(updateDoc(ref, { interests: [] }));
+  await assertFails(updateDoc(ref, { interests: 'Nature' }));
+  await assertFails(updateDoc(ref, { interests: ['History'] }));
+  await assertFails(updateDoc(ref, { interests: ['Nature', 'Nature'] }));
+  await assertFails(updateDoc(doc(other, ref.path), { interests: ['Nature'] }));
+});
+
 test('account owner can remove their profile and visited-district onboarding marker', async () => {
   const owner = testEnvironment.authenticatedContext('traveler').firestore();
   const other = testEnvironment.authenticatedContext('other').firestore();

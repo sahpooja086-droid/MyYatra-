@@ -32,6 +32,7 @@ import '../photos/photos_screen.dart';
 import '../regional/regional_progress_screen.dart';
 import '../reviews/my_reviews_screen.dart';
 import '../settings/settings_screen.dart';
+import '../../services/travel_interest_service.dart';
 import '../settings/travel_habits_screen.dart';
 import '../visits/district_map_screen.dart';
 import '../visits/visits_screen.dart';
@@ -319,7 +320,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return FirestoreTravelHabitsService(auth: auth, firestore: _firestore);
   }
 
-  SettingsScreen _settings() => SettingsScreen(travelHabits: _travelHabits());
+  TravelInterestService? _travelInterests() {
+    final auth = _sessionAuth;
+    if (auth == null) return null;
+    return FirestoreTravelInterestService(auth: auth, firestore: _firestore!);
+  }
+
+  SettingsScreen _settings() => SettingsScreen(
+    travelHabits: _travelHabits(),
+    travelInterests: _travelInterests(),
+  );
 
   void _openFeature(int index) {
     switch (index) {

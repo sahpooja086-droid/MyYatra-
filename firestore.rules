@@ -18,7 +18,8 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'uid', 'fullName', 'displayName', 'email', 'policyAccepted',
           'policyVersion', 'policyAcceptedAt', 'createdAt', 'ageRange',
-          'occupation', 'travelCompanions', 'recommendationProfileUpdatedAt'
+          'occupation', 'travelCompanions', 'recommendationProfileUpdatedAt',
+          'interests'
         ])
         && data.keys().hasAll([
           'uid', 'fullName', 'email', 'policyAccepted', 'createdAt'
@@ -58,7 +59,16 @@ service cloud.firestore {
             ])
             && data.travelCompanions.toSet().size() == data.travelCompanions.size()))
         && (!('recommendationProfileUpdatedAt' in data)
-          || data.recommendationProfileUpdatedAt is timestamp);
+          || data.recommendationProfileUpdatedAt is timestamp)
+        && (!('interests' in data)
+          || (data.interests is list
+            && data.interests.size() > 0
+            && data.interests.size() <= 6
+            && data.interests.hasOnly([
+              'Nature', 'Adventure', 'Culture', 'Food', 'Historical',
+              'Religious / Spiritual'
+            ])
+            && data.interests.toSet().size() == data.interests.size()));
     }
 
     function validVisit(data) {

@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
 import '../models/journal_entry_model.dart';
+import '../models/journey_record_model.dart';
 import '../models/journey_models.dart';
 import '../models/photo_model.dart';
 import '../models/user_profile_model.dart';
@@ -100,6 +101,82 @@ class PersonalTravelService {
               .toList(growable: false),
         )
         .handleError(_mapError);
+  }
+
+  Stream<List<JourneyRecordModel>> watchTrips() =>
+      _watchJourneys('trips', JourneyRecordType.trip);
+
+  Stream<List<JourneyRecordModel>> watchTreks() =>
+      _watchJourneys('treks', JourneyRecordType.trek);
+
+  Stream<List<JourneyRecordModel>> _watchJourneys(
+    String collection,
+    JourneyRecordType type,
+  ) =>
+      _privateCollection(collection)
+          .orderBy('startDate', descending: true)
+          .snapshots()
+          .map(
+            (snapshot) => snapshot.docs
+                .map(
+                  (document) =>
+                      JourneyRecordModel.fromFirestore(document, type: type),
+                )
+                .toList(growable: false),
+          )
+          .handleError(_mapError);
+
+  Future<void> addTrip(JourneyRecordModel trip) =>
+      _addJourney('trips', trip, JourneyRecordType.trip);
+
+  Future<void> addTrek(JourneyRecordModel trek) =>
+      _addJourney('treks', trek, JourneyRecordType.trek);
+
+  Future<void> _addJourney(
+    String collection,
+    JourneyRecordModel record,
+    JourneyRecordType expectedType,
+  ) => _run(() async {
+    _validateJourney(record, expectedType);
+    await _privateCollection(collection).add(record.toFirestore());
+  });
+
+  Future<void> updateTrip(JourneyRecordModel trip) =>
+      _updateJourney('trips', trip, JourneyRecordType.trip);
+
+  Future<void> updateTrek(JourneyRecordModel trek) =>
+      _updateJourney('treks', trek, JourneyRecordType.trek);
+
+  Future<void> _updateJourney(
+    String collection,
+    JourneyRecordModel record,
+    JourneyRecordType expectedType,
+  ) => _run(() async {
+    _validateJourney(record, expectedType);
+    final data = record.toFirestore()..remove('createdAt');
+    await _privateCollection(collection).doc(record.id).update(data);
+  });
+
+  Future<void> deleteTrip(String id) => _deleteJourney('trips', id);
+
+  Future<void> deleteTrek(String id) => _deleteJourney('treks', id);
+
+  Future<void> _deleteJourney(String collection, String id) =>
+      _run(() => _privateCollection(collection).doc(id).delete());
+
+  void _validateJourney(
+    JourneyRecordModel record,
+    JourneyRecordType expectedType,
+  ) {
+    if (record.type != expectedType ||
+        record.destination.trim().isEmpty ||
+        record.destination.trim().length > 120 ||
+        record.description.length > 1000 ||
+        record.startDate.isAfter(record.endDate)) {
+      throw const PersonalTravelException(
+        'Enter a destination and a valid date range for this journey.',
+      );
+    }
   }
 
   Future<void> addVisit(VisitModel visit) {
