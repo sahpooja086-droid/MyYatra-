@@ -75,8 +75,65 @@ class UserProfileService {
     );
   }
 
+  Future<void> updatePhotoUrl(String photoUrl) async {
+    final uid = _requireUid();
+    final trimmedUrl = photoUrl.trim();
+    if (!_isAllowedPhotoUrl(trimmedUrl, uid)) {
+      throw ArgumentError.value(
+        photoUrl,
+        'photoUrl',
+        'Must be HTTPS or the configured local Storage Emulator URL.',
+      );
+    }
+    final reference = _profile(uid);
+    final existing = await reference.get(
+      const GetOptions(source: Source.server),
+    );
+    if (!existing.exists) {
+      throw StateError(
+        'Your profile could not be found. Please contact support.',
+      );
+    }
+    if (_requireUid() != uid) {
+      throw StateError('The signed-in account changed. Please try again.');
+    }
+    await reference.update({'photoUrl': trimmedUrl});
+  }
+
   DocumentReference<Map<String, dynamic>> _profile(String uid) =>
       _firestore.collection('users').doc(uid);
+
+  bool _isAllowedPhotoUrl(String value, String uid) {
+    if (value.startsWith('https://')) return true;
+
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        _firestore.app.options.projectId != 'demo-myyatra' ||
+        _firestore.settings.sslEnabled != false ||
+        _firestore.settings.host != '10.0.2.2:8080' ||
+        uri.scheme != 'http' ||
+        uri.host != '10.0.2.2' ||
+        uri.port != 9199 ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasFragment ||
+        uri.queryParameters.length != 2 ||
+        uri.queryParametersAll.length != 2 ||
+        uri.queryParametersAll.values.any((values) => values.length != 1) ||
+        uri.queryParameters['alt'] != 'media' ||
+        !RegExp(r'^[A-Za-z0-9-]+$').hasMatch(
+          uri.queryParameters['token'] ?? '',
+        )) {
+      return false;
+    }
+
+    final objectPrefix =
+        '/v0/b/demo-myyatra.appspot.com/o/users%2F$uid%2Fphotos%2F';
+    if (!uri.path.startsWith(objectPrefix)) return false;
+    final objectName = uri.path.substring(objectPrefix.length);
+    return objectName.isNotEmpty &&
+        !objectName.contains('/') &&
+        !objectName.contains('%');
+  }
 
   String _requireUid() {
     final uid = _auth.currentUser?.uid;
