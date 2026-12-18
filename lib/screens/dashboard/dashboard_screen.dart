@@ -377,6 +377,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               auth: _sessionAuth,
               firestore: _firestore,
             ),
+            watchDistricts: widget.watchDistricts,
           ),
         );
       case 8:
@@ -403,7 +404,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _openRegionalProgress() {
     _push(
       (_) => RegionalProgressScreen(
-        service: RegionalProgressService(watchVisits: widget.watchJourneyVisits),
+        service: RegionalProgressService(
+          watchVisits: widget.watchJourneyVisits,
+        ),
       ),
     );
   }
@@ -430,7 +433,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Stream<List<RankedRecommendation>> _watchLiveRecommendations() {
     final catalog = widget.watchDistricts!();
     final visited = widget.watchVisited!();
-    final saved = _watchSavedPreferences?.call().map((value) => value.recommendations) ??
+    final saved =
+        _watchSavedPreferences?.call().map((value) => value.recommendations) ??
         Stream<RecommendationFilters>.value(const RecommendationFilters());
     return _combineRecommendations(catalog, visited, saved);
   }
@@ -446,6 +450,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       void finish() {
         if (++completed == 2) output.close();
       }
+
       void emit() {
         if (order == null || records == null) return;
         output.add([
@@ -454,6 +459,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               RankedRecommendation(district: district),
         ]);
       }
+
       final idSubscription = ids.listen(
         (value) {
           order = value;
@@ -478,7 +484,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           finish();
         },
       );
-      output.onCancel = () async => Future.wait([idSubscription.cancel(), catalogSubscription.cancel()]);
+      output.onCancel = () async =>
+          Future.wait([idSubscription.cancel(), catalogSubscription.cancel()]);
     });
   }
 
@@ -496,29 +503,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final records = districts;
         final visits = visitedIds;
         if (records == null || visits == null || !hasPreferences) return;
-        output.add(_liveRecommendationProvider.rank(
-          districts: records.values.toList(),
-          visitedDistrictIds: visits,
-          preferences: preferences,
-          journeyDna: _journeyDna.result,
-          gapAnalysis: _gapAnalysis(records, visits),
-        ));
+        output.add(
+          _liveRecommendationProvider.rank(
+            districts: records.values.toList(),
+            visitedDistrictIds: visits,
+            preferences: preferences,
+            journeyDna: _journeyDna.result,
+            gapAnalysis: _gapAnalysis(records, visits),
+          ),
+        );
       }
 
-      final visitedSubscription = visited.listen(
-        (value) {
-          visitedIds = value;
-          emit();
-        },
-        onError: output.addError,
-      );
-      final districtSubscription = catalog.listen(
-        (value) {
-          districts = {for (final district in value) district.id: district};
-          emit();
-        },
-        onError: output.addError,
-      );
+      final visitedSubscription = visited.listen((value) {
+        visitedIds = value;
+        emit();
+      }, onError: output.addError);
+      final districtSubscription = catalog.listen((value) {
+        districts = {for (final district in value) district.id: district};
+        emit();
+      }, onError: output.addError);
       final preferenceSubscription = saved.listen((value) {
         preferences = value;
         hasPreferences = true;
@@ -562,7 +565,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       missingExperienceTypes: journeyExperienceTypes
           .where((type) => !covered.contains(type))
           .toList(growable: false),
-      coveragePercent: target == 0 ? 0 : ((visited.length / target) * 100).round(),
+      coveragePercent: target == 0
+          ? 0
+          : ((visited.length / target) * 100).round(),
     );
   }
 

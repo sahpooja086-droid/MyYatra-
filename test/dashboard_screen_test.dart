@@ -7,6 +7,7 @@ import 'package:myyatra/models/district_model.dart';
 import 'package:myyatra/screens/dashboard/dashboard_screen.dart';
 import 'package:myyatra/screens/dashboard/dashboard_sections.dart';
 import 'package:myyatra/screens/dashboard/paper_dashboard.dart';
+import 'package:myyatra/widgets/less_explored_label.dart';
 import 'package:myyatra/widgets/myyatra_logo.dart';
 
 void main() {
@@ -457,6 +458,45 @@ void main() {
     await tester.tap(find.text('Exploration Gaps'));
     expect(explorationGapsOpened, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('browse list labels less-explored districts and filters them', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DashboardDestinations(
+            browse: true,
+            districts: Stream.value([
+              DistrictModel(
+                id: 'mustang',
+                name: 'Mustang',
+                province: 'Gandaki',
+                description: '',
+                experienceTypes: const ['Nature'],
+                lessExplored: true,
+              ),
+              DistrictModel(
+                id: 'kaski',
+                name: 'Kaski',
+                province: 'Gandaki',
+                description: '',
+                experienceTypes: const ['Nature'],
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Mustang'), findsOneWidget);
+    expect(find.text('Kaski'), findsOneWidget);
+    expect(find.text(lessExploredLabelText), findsOneWidget);
+    await tester.tap(find.byKey(const Key('browse-less-explored-only')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mustang'), findsOneWidget);
+    expect(find.text('Kaski'), findsNothing);
   });
 
   testWidgets('bottom navigation labels and icons share aligned slots', (

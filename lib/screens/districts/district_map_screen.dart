@@ -5,6 +5,7 @@ import '../../theme/app_theme.dart';
 import '../../data/nepal_district_boundaries.dart';
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
+import '../../widgets/less_explored_label.dart';
 import '../auth/auth_widgets.dart';
 import 'district_detail_screen.dart';
 
@@ -273,6 +274,13 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (item?.lessExplored == true)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: LessExploredLabel(
+                        key: ValueKey('map-less-explored-${district.id}'),
+                      ),
+                    ),
                   Text(
                     item?.description.trim().isNotEmpty == true
                         ? item!.description

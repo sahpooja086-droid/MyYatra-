@@ -5,6 +5,7 @@ import '../../models/district_model.dart';
 import '../../models/recommendation_filters.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/showcase_theme.dart';
+import '../../widgets/less_explored_label.dart';
 
 /// Trip-specific selections remain local to this route and never save to profile.
 class YatraPlannerScreen extends StatefulWidget {
@@ -168,7 +169,21 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
                       Card(
                         child: ListTile(
                           title: Text(item.district.name),
-                          subtitle: Text(item.reasons.join(' ')),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (item.district.lessExplored == true)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: LessExploredLabel(
+                                    key: ValueKey(
+                                      'yatra-less-explored-${item.district.id}',
+                                    ),
+                                  ),
+                                ),
+                              Text(item.reasons.join(' ')),
+                            ],
+                          ),
                           onTap: widget.onOpenDistrict == null
                               ? null
                               : () => widget.onOpenDistrict!(item.district),

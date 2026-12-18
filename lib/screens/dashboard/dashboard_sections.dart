@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
+import '../../widgets/less_explored_label.dart';
 import '../../widgets/myyatra_logo.dart';
 
 import '../../theme/app_theme.dart';
@@ -473,7 +474,7 @@ class _FeatureCard extends StatelessWidget {
   }
 }
 
-class DashboardDestinations extends StatelessWidget {
+class DashboardDestinations extends StatefulWidget {
   const DashboardDestinations({
     super.key,
     this.districts,
@@ -489,28 +490,35 @@ class DashboardDestinations extends StatelessWidget {
   final bool browse;
 
   @override
+  State<DashboardDestinations> createState() => _DashboardDestinationsState();
+}
+
+class _DashboardDestinationsState extends State<DashboardDestinations> {
+  bool _lessExploredOnly = false;
+
+  @override
   Widget build(BuildContext context) {
-    final personalized = recommendations != null;
+    final personalized = widget.recommendations != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!browse)
+        if (!widget.browse)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: DashboardSectionHeading(
               title: personalized ? 'Recommended for You' : 'Discover Nepal',
               icon: personalized ? Icons.auto_awesome : Icons.explore_outlined,
-              onSeeAll: onSeeAll,
+              onSeeAll: widget.onSeeAll,
             ),
           ),
         StreamBuilder<List<DistrictModel>>(
-          stream: districts,
+          stream: widget.districts,
           builder: (context, catalog) => StreamBuilder<Set<String>>(
-            stream: recommendations,
+            stream: widget.recommendations,
             builder: (context, recommended) {
               if (catalog.hasError ||
                   recommended.hasError ||
-                  districts == null) {
+                  widget.districts == null) {
                 return const ListTile(
                   title: Text('Destinations are unavailable right now.'),
                 );
@@ -530,24 +538,32 @@ class DashboardDestinations extends StatelessWidget {
               final matches = candidates.where(
                 (district) =>
                     NepalDistrictDirectory.byId(district.id) != null &&
-                    (!personalized || ids.contains(district.id)),
+                    (!personalized || ids.contains(district.id)) &&
+                    (!(widget.browse && _lessExploredOnly) ||
+                        district.lessExplored == true),
               );
-              final cards = (browse ? matches : matches.take(12)).toList();
-              if (cards.isEmpty) {
-                return ListTile(
-                  title: Text(
-                    personalized
-                        ? 'No recommendations available yet.'
-                        : 'No destinations available yet.',
-                  ),
-                );
-              }
-              if (browse) {
+              final cards = (widget.browse ? matches : matches.take(12))
+                  .toList();
+              if (widget.browse) {
+                final onOpen = widget.onOpen;
                 return Padding(
                   padding: const EdgeInsets.all(AppSpace.gutter),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      SwitchListTile.adaptive(
+                        key: const Key('browse-less-explored-only'),
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Less-explored districts only'),
+                        value: _lessExploredOnly,
+                        onChanged: (value) =>
+                            setState(() => _lessExploredOnly = value),
+                      ),
+                      const SizedBox(height: AppSpace.compact),
+                      if (cards.isEmpty)
+                        const ListTile(
+                          title: Text('No destinations available yet.'),
+                        ),
                       for (final district in cards)
                         Padding(
                           padding: const EdgeInsets.only(bottom: AppSpace.gap),
@@ -555,10 +571,19 @@ class DashboardDestinations extends StatelessWidget {
                             district: district,
                             onTap: onOpen == null
                                 ? null
-                                : () => onOpen!(district),
+                                : () => onOpen(district),
                           ),
                         ),
                     ],
+                  ),
+                );
+              }
+              if (cards.isEmpty) {
+                return ListTile(
+                  title: Text(
+                    personalized
+                        ? 'No recommendations available yet.'
+                        : 'No destinations available yet.',
                   ),
                 );
               }
@@ -588,9 +613,9 @@ class DashboardDestinations extends StatelessWidget {
                               width: width,
                               child: _DestinationCard(
                                 district: district,
-                                onTap: onOpen == null
+                                onTap: widget.onOpen == null
                                     ? null
-                                    : () => onOpen!(district),
+                                    : () => widget.onOpen!(district),
                               ),
                             ),
                           ),
@@ -668,6 +693,13 @@ class _DestinationCard extends StatelessWidget {
                           color: AppColors.maroon,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    if (district.lessExplored == true)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: LessExploredLabel(
+                          key: ValueKey('less-explored-${district.id}'),
                         ),
                       ),
                     if (season.isNotEmpty &&
