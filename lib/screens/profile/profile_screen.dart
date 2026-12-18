@@ -212,9 +212,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       setState(() => _selectedPhotoBytes = null);
       _photoUploadProgress = null;
-      final message = error is _ProfilePhotoException
-          ? error.message
-          : 'Could not update your photo. Check your connection and try again.';
+      final message = _profilePhotoErrorMessage(error);
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     } finally {
@@ -243,6 +241,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
       default:
         return 'image/jpeg';
     }
+  }
+
+  String _profilePhotoErrorMessage(Object error) {
+    if (error is _ProfilePhotoException) return error.message;
+    if (error is StateError) return error.message.toString();
+    if (error is! FirebaseException) {
+      return 'Could not update your photo. Please try again.';
+    }
+
+    if (error.plugin == 'firebase_storage') {
+      return switch (error.code) {
+        'unauthorized' => 'Firebase Storage denied this upload for your account. Check the Storage rules.',
+        'unauthenticated' => 'Sign in again before updating your photo.',
+        'bucket-not-found' =>
+          'The configured MyYatra Storage bucket could not be found.',
+        'retry-limit-exceeded' || 'unknown' => 'The photo upload could not reach Firebase Storage. Check your connection and try again.',
+        _ => 'Firebase Storage could not upload this photo. Please try again.',
+      };
+    }
+
+    if (error.plugin == 'cloud_firestore') {
+      return switch (error.code) {
+        'permission-denied' => 'The photo uploaded, but Firestore denied saving its URL to your profile.',
+        'unauthenticated' => 'Sign in again before updating your photo.',
+        'unavailable' || 'deadline-exceeded' => 'The photo uploaded, but Firestore could not save its URL. Check your connection and try again.',
+        _ =>
+          'The photo uploaded, but its URL could not be saved to your profile.',
+      };
+    }
+
+    return 'Could not update your photo. Please try again.';
   }
 
   Future<void> _loadProfile() async {
