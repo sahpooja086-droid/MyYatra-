@@ -7,18 +7,23 @@ import '../../models/district_model.dart';
 import '../../models/recommendation_filters.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/showcase_theme.dart';
+import '../../widgets/less_explored_label.dart';
 import '../../widgets/showcase_widgets.dart';
 
 class RecommendationsScreen extends StatefulWidget {
   const RecommendationsScreen({
     super.key,
     this.watchRanked,
+    this.watchSetupComplete,
+    this.onFinishSetup,
     this.loadPreferences,
     this.watchPreferences,
     this.onOpenDistrict,
   });
 
   final WatchRankedRecommendations? watchRanked;
+  final Stream<bool> Function()? watchSetupComplete;
+  final VoidCallback? onFinishSetup;
   final LoadRecommendationPreferences? loadPreferences;
   final Stream<RecommendationFilters> Function()? watchPreferences;
   final ValueChanged<DistrictModel>? onOpenDistrict;
@@ -33,6 +38,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
   RecommendationFilters _filters = _empty;
   late Future<void> _preferences;
   late Stream<List<RankedRecommendation>>? _recommendations;
+  late Stream<bool>? _setup;
   bool _preferenceError = false;
   bool _manuallySelected = false;
   StreamSubscription<RecommendationFilters>? _preferenceSubscription;
@@ -42,11 +48,22 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
     super.initState();
     _preferences = _loadPreferences();
     _recommendations = _watch();
+    _setup = _watchSetup();
   }
 
   Stream<List<RankedRecommendation>>? _watch() {
     try {
       return widget.watchRanked?.call();
+    } catch (error, stack) {
+      return Stream.error(error, stack);
+    }
+  }
+
+  Stream<bool>? _watchSetup() {
+    final watch = widget.watchSetupComplete;
+    if (watch == null) return null;
+    try {
+      return watch();
     } catch (error, stack) {
       return Stream.error(error, stack);
     }
@@ -107,6 +124,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
           if (ShowcaseCategory.fromCatalogKey(value) case final category?)
             category.catalogKey,
       },
+      lessExploredOnly: saved.lessExploredOnly,
     );
     if (!_manuallySelected) _filters = _saved;
   }
@@ -192,7 +210,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                         ),
                       Expanded(
                         child: ready
-                            ? _results()
+                            ? _setupGate()
                             : const Center(child: CircularProgressIndicator()),
                       ),
                     ],
@@ -235,6 +253,37 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
       ],
     ),
   );
+
+  Widget _setupGate() {
+    final setup = _setup;
+    if (setup == null) return _results();
+    return StreamBuilder<bool>(
+      stream: setup,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _list(
+            notice: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Your setup status could not be checked.'),
+                TextButton(
+                  onPressed: () => setState(() => _setup = _watchSetup()),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.data == true) return _results();
+        return _list(
+          notice: _SetupRequired(onFinishSetup: widget.onFinishSetup),
+        );
+      },
+    );
+  }
 
   Widget _results() {
     if (_recommendations == null) {
@@ -327,6 +376,15 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                             children: [
                               Text(district.name, style: _heading(19)),
                               Text(district.province),
+                              if (district.lessExplored == true)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: LessExploredLabel(
+                                    key: ValueKey(
+                                      'less-explored-${district.id}',
+                                    ),
+                                  ),
+                                ),
                               if (labels.isNotEmpty)
                                 Text(
                                   labels.join(' · '),
@@ -369,6 +427,35 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
 
 TextStyle _heading(double size) =>
     ShowcaseTheme.heading(size: size).copyWith(color: AppColors.maroon);
+
+class _SetupRequired extends StatelessWidget {
+  const _SetupRequired({this.onFinishSetup});
+
+  final VoidCallback? onFinishSetup;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(Icons.pin_drop_outlined, color: AppColors.maroon, size: 32),
+      const SizedBox(height: AppSpace.compact),
+      Text('Finish your setup first', style: _heading(20)),
+      const SizedBox(height: AppSpace.compact),
+      const Text(
+        'Complete the visited districts setup before opening personalized recommendations.',
+      ),
+      if (onFinishSetup != null) ...[
+        const SizedBox(height: AppSpace.gap),
+        ElevatedButton.icon(
+          style: AppTheme.primaryButton,
+          onPressed: onFinishSetup,
+          icon: const Icon(Icons.pin_drop_outlined),
+          label: const Text('Finish setup'),
+        ),
+      ],
+    ],
+  );
+}
 
 class _FilterSheet extends StatefulWidget {
   const _FilterSheet({required this.initial, required this.saved});
@@ -429,6 +516,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         season: _draft.season,
         experience: _draft.experience,
         preferredExperiences: _draft.preferredExperiences,
+        lessExploredOnly: _draft.lessExploredOnly,
       ),
     );
   }
@@ -498,6 +586,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                       season: _draft.season,
                       experience: _draft.experience,
                       preferredExperiences: _draft.preferredExperiences,
+                      lessExploredOnly: _draft.lessExploredOnly,
                     ),
                   ),
                 ),
@@ -526,6 +615,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                         season: _draft.season,
                         experience: _draft.experience,
                         preferredExperiences: _draft.preferredExperiences,
+                        lessExploredOnly: _draft.lessExploredOnly,
                       ),
                     ),
                   ),
@@ -542,7 +632,21 @@ class _FilterSheetState extends State<_FilterSheet> {
                       season: season,
                       experience: _draft.experience,
                       preferredExperiences: _draft.preferredExperiences,
+                      lessExploredOnly: _draft.lessExploredOnly,
                     ),
+                  ),
+                ),
+                const SizedBox(height: AppSpace.gutter),
+                SwitchListTile.adaptive(
+                  key: const Key('less-explored-only-switch'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Less-explored districts only'),
+                  subtitle: const Text(
+                    'Keep only districts with the MyYatra less-explored label.',
+                  ),
+                  value: _draft.lessExploredOnly,
+                  onChanged: (value) => setState(
+                    () => _draft = _draft.withLessExploredOnly(value),
                   ),
                 ),
                 const SizedBox(height: AppSpace.gutter),

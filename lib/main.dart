@@ -869,6 +869,8 @@ class _AuthGateState extends State<AuthGate> {
           watchRecommendations: catalog?.recommendations,
           onSignOut: _signOut,
           onRefreshAuthorization: () => _checkAdministrator(forceRefresh: true),
+          watchVisitedDistrictSetupComplete:
+              widget.visitedDistrictSetup?.watchCompletion,
           onVisitedDistrictSetup: widget.visitedDistrictSetup == null
               ? null
               : _openVisitedDistrictSetup,

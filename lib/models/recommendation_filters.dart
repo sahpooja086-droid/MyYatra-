@@ -64,6 +64,7 @@ class RecommendationFilters {
     this.season,
     this.experience,
     this.preferredExperiences = const {},
+    this.lessExploredOnly = false,
   });
 
   final RecommendationBudget budget;
@@ -72,6 +73,7 @@ class RecommendationFilters {
   final RecommendationSeason? season;
   final String? experience;
   final Set<String> preferredExperiences;
+  final bool lessExploredOnly;
 
   Set<String> get experiences =>
       experience == null ? preferredExperiences : {experience!};
@@ -80,7 +82,19 @@ class RecommendationFilters {
       budget.isActive ||
       distance != null ||
       season != null ||
-      experiences.isNotEmpty;
+      experiences.isNotEmpty ||
+      lessExploredOnly;
+
+  RecommendationFilters withLessExploredOnly(bool value) =>
+      RecommendationFilters(
+        budget: budget,
+        distance: distance,
+        originDistrictId: originDistrictId,
+        season: season,
+        experience: experience,
+        preferredExperiences: preferredExperiences,
+        lessExploredOnly: value,
+      );
 
   RecommendationFilters withExperience(String? value) => RecommendationFilters(
     budget: budget,
@@ -88,6 +102,7 @@ class RecommendationFilters {
     originDistrictId: originDistrictId,
     season: season,
     experience: value,
+    lessExploredOnly: lessExploredOnly,
   );
 
   bool matches(RankedRecommendation item) =>
@@ -97,5 +112,6 @@ class RecommendationFilters {
               item.distanceByOrigin[originDistrictId] == distance)) &&
       (season == null || item.seasons.contains(season)) &&
       (experiences.isEmpty ||
-          item.district.experienceTypes.any(experiences.contains));
+          item.district.experienceTypes.any(experiences.contains)) &&
+      (!lessExploredOnly || item.district.lessExplored == true);
 }

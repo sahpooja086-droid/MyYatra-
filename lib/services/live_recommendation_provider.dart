@@ -1,5 +1,6 @@
 import '../models/district_model.dart';
 import '../models/journey_dna.dart';
+import '../models/journey_models.dart';
 import '../models/recommendation_filters.dart';
 
 /// Deterministic ranking over the live district catalog and owner data.
@@ -12,6 +13,7 @@ class LiveRecommendationProvider {
     required Set<String> visitedDistrictIds,
     required RecommendationFilters preferences,
     JourneyDna? journeyDna,
+    GapAnalysisModel? gapAnalysis,
   }) {
     final preferred = preferences.experiences
         .map((value) => value.toLowerCase())
@@ -20,6 +22,11 @@ class LiveRecommendationProvider {
         journeyDna?.scores.entries
             .where((entry) => entry.value > 0)
             .map((entry) => entry.key.toLowerCase())
+            .toSet() ??
+        const <String>{};
+    final gapCategories =
+        gapAnalysis?.missingExperienceTypes
+            .map((value) => value.toLowerCase())
             .toSet() ??
         const <String>{};
     final candidates = districts
@@ -34,8 +41,17 @@ class LiveRecommendationProvider {
         right,
         preferred,
         dnaCategories,
+        gapCategories,
         visitedDistrictIds,
-      ).compareTo(_score(left, preferred, dnaCategories, visitedDistrictIds));
+      ).compareTo(
+        _score(
+          left,
+          preferred,
+          dnaCategories,
+          gapCategories,
+          visitedDistrictIds,
+        ),
+      );
       return scoreOrder != 0 ? scoreOrder : left.id.compareTo(right.id);
     });
     return candidates
@@ -48,6 +64,7 @@ class LiveRecommendationProvider {
               district: district,
               preferences: preferences,
               journeyDna: journeyDna,
+              gapAnalysis: gapAnalysis,
             ),
           ),
         )
@@ -118,6 +135,7 @@ class LiveRecommendationProvider {
     DistrictModel district,
     Set<String> preferred,
     Set<String> dna,
+    Set<String> gaps,
     Set<String> visited,
   ) {
     final categories = district.experienceTypes
@@ -125,6 +143,7 @@ class LiveRecommendationProvider {
         .toSet();
     return (visited.contains(district.id) ? -100 : 0) +
         preferred.intersection(categories).length * 4 +
+        gaps.intersection(categories).length * 3 +
         dna.intersection(categories).length * 2 +
         (district.lessExplored == true ? 1 : 0);
   }
@@ -133,12 +152,16 @@ class LiveRecommendationProvider {
     required DistrictModel district,
     required RecommendationFilters preferences,
     JourneyDna? journeyDna,
+    GapAnalysisModel? gapAnalysis,
   }) {
     final categories = district.experienceTypes.toSet();
     final normalizedCategories = categories
         .map((value) => value.toLowerCase())
         .toSet();
     final reasons = <String>[];
+    bool explainsCategory(String category) => reasons.any(
+      (reason) => reason.toLowerCase().contains(category.toLowerCase()),
+    );
     for (final interest in preferences.experiences) {
       if (normalizedCategories.contains(interest.toLowerCase())) {
         reasons.add('Matches your interest in $interest.');
@@ -150,11 +173,21 @@ class LiveRecommendationProvider {
         final score = dna.scores.entries
             .where((entry) => entry.key.toLowerCase() == category.toLowerCase())
             .fold<int>(0, (value, entry) => value + entry.value);
-        if (score > 0 &&
-            !reasons.any(
-              (reason) => reason.toLowerCase().contains(category.toLowerCase()),
-            )) {
+        if (score > 0 && !explainsCategory(category)) {
           reasons.add('Fits your $category travel style.');
+        }
+      }
+    }
+    final gapCategories = gapAnalysis?.missingExperienceTypes
+        .map((value) => value.toLowerCase())
+        .toSet();
+    if (gapCategories != null) {
+      for (final category in categories) {
+        if (gapCategories.contains(category.toLowerCase()) &&
+            !explainsCategory(category)) {
+          reasons.add(
+            'Adds the $category experiences missing from your journey.',
+          );
         }
       }
     }

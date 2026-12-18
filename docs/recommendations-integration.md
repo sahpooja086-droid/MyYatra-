@@ -8,4 +8,8 @@ The Recommendations screen implements the saved-default, filtering, and no-match
 
 Budget is an inclusive overlap between the traveler's requested range and the district estimate. Distinct filter dimensions intersect. Experience chips filter the supplied order in place and never re-rank results. Defaults or recommendations supplied to a signed-in screen must be scoped to that account by the upstream providers.
 
+- Recommendations wait for the owner's onboarding setup marker (`users/{uid}/onboarding/visitedDistricts`) when the setup service is available. Until the marker exists the screen asks the traveler to finish setup first and offers the setup route. Test and preview entry points without a setup stream keep the previous behavior.
+- The live provider excludes visited districts, ranks with saved interests, Journey DNA categories, and the missing experience types from the exploration gap, then adds a small deterministic boost for less-explored districts. Reasons list factual preference, DNA, and gap matches, or the generic unvisited suggestion.
+- Districts explicitly tagged `lessExplored` show a "Less-explored" label with an info icon in recommendations, the Explore Places list, the district map summaries, and the district page. The info dialog states that the label comes from data kept by the MyYatra team. Turning on the less-explored filter keeps only tagged districts; it never changes the DNA or gap reasons for the remaining recommendations.
+
 The Pixel 10 screenshot build used a temporary entry point and a visible FIXTURE ribbon. It read district descriptions from local demo Firestore and supplied controlled rankings, estimates, seasons, and distance bands in the temporary entry point. Those fixture values are absent from the normal app.

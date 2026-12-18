@@ -7,9 +7,11 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
+import '../../data/data_use_inputs.dart';
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 import '../../models/journey_dna.dart';
+import '../../models/journey_models.dart';
 import '../../models/place_model.dart';
 import '../../models/recommendation_filters.dart';
 import '../../services/district_visits_service.dart';
@@ -58,6 +60,7 @@ class DashboardScreen extends StatefulWidget {
     this.journeyDnaStore,
     this.journeyDnaPreferences = const JourneyDnaPreferences(),
     this.onRefreshAuthorization,
+    this.watchVisitedDistrictSetupComplete,
     this.onVisitedDistrictSetup,
     this.onExploreDistricts,
     this.onOpenDistrict,
@@ -79,6 +82,7 @@ class DashboardScreen extends StatefulWidget {
   final JourneyDnaStore? journeyDnaStore;
   final JourneyDnaPreferences journeyDnaPreferences;
   final VoidCallback? onRefreshAuthorization;
+  final Stream<bool> Function()? watchVisitedDistrictSetupComplete;
   final VoidCallback? onVisitedDistrictSetup;
   final Future<void> Function()? onExploreDistricts;
   final ValueChanged<DistrictModel>? onOpenDistrict;
@@ -340,6 +344,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           MaterialPageRoute(
             builder: (_) => RecommendationsScreen(
               watchRanked: _recommendationWatch,
+              watchSetupComplete: widget.watchVisitedDistrictSetupComplete,
+              onFinishSetup: widget.onVisitedDistrictSetup,
               loadPreferences: widget.loadRecommendationPreferences,
               watchPreferences:
                   widget.loadRecommendationPreferences != null ||
@@ -381,6 +387,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               auth: _sessionAuth,
               firestore: _firestore,
             ),
+            watchDistricts: widget.watchDistricts,
           ),
         );
       case 8:
@@ -407,7 +414,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _openRegionalProgress() {
     _push(
       (_) => RegionalProgressScreen(
-        service: RegionalProgressService(watchVisits: widget.watchJourneyVisits),
+        service: RegionalProgressService(
+          watchVisits: widget.watchJourneyVisits,
+        ),
       ),
     );
   }
@@ -434,7 +443,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Stream<List<RankedRecommendation>> _watchLiveRecommendations() {
     final catalog = widget.watchDistricts!();
     final visited = widget.watchVisited!();
-    final saved = _watchSavedPreferences?.call().map((value) => value.recommendations) ??
+    final saved =
+        _watchSavedPreferences?.call().map((value) => value.recommendations) ??
         Stream<RecommendationFilters>.value(const RecommendationFilters());
     return _combineRecommendations(catalog, visited, saved);
   }
@@ -450,6 +460,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       void finish() {
         if (++completed == 2) output.close();
       }
+
       void emit() {
         if (order == null || records == null) return;
         output.add([
@@ -458,6 +469,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               RankedRecommendation(district: district),
         ]);
       }
+
       final idSubscription = ids.listen(
         (value) {
           order = value;
@@ -482,7 +494,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           finish();
         },
       );
-      output.onCancel = () async => Future.wait([idSubscription.cancel(), catalogSubscription.cancel()]);
+      output.onCancel = () async =>
+          Future.wait([idSubscription.cancel(), catalogSubscription.cancel()]);
     });
   }
 
@@ -500,28 +513,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
         final records = districts;
         final visits = visitedIds;
         if (records == null || visits == null || !hasPreferences) return;
-        output.add(_liveRecommendationProvider.rank(
-          districts: records.values.toList(),
-          visitedDistrictIds: visits,
-          preferences: preferences,
-          journeyDna: _journeyDna.result,
-        ));
+        output.add(
+          _liveRecommendationProvider.rank(
+            districts: records.values.toList(),
+            visitedDistrictIds: visits,
+            preferences: preferences,
+            journeyDna: _journeyDna.result,
+            gapAnalysis: _gapAnalysis(records, visits),
+          ),
+        );
       }
 
-      final visitedSubscription = visited.listen(
-        (value) {
-          visitedIds = value;
-          emit();
-        },
-        onError: output.addError,
-      );
-      final districtSubscription = catalog.listen(
-        (value) {
-          districts = {for (final district in value) district.id: district};
-          emit();
-        },
-        onError: output.addError,
-      );
+      final visitedSubscription = visited.listen((value) {
+        visitedIds = value;
+        emit();
+      }, onError: output.addError);
+      final districtSubscription = catalog.listen((value) {
+        districts = {for (final district in value) district.id: district};
+        emit();
+      }, onError: output.addError);
       final preferenceSubscription = saved.listen((value) {
         preferences = value;
         hasPreferences = true;
@@ -538,6 +548,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ]);
       };
     });
+  }
+
+  /// Derives the same coverage gap shown in Journey Insights from the live
+  /// catalog and the owner's visited districts.
+  GapAnalysisModel _gapAnalysis(
+    Map<String, DistrictModel> records,
+    Set<String> visitedIds,
+  ) {
+    final visited = records.values
+        .where((district) => visitedIds.contains(district.id))
+        .toList(growable: false);
+    final covered = <String>{
+      for (final district in visited) ...district.experienceTypes,
+    };
+    final target = records.length;
+    return GapAnalysisModel(
+      visitedDistricts: visited.length,
+      targetDistricts: target,
+      unvisitedDistricts:
+          records.values
+              .where((district) => !visitedIds.contains(district.id))
+              .map((district) => district.name)
+              .toList(growable: false)
+            ..sort(),
+      missingExperienceTypes: journeyExperienceTypes
+          .where((type) => !covered.contains(type))
+          .toList(growable: false),
+      coveragePercent: target == 0
+          ? 0
+          : ((visited.length / target) * 100).round(),
+    );
   }
 
   void _directory() {
