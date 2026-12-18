@@ -341,12 +341,15 @@ class PaperTravelStyleCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  insight,
-                  style: const TextStyle(
-                    color: _card,
-                    fontSize: 13,
-                    shadows: [Shadow(color: _ink, blurRadius: 3)],
+                Padding(
+                  padding: const EdgeInsets.only(right: 72),
+                  child: Text(
+                    insight,
+                    style: const TextStyle(
+                      color: _card,
+                      fontSize: 13,
+                      shadows: [Shadow(color: _ink, blurRadius: 3)],
+                    ),
                   ),
                 ),
               ],
@@ -364,16 +367,14 @@ class PaperExploreSection extends StatelessWidget {
     required this.onBegin,
     required this.onRecommendations,
     required this.onDistricts,
-    required this.onPlan,
-    required this.onSaved,
+    required this.onExplorationGaps,
     required this.onSeeAll,
   });
 
   final VoidCallback onBegin;
   final VoidCallback onRecommendations;
   final VoidCallback onDistricts;
-  final VoidCallback onPlan;
-  final VoidCallback onSaved;
+  final VoidCallback onExplorationGaps;
   final VoidCallback onSeeAll;
 
   @override
@@ -428,21 +429,14 @@ class PaperExploreSection extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: _shortcut(
-                  'Plan a Trip',
-                  Icons.calendar_today_outlined,
+                  'Exploration Gaps',
+                  Icons.track_changes,
                   _olive,
-                  onPlan,
+                  onExplorationGaps,
                 ),
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 10),
-        _shortcut(
-          'Saved Places',
-          Icons.bookmark_border_rounded,
-          _pink,
-          onSaved,
         ),
       ],
     );
@@ -456,32 +450,52 @@ class PaperExploreSection extends StatelessWidget {
   ) {
     return _PaperCard(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 17,
-              backgroundColor: Color.alphaBlend(
-                accent.withValues(alpha: .27),
-                _card,
-              ),
-              foregroundColor: _ink,
-              child: Icon(icon, size: 19),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  color: _ink,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 76),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox.square(
+                dimension: 36,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Color.alphaBlend(
+                      accent.withValues(alpha: .27),
+                      _card,
+                    ),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(child: Icon(icon, size: 19, color: _ink)),
                 ),
               ),
-            ),
-            const Icon(Icons.chevron_right, size: 17, color: _burgundy),
-          ],
+              const SizedBox(width: 8),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.left,
+                    style: const TextStyle(
+                      color: _ink,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      height: 1.15,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              const SizedBox(
+                width: 20,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Icon(Icons.chevron_right, size: 17, color: _burgundy),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -6,6 +6,7 @@ import 'package:myyatra/data/nepal_district_directory.dart';
 import 'package:myyatra/models/district_model.dart';
 import 'package:myyatra/screens/dashboard/dashboard_screen.dart';
 import 'package:myyatra/screens/dashboard/dashboard_sections.dart';
+import 'package:myyatra/screens/dashboard/paper_dashboard.dart';
 import 'package:myyatra/widgets/myyatra_logo.dart';
 
 void main() {
@@ -39,7 +40,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final entry = find.text('Begin a Yatra');
+      final entry = find.text('For You');
       await tester.ensureVisible(entry);
       await tester.tap(entry);
       await tester.pumpAndSettle();
@@ -218,8 +219,7 @@ void main() {
         'Begin a Yatra',
         'For You',
         'District Map',
-        'Plan a Trip',
-        'Saved Places',
+        'Exploration Gaps',
       ]) {
         final entry = find.text(title);
         await tester.ensureVisible(entry);
@@ -238,7 +238,9 @@ void main() {
       await tester.ensureVisible(begin);
       await tester.tap(begin);
       await tester.pumpAndSettle();
-      expect(find.text('Recommendations'), findsOneWidget);
+      expect(find.text('Plan Your Yatra'), findsOneWidget);
+      await tester.tap(find.text('Find My Yatra'));
+      await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.text('Explore Places'));
@@ -387,21 +389,126 @@ void main() {
         .descendant(of: home, matching: find.byType(Scrollable))
         .first;
     await tester.scrollUntilVisible(
-      find.text('Saved Places'),
+      find.text('Exploration Gaps'),
       160,
       scrollable: scrollable,
     );
     await tester.pumpAndSettle();
-    expect(find.text('Saved Places').hitTestable(), findsOneWidget);
+    expect(find.text('Exploration Gaps').hitTestable(), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PaperExploreSection),
+        matching: find.text('Saved Places'),
+      ),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
-    await tester.scrollUntilVisible(
-      find.text('Discover Nepal'),
-      250,
-      scrollable: scrollable,
+    expect(find.text('Discover Nepal'), findsNothing);
+    expect(find.byType(DashboardDestinations), findsNothing);
+    expect(find.text('Profile').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dashboard shortcut cards keep their columns aligned', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var explorationGapsOpened = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(1.4)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: PaperExploreSection(
+              onBegin: () {},
+              onRecommendations: () {},
+              onDistricts: () {},
+              onExplorationGaps: () => explorationGapsOpened++,
+              onSeeAll: () {},
+            ),
+          ),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Discover Nepal'), findsOneWidget);
-    expect(find.text('Profile').hitTestable(), findsOneWidget);
+
+    Rect shortcut(String label) => tester.getRect(
+      find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first,
+    );
+
+    final begin = shortcut('Begin a Yatra');
+    final forYou = shortcut('For You');
+    final map = shortcut('District Map');
+    final gaps = shortcut('Exploration Gaps');
+    expect(begin.width, closeTo(forYou.width, .1));
+    expect(map.width, closeTo(gaps.width, .1));
+    expect(begin.height, closeTo(forYou.height, .1));
+    expect(map.height, closeTo(gaps.height, .1));
+    expect(
+      tester.getCenter(find.byIcon(Icons.hiking_outlined)).dx,
+      closeTo(tester.getCenter(find.byIcon(Icons.map_outlined)).dx, .1),
+    );
+    await tester.tap(find.text('Exploration Gaps'));
+    expect(explorationGapsOpened, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bottom navigation labels and icons share aligned slots', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: Scaffold(
+          bottomNavigationBar: DashboardNavigation(
+            selected: 0,
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final labelCenters = [
+      for (final label in [
+        'Home',
+        'Explore Places',
+        'Plan',
+        'Saved',
+        'Profile',
+      ])
+        tester.getCenter(find.text(label)),
+    ];
+    final iconCenters = [
+      for (final icon in [
+        Icons.home,
+        Icons.landscape_outlined,
+        Icons.calendar_month_outlined,
+        Icons.bookmark_outline,
+        Icons.person_outline,
+      ])
+        tester.getCenter(find.byIcon(icon)),
+    ];
+    expect(
+      labelCenters.map((point) => point.dy),
+      everyElement(closeTo(labelCenters.first.dy, .1)),
+    );
+    expect(
+      iconCenters.map((point) => point.dy),
+      everyElement(closeTo(iconCenters.first.dy, .1)),
+    );
     expect(tester.takeException(), isNull);
   });
 }

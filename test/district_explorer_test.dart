@@ -8,6 +8,7 @@ import 'package:myyatra/models/district_model.dart';
 import 'package:myyatra/models/place_model.dart';
 import 'package:myyatra/screens/districts/district_detail_screen.dart';
 import 'package:myyatra/screens/districts/district_map_screen.dart';
+import 'package:myyatra/widgets/showcase_widgets.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -132,6 +133,7 @@ void main() {
                 category: 'Adventure',
                 districtId: 'kaski',
                 description: 'A lake in Pokhara.',
+                imageUrl: 'file:///invalid-image.png',
               ),
               PlaceModel(
                 id: 'baglung--kalika-temple',
@@ -171,6 +173,7 @@ void main() {
       await tester.scrollUntilVisible(find.text('Phewa Lake'), 250);
       expect(find.text('A lake in Pokhara.'), findsOneWidget);
       expect(find.text('Adventure'), findsOneWidget);
+      expect(find.byType(ShowcaseThumbnail), findsOneWidget);
       expect(find.text('Baglung Kalika Temple'), findsNothing);
       await tester.tap(find.text('Record a place visit'));
       await tester.pumpAndSettle();
@@ -194,4 +197,221 @@ void main() {
       expect(recordedPlace?.$3, 4);
     },
   );
+
+  testWidgets('invalid district IDs are rejected before opening data streams', (
+    tester,
+  ) async {
+    var districtReads = 0;
+    var placeReads = 0;
+    var visitReads = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DistrictDetailScreen(
+          district: const NepalDistrict(id: '', name: '', province: ''),
+          watchDistrict: () {
+            districtReads++;
+            return const Stream.empty();
+          },
+          watchPlaces: () {
+            placeReads++;
+            return const Stream.empty();
+          },
+          watchVisited: () {
+            visitReads++;
+            return const Stream.empty();
+          },
+        ),
+      ),
+    );
+
+    expect(find.text('This district could not be opened.'), findsOneWidget);
+    expect(districtReads, 0);
+    expect(placeReads, 0);
+    expect(visitReads, 0);
+  });
+
+  testWidgets(
+    'missing district record is distinct from optional missing data',
+    (tester) async {
+      final district = NepalDistrictDirectory.byId('kaski')!;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DistrictDetailScreen(
+            district: district,
+            watchDistrict: () => Stream.value(null),
+            watchPlaces: () => Stream.value(const []),
+            watchVisited: () => Stream.value(const {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('District information is not available yet.'),
+        findsOneWidget,
+      );
+      expect(find.text('About'), findsNothing);
+      expect(
+        find.text('No places are listed for this district yet.'),
+        findsOneWidget,
+      );
+      expect(find.text('Kaski'), findsNWidgets(2));
+      expect(find.text('Gandaki'), findsOneWidget);
+    },
+  );
+
+  testWidgets('district and place stream failures can be retried', (
+    tester,
+  ) async {
+    final district = NepalDistrictDirectory.byId('kaski')!;
+    final model = DistrictModel(
+      id: 'kaski',
+      name: 'Kaski',
+      province: 'Gandaki',
+      description: 'A verified description.',
+      experienceTypes: const ['Nature'],
+    );
+    var districtAttempts = 0;
+    var placeAttempts = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DistrictDetailScreen(
+          district: district,
+          watchDistrict: () => ++districtAttempts == 1
+              ? Stream.error(StateError('temporary read failure'))
+              : Stream.value(model),
+          watchPlaces: () => ++placeAttempts == 1
+              ? Stream.error(StateError('temporary read failure'))
+              : Stream.value(const []),
+          watchVisited: () => Stream.value(const {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('district-info-retry')), findsOneWidget);
+    expect(find.byKey(const Key('district-places-retry')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('district-info-retry')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('district-places-retry')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('district-places-retry')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('A verified description.'), findsOneWidget);
+    expect(
+      find.text('No places are listed for this district yet.'),
+      findsOneWidget,
+    );
+    expect(districtAttempts, 2);
+    expect(placeAttempts, 2);
+  });
+
+  testWidgets('district page rejects a mismatched catalog record', (
+    tester,
+  ) async {
+    final district = NepalDistrictDirectory.byId('kaski')!;
+    final places = StreamController<List<PlaceModel>>();
+    final visits = StreamController<Set<String>>();
+    addTearDown(places.close);
+    addTearDown(visits.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DistrictDetailScreen(
+          district: district,
+          watchDistrict: () => Stream.value(
+            DistrictModel(
+              id: 'baglung',
+              name: 'Baglung',
+              province: 'Gandaki',
+              description: 'A different district record.',
+              experienceTypes: const [],
+            ),
+          ),
+          watchPlaces: () => places.stream,
+          watchVisited: () => visits.stream,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byKey(const Key('district-info-id-mismatch')), findsOneWidget);
+    expect(find.byKey(const Key('district-places-loading')), findsOneWidget);
+    expect(find.byKey(const Key('district-visited-loading')), findsOneWidget);
+  });
+
+  testWidgets(
+    'district, places and visit status show while their streams load',
+    (tester) async {
+      final district = NepalDistrictDirectory.byId('kaski')!;
+      final details = StreamController<DistrictModel?>();
+      final places = StreamController<List<PlaceModel>>();
+      final visits = StreamController<Set<String>>();
+      addTearDown(details.close);
+      addTearDown(places.close);
+      addTearDown(visits.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DistrictDetailScreen(
+            district: district,
+            watchDistrict: () => details.stream,
+            watchPlaces: () => places.stream,
+            watchVisited: () => visits.stream,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const Key('district-info-loading')), findsOneWidget);
+      expect(find.byKey(const Key('district-places-loading')), findsOneWidget);
+      expect(find.byKey(const Key('district-visited-loading')), findsOneWidget);
+    },
+  );
+
+  testWidgets('district page stays scrollable on a compact keyboard layout', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final district = NepalDistrictDirectory.byId('kaski')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            textScaler: TextScaler.linear(1.5),
+            viewInsets: EdgeInsets.only(bottom: 300),
+          ),
+          child: DistrictDetailScreen(
+            district: district,
+            watchDistrict: () => Stream.value(
+              DistrictModel(
+                id: 'kaski',
+                name: 'Kaski',
+                province: 'Gandaki',
+                description: 'A long district description. ' * 12,
+                experienceTypes: const ['Nature', 'Adventure'],
+                travelDetails: const {
+                  'bestSeason': 'Spring and autumn',
+                  'transportNotes': 'Road and air transport are available.',
+                },
+              ),
+            ),
+            watchPlaces: () => Stream.value(const []),
+            watchVisited: () => Stream.value(const {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byKey(const Key('district-detail-scroll-view')),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(find.text('Places to visit'), 100);
+    expect(find.text('Places to visit'), findsOneWidget);
+  });
 }
