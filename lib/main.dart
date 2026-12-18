@@ -493,6 +493,8 @@ class _AuthGateState extends State<AuthGate> {
   PlaceService? _placeMutations;
   bool _signedOutForInactivity = false;
   bool _adminEntry = false;
+  bool _openVisitedSetupAfterRegistration = false;
+  bool _openingRegistrationSetup = false;
 
   @override
   void initState() {
@@ -615,6 +617,33 @@ class _AuthGateState extends State<AuthGate> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       Navigator.maybeOf(context)?.popUntil((route) => route.isFirst);
+      _maybeOpenVisitedSetupAfterRegistration();
+    });
+  }
+
+  void _registrationCompleted() {
+    if (widget.visitedDistrictSetup == null) return;
+    _openVisitedSetupAfterRegistration = true;
+    _maybeOpenVisitedSetupAfterRegistration();
+  }
+
+  void _maybeOpenVisitedSetupAfterRegistration() {
+    if (!_openVisitedSetupAfterRegistration || _openingRegistrationSetup) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_openVisitedSetupAfterRegistration ||
+          _openingRegistrationSetup ||
+          _view != _AuthGateView.nonAdministrator ||
+          widget.visitedDistrictSetup == null ||
+          Navigator.maybeOf(context)?.canPop() == true) {
+        return;
+      }
+      _openVisitedSetupAfterRegistration = false;
+      _openingRegistrationSetup = true;
+      _openVisitedDistrictSetup();
+      _openingRegistrationSetup = false;
     });
   }
 
@@ -775,6 +804,7 @@ class _AuthGateState extends State<AuthGate> {
           body: LoginScreen(
             auth: widget.firebaseAuth,
             useEmulator: _enableEmulatorDistrictCrud,
+            onRegistrationComplete: _registrationCompleted,
             notice: _signedOutForInactivity
                 ? 'You were signed out because you were inactive. '
                       'Please sign in again.'

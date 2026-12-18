@@ -381,15 +381,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 6:
         _push((_) => VisitsScreen(service: _personalTravel()));
       case 7:
-        _push(
-          (_) => DistrictMapScreen(
-            visitsService: FirestoreDistrictVisitsService(
-              auth: _sessionAuth,
-              firestore: _firestore,
+        if (widget.onExploreDistricts != null) {
+          widget.onExploreDistricts!();
+        } else {
+          _push(
+            (_) => DistrictMapScreen(
+              visitsService: FirestoreDistrictVisitsService(
+                auth: _sessionAuth,
+                firestore: _firestore,
+              ),
+              watchDistricts: widget.watchDistricts,
             ),
-            watchDistricts: widget.watchDistricts,
-          ),
-        );
+          );
+        }
       case 8:
         _push((_) => JournalScreen(service: _personalTravel()));
       case 9:

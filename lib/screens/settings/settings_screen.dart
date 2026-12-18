@@ -56,13 +56,21 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 title: const Text('Preferences'),
                 subtitle: const Text(
-                  'View your saved interests, habits, budget, distance, and '
-                  'season.',
+                  'View and edit your interests, habits, budget, distance, '
+                  'and season.',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => PreferencesScreen(service: travelHabits),
+                    builder: (_) => PreferencesScreen(
+                      service: travelHabits,
+                      onEdit: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              TravelHabitsScreen(service: travelHabits),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

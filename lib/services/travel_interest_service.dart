@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/user_profile.dart' show supportedTravelInterests;
+import 'insights_service.dart';
 import 'user_profile_service.dart';
 
 const travelInterestCategories = supportedTravelInterests;
@@ -16,11 +17,15 @@ class FirestoreTravelInterestService implements TravelInterestService {
   FirestoreTravelInterestService({
     FirebaseAuth? auth,
     FirebaseFirestore? firestore,
-  }) : _profile = UserProfileService(
+  }) : _auth = auth ?? FirebaseAuth.instance,
+       _firestore = firestore ?? FirebaseFirestore.instance,
+       _profile = UserProfileService(
          auth: auth ?? FirebaseAuth.instance,
          firestore: firestore ?? FirebaseFirestore.instance,
        );
 
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
   final UserProfileService _profile;
 
   @override
@@ -36,6 +41,7 @@ class FirestoreTravelInterestService implements TravelInterestService {
   Future<void> saveInterests(Iterable<String> interests) async {
     try {
       await _profile.saveInterests(interests);
+      TravelProfileSync.instance.request(auth: _auth, firestore: _firestore);
     } on FirebaseException catch (error) {
       throw TravelInterestException(_messageFor(error));
     }

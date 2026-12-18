@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 
 import '../data/data_use_inputs.dart';
 import '../models/district_model.dart';
@@ -223,8 +224,13 @@ class TravelInsightsService {
 
     if (preferences != null) {
       for (final interest in preferences.interests) {
-        if (scores.containsKey(interest)) {
-          scores[interest] = scores[interest]! + 3;
+        final category = switch (interest) {
+          'History' => 'Historical',
+          'Religious / Spiritual' => 'Religious/Spiritual',
+          _ => interest,
+        };
+        if (scores.containsKey(category)) {
+          scores[category] = scores[category]! + 3;
         }
       }
       final style = _styleToCategory[preferences.travelStyle];
@@ -506,9 +512,13 @@ class TravelProfileSync {
   Future<void>? _running;
   bool _again = false;
   Future<void> _settled = Future<void>.value();
+  FirebaseAuth? _requestedAuth;
+  FirebaseFirestore? _requestedFirestore;
 
   /// Requests a recalculation without blocking the caller.
-  void request() {
+  void request({FirebaseAuth? auth, FirebaseFirestore? firestore}) {
+    _requestedAuth = auth ?? _requestedAuth;
+    _requestedFirestore = firestore ?? _requestedFirestore;
     if (_running != null) {
       _again = true;
       return;
@@ -526,13 +536,60 @@ class TravelProfileSync {
   /// Awaits any running recalculation so a page can show fresh results.
   Future<void> settled() => _running ?? _settled;
 
+  /// Recalculates and propagates failures when the caller needs a confirmed
+  /// refresh before reporting a preference save as complete.
+  Future<void> refreshNow({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+  }) async {
+    while (_running != null) {
+      await _running;
+    }
+    await _recalculate(auth: auth, firestore: firestore);
+  }
+
+  Future<void> _recalculate({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+  }) async {
+    final override = recalculateOverride;
+    if (override != null) {
+      await override();
+    } else if (auth == null && firestore == null) {
+      await TravelInsightsService().recalculate();
+    } else {
+      final activeAuth = auth ?? FirebaseAuth.instance;
+      final activeFirestore =
+          firestore ?? FirebaseFirestore.instanceFor(app: activeAuth.app);
+      await TravelInsightsService(
+        auth: activeAuth,
+        firestore: activeFirestore,
+        personal: PersonalTravelService(
+          auth: activeAuth,
+          firestore: activeFirestore,
+          photoStorage: FirebasePhotoStorage(
+            storage: FirebaseStorage.instanceFor(app: activeAuth.app),
+          ),
+        ),
+        habits: FirestoreTravelHabitsService(
+          auth: activeAuth,
+          firestore: activeFirestore,
+        ),
+      ).recalculate();
+    }
+  }
+
   Future<void> _run() async {
+    final auth = _requestedAuth;
+    final firestore = _requestedFirestore;
+    _requestedAuth = null;
+    _requestedFirestore = null;
     try {
       final override = recalculateOverride;
       if (override != null) {
         await override();
       } else {
-        await TravelInsightsService().recalculate();
+        await _recalculate(auth: auth, firestore: firestore);
       }
     } catch (_) {
       // Background refresh is best-effort; the next visit retries.

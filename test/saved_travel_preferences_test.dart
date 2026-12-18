@@ -34,6 +34,72 @@ void main() {
     expect(saved.recommendations.experiences, {'Historical'});
   });
 
+  test(
+    'profile interests and all recommendation fields map to live inputs',
+    () {
+      final saved = SavedTravelPreferences.fromMap(
+        {
+          'travelFrequency': 'Frequently',
+          'travelStyle': 'Nature',
+          'budget': 'Moderate',
+          'budgetMinimumNpr': 1500,
+          'budgetMaximumNpr': 12000,
+          'distance': 'Long distance',
+          'startingDistrictId': 'kaski',
+          'season': 'Autumn',
+          'interests': ['Food'],
+        },
+        profileInterests: ['Religious / Spiritual'],
+      );
+
+      expect(saved.journeyDna.interests, {'Religious/Spiritual'});
+      expect(saved.recommendations.experiences, {'Religious/Spiritual'});
+      expect(saved.recommendations.budget.minimumNpr, 1500);
+      expect(saved.recommendations.budget.maximumNpr, 12000);
+      expect(saved.recommendations.distance, RecommendationDistance.far);
+      expect(saved.recommendations.originDistrictId, 'kaski');
+      expect(saved.recommendations.season, RecommendationSeason.autumn);
+    },
+  );
+
+  test(
+    'Journey DNA and recommendation preferences refresh after an edit',
+    () async {
+      final saved = StreamController<SavedTravelPreferences>();
+      final dna = JourneyDnaService(
+        watchPreferences: () => saved.stream.map((value) => value.journeyDna),
+      );
+      addTearDown(saved.close);
+      addTearDown(dna.dispose);
+      dna.start();
+
+      saved.add(
+        SavedTravelPreferences.fromMap(null, profileInterests: ['Nature']),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(dna.travelerType, 'Nature Explorer');
+
+      final updated = SavedTravelPreferences.fromMap(
+        {
+          'budgetMinimumNpr': 500,
+          'budgetMaximumNpr': 9000,
+          'distance': 'Nearby',
+          'startingDistrictId': 'kaski',
+          'season': 'Spring',
+        },
+        profileInterests: ['Culture'],
+      );
+      saved.add(updated);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(dna.travelerType, 'Cultural Explorer');
+      expect(updated.recommendations.experiences, {'Culture'});
+      expect(updated.recommendations.budget.minimumNpr, 500);
+      expect(updated.recommendations.distance, RecommendationDistance.near);
+      expect(updated.recommendations.season, RecommendationSeason.spring);
+    },
+  );
+
   test('Journey DNA waits for and refreshes from saved preferences', () async {
     final preferences = StreamController<JourneyDnaPreferences>();
     final service = JourneyDnaService(

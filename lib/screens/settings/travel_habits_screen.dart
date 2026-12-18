@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../data/nepal_district_directory.dart';
 import '../../models/travel_habits_model.dart';
+import '../../models/user_profile.dart' show supportedTravelInterests;
 import '../../services/insights_service.dart';
 import '../../services/travel_habits_service.dart';
 import '../auth/auth_widgets.dart';
@@ -29,14 +30,7 @@ const List<String> usualCompanionsOptions = [
   'Solo',
 ];
 
-const List<String> travelInterestOptions = [
-  'Nature',
-  'Adventure',
-  'Culture',
-  'History',
-  'Food',
-  'Photography',
-];
+const List<String> travelInterestOptions = supportedTravelInterests;
 
 const List<String> travelBudgetOptions = ['Budget', 'Moderate', 'Luxury'];
 
@@ -53,10 +47,20 @@ const List<String> travelSeasonOptions = [
   'Winter',
 ];
 
+String? _canonicalInterest(String interest) {
+  if (interest == 'History') return 'Historical';
+  return travelInterestOptions.contains(interest) ? interest : null;
+}
+
 class TravelHabitsScreen extends StatefulWidget {
-  const TravelHabitsScreen({super.key, this.service});
+  const TravelHabitsScreen({
+    super.key,
+    this.service,
+    this.recalculatePreferences,
+  });
 
   final TravelHabitsService? service;
+  final Future<void> Function()? recalculatePreferences;
 
   @override
   State<TravelHabitsScreen> createState() => _TravelHabitsScreenState();
@@ -103,7 +107,11 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
         _companions = habits?.usualCompanions;
         _interests
           ..clear()
-          ..addAll(habits?.interests ?? const []);
+          ..addAll(
+            (habits?.interests ?? const [])
+                .map(_canonicalInterest)
+                .whereType<String>(),
+          );
         _budget = habits?.budget;
         _distance = habits?.distance;
         _season = habits?.season;
@@ -149,10 +157,7 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
     setState(() => _budgetRangeError = error);
     if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error),
-          backgroundColor: AuthPalette.errorText,
-        ),
+        SnackBar(content: Text(error), backgroundColor: AuthPalette.errorText),
       );
       return false;
     }
@@ -161,6 +166,15 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
 
   Future<void> _save() async {
     if (!_isComplete) return;
+    if (_interests.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choose at least one travel interest to continue.'),
+          backgroundColor: AuthPalette.errorText,
+        ),
+      );
+      return;
+    }
     if (!_validateBudgetRange()) return;
     setState(() => _isLoading = true);
     try {
@@ -180,10 +194,24 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
       );
       if (!mounted) return;
       setState(() => _isLoading = false);
-      TravelProfileSync.instance.request();
+      final recalculate = widget.recalculatePreferences;
+      if (recalculate != null) {
+        await recalculate();
+      } else {
+        final habitsService = _service;
+        await TravelProfileSync.instance.refreshNow(
+          auth: habitsService is FirestoreTravelHabitsService
+              ? habitsService.auth
+              : null,
+          firestore: habitsService is FirestoreTravelHabitsService
+              ? habitsService.firestore
+              : null,
+        );
+      }
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Travel habits saved'),
+          content: Text('Preferences saved'),
           backgroundColor: Colors.green,
         ),
       );
@@ -201,7 +229,7 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AppSectionScaffold(title: 'Travel habits', body: _buildBody());
+    return AppSectionScaffold(title: 'Edit preferences', body: _buildBody());
   }
 
   Widget _buildBody() {
@@ -214,7 +242,10 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
       children: [
-        Text('Your Travel Habits', style: authHeadingStyle(fontSize: 28)),
+        Text(
+          'Edit your travel preferences',
+          style: authHeadingStyle(fontSize: 28),
+        ),
         const SizedBox(height: 8),
         const Text(
           'Tell us how you like to travel so your recommendations fit you.',

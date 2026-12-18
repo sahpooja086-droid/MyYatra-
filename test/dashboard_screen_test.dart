@@ -263,6 +263,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Exploration Gap'), findsOneWidget);
       expect(find.text('Favourites'), findsOneWidget);
+      await tester.ensureVisible(find.text('My District Map'));
+      await tester.tap(find.text('My District Map'));
+      await tester.pumpAndSettle();
+      expect(openedMap, 2);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('See All').first);
+      await tester.tap(find.text('See All').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('AI Recommendations'));
       await tester.pumpAndSettle();
       expect(
