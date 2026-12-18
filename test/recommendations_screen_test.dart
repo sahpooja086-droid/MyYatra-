@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:myyatra/models/district_model.dart';
 import 'package:myyatra/models/recommendation_filters.dart';
 import 'package:myyatra/screens/recommendations/recommendations_screen.dart';
+import 'package:myyatra/widgets/less_explored_label.dart';
 
 DistrictModel _district(String id, String name, String category) =>
     DistrictModel(
@@ -35,6 +36,20 @@ final _ranked = [
     seasons: const {RecommendationSeason.spring},
   ),
   RankedRecommendation(district: _district('mustang', 'Mustang', 'Culture')),
+];
+
+final _withLessExplored = [
+  RankedRecommendation(
+    district: DistrictModel(
+      id: 'manang',
+      name: 'Manang',
+      province: 'Gandaki',
+      description: 'Fixture',
+      experienceTypes: const ['Adventure'],
+      lessExplored: true,
+    ),
+  ),
+  RankedRecommendation(district: _district('kaski', 'Kaski', 'Nature')),
 ];
 
 const _saved = RecommendationFilters(
@@ -121,6 +136,46 @@ void main() {
         _ranked[1],
       ]);
       expect(_ranked.where(_saved.withExperience('Culture').matches), isEmpty);
+    },
+  );
+
+  test('less-explored toggle keeps only labelled districts', () {
+    const filters = RecommendationFilters(lessExploredOnly: true);
+    expect(filters.isActive, isTrue);
+    expect(
+      _withLessExplored.where(filters.matches).map((item) => item.district.id),
+      ['manang'],
+    );
+    expect(const RecommendationFilters().matches(_withLessExplored[1]), isTrue);
+  });
+
+  testWidgets(
+    'less-explored label explains its source and filter keeps only tagged districts',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecommendationsScreen(
+            watchRanked: () => Stream.value(_withLessExplored),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(lessExploredLabelText), findsOneWidget);
+      expect(find.text('Kaski'), findsOneWidget);
+      await tester.tap(find.byTooltip('About less-explored label'));
+      await tester.pumpAndSettle();
+      expect(find.text(lessExploredInfoNote), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+
+      await _sheet(tester);
+      final toggle = find.byKey(const Key('less-explored-only-switch'));
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      await _tapVisible(tester, 'Apply Filters');
+      expect(find.text('Manang'), findsOneWidget);
+      expect(find.text('Kaski'), findsNothing);
     },
   );
 
@@ -326,6 +381,36 @@ void main() {
     await _tapVisible(tester, 'Retry');
     expect(find.text('Manang'), findsOneWidget);
   });
+
+  testWidgets(
+    'asks to finish setup first and unlocks recommendations once complete',
+    (tester) async {
+      final setup = StreamController<bool>();
+      addTearDown(setup.close);
+      var finishTapped = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecommendationsScreen(
+            watchRanked: () => Stream.value(_ranked),
+            watchSetupComplete: () => setup.stream,
+            onFinishSetup: () => finishTapped++,
+          ),
+        ),
+      );
+      await tester.pump();
+      setup.add(false);
+      await tester.pumpAndSettle();
+      expect(find.text('Finish your setup first'), findsOneWidget);
+      expect(find.text('Manang'), findsNothing);
+      await _tapVisible(tester, 'Finish setup');
+      expect(finishTapped, 1);
+
+      setup.add(true);
+      await tester.pumpAndSettle();
+      expect(find.text('Finish your setup first'), findsNothing);
+      expect(find.text('Manang'), findsOneWidget);
+    },
+  );
 
   testWidgets('narrow large-text layout and district navigation work', (
     tester,

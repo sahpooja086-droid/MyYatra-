@@ -8,6 +8,7 @@ import 'package:myyatra/models/district_model.dart';
 import 'package:myyatra/models/place_model.dart';
 import 'package:myyatra/screens/districts/district_detail_screen.dart';
 import 'package:myyatra/screens/districts/district_map_screen.dart';
+import 'package:myyatra/widgets/less_explored_label.dart';
 import 'package:myyatra/widgets/showcase_widgets.dart';
 
 void main() {
@@ -367,6 +368,84 @@ void main() {
       expect(find.byKey(const Key('district-visited-loading')), findsOneWidget);
     },
   );
+
+  testWidgets('map summary shows less-explored label with its source note', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DistrictMapScreen(
+          watchDistricts: () => Stream.value([
+            DistrictModel(
+              id: 'kaski',
+              name: 'Kaski',
+              province: 'Gandaki',
+              description: 'A district.',
+              experienceTypes: const ['Nature'],
+              lessExplored: true,
+            ),
+          ]),
+          watchVisited: () => Stream.value(const <String>{}),
+          watchRecommendations: () => Stream.value(const <String>{}),
+          onOpenDistrict: (_) {},
+        ),
+      ),
+    );
+    await tester.runAsync(NepalDistrictMapBoundaries.load);
+    await tester.pumpAndSettle();
+    final dropdown = find.byType(DropdownButton<NepalDistrict>);
+    await tester.ensureVisible(dropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+    final kaski = find.widgetWithText(DropdownMenuItem<NepalDistrict>, 'Kaski');
+    await tester.scrollUntilVisible(
+      kaski,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(
+      find.descendant(of: kaski, matching: find.text('Kaski')).hitTestable(),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(lessExploredLabelText), findsOneWidget);
+    await tester.tap(find.byTooltip('About less-explored label'));
+    await tester.pumpAndSettle();
+    expect(find.text(lessExploredInfoNote), findsOneWidget);
+  });
+
+  testWidgets('district detail shows the less-explored label', (tester) async {
+    final district = NepalDistrictDirectory.byId('kaski')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DistrictDetailScreen(
+          district: district,
+          watchDistrict: () => Stream.value(
+            DistrictModel(
+              id: 'kaski',
+              name: 'Kaski',
+              province: 'Gandaki',
+              description: 'A district.',
+              experienceTypes: const ['Nature'],
+              lessExplored: true,
+            ),
+          ),
+          watchPlaces: () => Stream.value(const []),
+          watchVisited: () => Stream.value(const <String>{}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(lessExploredLabelText), findsOneWidget);
+    await tester.tap(find.byTooltip('About less-explored label'));
+    await tester.pumpAndSettle();
+    expect(find.text(lessExploredInfoNote), findsOneWidget);
+  });
 
   testWidgets('district page stays scrollable on a compact keyboard layout', (
     tester,

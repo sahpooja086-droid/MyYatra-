@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 import '../../models/place_model.dart';
+import '../../widgets/less_explored_label.dart';
 import '../../widgets/showcase_widgets.dart';
 import '../auth/auth_widgets.dart';
 
@@ -253,6 +254,16 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (item.lessExplored == true)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: LessExploredLabel(
+                          key: ValueKey('detail-less-explored-${district.id}'),
+                        ),
+                      ),
+                    ),
                   _DistrictFact(title: 'About', value: item.description),
                   _DistrictFact(
                     title: 'Experience types',

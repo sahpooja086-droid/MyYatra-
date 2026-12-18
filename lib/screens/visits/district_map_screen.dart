@@ -6,8 +6,10 @@ import 'package:latlong2/latlong.dart';
 
 import '../../data/nepal_district_boundaries.dart';
 import '../../data/nepal_district_directory.dart';
+import '../../models/district_model.dart';
 import '../../models/district_visit_model.dart';
 import '../../services/district_visits_service.dart';
+import '../../widgets/less_explored_label.dart';
 import '../auth/auth_widgets.dart';
 import '../common/app_ui.dart';
 
@@ -24,12 +26,16 @@ class DistrictMapScreen extends StatefulWidget {
     super.key,
     this.visitsService,
     this.boundaries,
+    this.watchDistricts,
   });
 
   final DistrictVisitsService? visitsService;
 
   /// Optional preloaded boundaries. Defaults to loading the bundled GeoJSON.
   final List<DistrictBoundary>? boundaries;
+
+  /// Optional catalog stream used to show the team's less-explored label.
+  final Stream<List<DistrictModel>> Function()? watchDistricts;
 
   @override
   State<DistrictMapScreen> createState() => _DistrictMapScreenState();
@@ -42,7 +48,9 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   StreamSubscription<Map<String, DistrictVisitModel>>? _visitsSubscription;
+  StreamSubscription<List<DistrictModel>>? _catalogSubscription;
   Map<String, DistrictVisitModel> _visits = const {};
+  Set<String> _lessExploredIds = const {};
   String? _visitsError;
   List<DistrictBoundary>? _boundaries;
   String? _loadError;
@@ -60,11 +68,13 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
       _loadBoundaries();
     }
     _listenVisits();
+    _listenCatalog();
   }
 
   @override
   void dispose() {
     _visitsSubscription?.cancel();
+    _catalogSubscription?.cancel();
     _mapController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -96,6 +106,27 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
       },
     );
   }
+
+  void _listenCatalog() {
+    final watch = widget.watchDistricts;
+    if (watch == null) return;
+    try {
+      _catalogSubscription = watch().listen((districts) {
+        if (!mounted) return;
+        setState(() {
+          _lessExploredIds = {
+            for (final district in districts)
+              if (district.lessExplored == true) district.id,
+          };
+        });
+      }, onError: (Object _) {});
+    } catch (_) {
+      // The label is optional when catalog data is unavailable.
+    }
+  }
+
+  bool _isLessExplored(String districtId) =>
+      _lessExploredIds.contains(districtId);
 
   DistrictBoundary? get _selected {
     final boundaries = _boundaries;
@@ -301,6 +332,7 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
             child: _SelectedDistrictCard(
               district: selected,
               visit: _visits[selected.id],
+              isLessExplored: _isLessExplored(selected.id),
               isSaving: _saving,
               onEdit: () => _openVisitDialog(selected),
             ),
@@ -314,14 +346,15 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
     final normalizedQuery = _query.trim().toLowerCase();
     final sections = <Widget>[];
 
-    final visitedDistricts = _visits.values
-        .where(
-          (visit) =>
-              normalizedQuery.isEmpty ||
-              visit.name.toLowerCase().contains(normalizedQuery),
-        )
-        .toList()
-      ..sort((a, b) => b.visitedAt.compareTo(a.visitedAt));
+    final visitedDistricts =
+        _visits.values
+            .where(
+              (visit) =>
+                  normalizedQuery.isEmpty ||
+                  visit.name.toLowerCase().contains(normalizedQuery),
+            )
+            .toList()
+          ..sort((a, b) => b.visitedAt.compareTo(a.visitedAt));
 
     if (visitedDistricts.isNotEmpty) {
       sections.add(
@@ -371,15 +404,16 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
     }
 
     for (final province in NepalDistrictDirectory.provinces) {
-      final districts = boundaries
-          .where(
-            (district) =>
-                district.province == province &&
-                (normalizedQuery.isEmpty ||
-                    district.name.toLowerCase().contains(normalizedQuery)),
-          )
-          .toList()
-        ..sort((a, b) => a.name.compareTo(b.name));
+      final districts =
+          boundaries
+              .where(
+                (district) =>
+                    district.province == province &&
+                    (normalizedQuery.isEmpty ||
+                        district.name.toLowerCase().contains(normalizedQuery)),
+              )
+              .toList()
+            ..sort((a, b) => a.name.compareTo(b.name));
       if (districts.isEmpty) continue;
       sections
         ..add(
@@ -408,6 +442,16 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
                     : null,
               ),
               title: Text(district.name),
+              subtitle: _isLessExplored(district.id)
+                  ? const Text(lessExploredLabelText)
+                  : null,
+              trailing: _isLessExplored(district.id)
+                  ? IconButton(
+                      tooltip: 'About less-explored label',
+                      onPressed: () => showLessExploredInfo(context),
+                      icon: const Icon(Icons.info_outline, size: 18),
+                    )
+                  : null,
               onTap: () {
                 Navigator.of(context).pop();
                 _selectAndFocus(district);
@@ -541,12 +585,14 @@ class _SelectedDistrictCard extends StatelessWidget {
   const _SelectedDistrictCard({
     required this.district,
     required this.visit,
+    required this.isLessExplored,
     required this.isSaving,
     required this.onEdit,
   });
 
   final DistrictBoundary district;
   final DistrictVisitModel? visit;
+  final bool isLessExplored;
   final bool isSaving;
   final VoidCallback onEdit;
 
@@ -583,6 +629,13 @@ class _SelectedDistrictCard extends StatelessWidget {
                       color: AuthPalette.mutedText,
                     ),
                   ),
+                  if (isLessExplored)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: LessExploredLabel(
+                        key: ValueKey('visit-map-less-explored-${district.id}'),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -610,9 +663,7 @@ class _SelectedDistrictCard extends StatelessWidget {
 
 class _VisitDialogResult {
   const _VisitDialogResult.save(this.date) : remove = false;
-  const _VisitDialogResult.remove()
-    : date = null,
-      remove = true;
+  const _VisitDialogResult.remove() : date = null, remove = true;
 
   final DateTime? date;
   final bool remove;
@@ -690,9 +741,8 @@ class _VisitDateDialogState extends State<_VisitDateDialog> {
           child: const Text('Cancel'),
         ),
         ElevatedButton(
-          onPressed: () => Navigator.of(context).pop(
-            _VisitDialogResult.save(_selectedDate),
-          ),
+          onPressed: () =>
+              Navigator.of(context).pop(_VisitDialogResult.save(_selectedDate)),
           child: const Text('OK'),
         ),
       ],
