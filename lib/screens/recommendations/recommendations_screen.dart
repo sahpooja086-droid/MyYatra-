@@ -7,6 +7,7 @@ import '../../models/district_model.dart';
 import '../../models/recommendation_filters.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/showcase_theme.dart';
+import '../../widgets/less_explored_label.dart';
 import '../../widgets/showcase_widgets.dart';
 
 class RecommendationsScreen extends StatefulWidget {
@@ -123,6 +124,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
           if (ShowcaseCategory.fromCatalogKey(value) case final category?)
             category.catalogKey,
       },
+      lessExploredOnly: saved.lessExploredOnly,
     );
     if (!_manuallySelected) _filters = _saved;
   }
@@ -374,6 +376,15 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                             children: [
                               Text(district.name, style: _heading(19)),
                               Text(district.province),
+                              if (district.lessExplored == true)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: LessExploredLabel(
+                                    key: ValueKey(
+                                      'less-explored-${district.id}',
+                                    ),
+                                  ),
+                                ),
                               if (labels.isNotEmpty)
                                 Text(
                                   labels.join(' · '),
@@ -505,6 +516,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         season: _draft.season,
         experience: _draft.experience,
         preferredExperiences: _draft.preferredExperiences,
+        lessExploredOnly: _draft.lessExploredOnly,
       ),
     );
   }
@@ -574,6 +586,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                       season: _draft.season,
                       experience: _draft.experience,
                       preferredExperiences: _draft.preferredExperiences,
+                      lessExploredOnly: _draft.lessExploredOnly,
                     ),
                   ),
                 ),
@@ -602,6 +615,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                         season: _draft.season,
                         experience: _draft.experience,
                         preferredExperiences: _draft.preferredExperiences,
+                        lessExploredOnly: _draft.lessExploredOnly,
                       ),
                     ),
                   ),
@@ -618,7 +632,21 @@ class _FilterSheetState extends State<_FilterSheet> {
                       season: season,
                       experience: _draft.experience,
                       preferredExperiences: _draft.preferredExperiences,
+                      lessExploredOnly: _draft.lessExploredOnly,
                     ),
+                  ),
+                ),
+                const SizedBox(height: AppSpace.gutter),
+                SwitchListTile.adaptive(
+                  key: const Key('less-explored-only-switch'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Less-explored districts only'),
+                  subtitle: const Text(
+                    'Keep only districts with the MyYatra less-explored label.',
+                  ),
+                  value: _draft.lessExploredOnly,
+                  onChanged: (value) => setState(
+                    () => _draft = _draft.withLessExploredOnly(value),
                   ),
                 ),
                 const SizedBox(height: AppSpace.gutter),
