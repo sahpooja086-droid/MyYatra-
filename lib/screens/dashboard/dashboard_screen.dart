@@ -370,6 +370,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             initialIndex: 1,
             service: TravelInsightsService(
               personal: _personalTravel(),
+              auth: _sessionAuth,
               firestore: _firestore,
             ),
           ),

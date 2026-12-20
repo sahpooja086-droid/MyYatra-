@@ -162,7 +162,11 @@ class TravelInsightsService {
   /// Rebuilds DNA and gaps from the latest saved user data and persists the
   /// result with a fresh timestamp.
   Future<TravelInsights> recalculate() async {
+    final owner = _uid;
     final insights = await build();
+    if (owner != _uid) {
+      throw const PersonalTravelException('The signed-in user changed.');
+    }
     final saved = TravelInsights(
       dna: insights.dna,
       gapAnalysis: insights.gapAnalysis,

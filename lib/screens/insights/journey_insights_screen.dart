@@ -18,16 +18,14 @@ class JourneyInsightsScreen extends StatefulWidget {
 class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
   late final TravelInsightsService _service =
       widget.service ?? TravelInsightsService();
-  late Future<TravelInsights> _future = _load();
-
-  Future<TravelInsights> _load() async {
-    await TravelProfileSync.instance.settled();
-    final saved = await _service.loadSaved();
-    return saved ?? await _service.recalculate();
-  }
+  // Read current inputs independently of any pending snapshot write.
+  late Future<TravelInsights> _future = _service.build();
 
   void _reload() {
-    setState(() => _future = _service.recalculate());
+    final next = _service.build();
+    setState(() {
+      _future = next;
+    });
   }
 
   @override
