@@ -55,6 +55,52 @@ beforeEach(async () => {
   });
 });
 
+for (const kind of ['trips', 'treks']) {
+  const record = () => ({
+    destination: 'Manang', description: 'Trail', status: 'planned',
+    startDate: Timestamp.fromMillis(1000), endDate: Timestamp.fromMillis(2000),
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  });
+  const path = ['users', 'traveler', kind, 'journey'];
+
+  test(`${kind} allow owner CRUD and ordered profile reads only`, async () => {
+    const db = testEnvironment.authenticatedContext('traveler').firestore();
+    const ref = doc(db, ...path);
+    await assertSucceeds(setDoc(ref, record()));
+    await assertSucceeds(updateDoc(ref, {status: 'completed', updatedAt: serverTimestamp()}));
+    assert.equal((await getDoc(ref)).data().status, 'completed');
+    assert.equal((await getDocs(query(ref.parent, orderBy('startDate', 'desc')))).size, 1);
+    for (const context of [
+      testEnvironment.unauthenticatedContext(),
+      testEnvironment.authenticatedContext('other'),
+      testEnvironment.authenticatedContext('admin', {admin: true}),
+    ]) {
+      const foreign = doc(context.firestore(), ...path);
+      await assertFails(getDoc(foreign));
+      await assertFails(getDocs(foreign.parent));
+      await assertFails(setDoc(doc(foreign.parent, 'new'), record()));
+      await assertFails(updateDoc(foreign, {status: 'planned', updatedAt: serverTimestamp()}));
+      await assertFails(deleteDoc(foreign));
+    }
+    await assertSucceeds(deleteDoc(ref));
+  });
+
+  test(`${kind} reject invalid payloads and changed creation dates`, async () => {
+    const ref = doc(testEnvironment.authenticatedContext('traveler').firestore(), ...path);
+    for (const bad of [
+      {destination: '  '}, {destination: 'x'.repeat(121)}, {description: 42},
+      {description: 'x'.repeat(1001)}, {status: 'unknown'}, {startDate: 'today'},
+      {endDate: Timestamp.fromMillis(0)}, {uid: 'other'},
+      {createdAt: Timestamp.fromMillis(1)}, {updatedAt: Timestamp.fromMillis(1)},
+    ]) {
+      await assertFails(setDoc(ref, {...record(), ...bad}));
+    }
+    await assertSucceeds(setDoc(ref, record()));
+    await assertFails(updateDoc(ref, {createdAt: Timestamp.fromMillis(1), updatedAt: serverTimestamp()}));
+    await assertFails(updateDoc(ref, {status: deleteField(), updatedAt: serverTimestamp()}));
+  });
+}
+
 test('district pages can record a canonical undated visit for the owner only', async () => {
   const owner = testEnvironment.authenticatedContext('traveler').firestore();
   const other = testEnvironment.authenticatedContext('other').firestore();

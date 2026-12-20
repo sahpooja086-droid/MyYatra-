@@ -519,6 +519,31 @@ service cloud.firestore {
         && request.resource.data.completedAt == request.time;
     }
 
+    function validJourneyRecord(data) {
+      let fields = ['destination', 'description', 'startDate', 'endDate',
+                    'status', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && data.destination is string && data.destination.trim().size() > 0
+        && data.destination == data.destination.trim()
+        && data.destination.size() <= 120
+        && data.description is string && data.description.size() <= 1000
+        && data.startDate is timestamp && data.endDate is timestamp
+        && data.startDate <= data.endDate
+        && data.status in ['planned', 'completed']
+        && data.createdAt is timestamp && data.updatedAt == request.time;
+    }
+
+    match /users/{uid}/{kind}/{recordId} {
+      function ownsJourney() {
+        return kind in ['trips', 'treks'] && isOwner(uid);
+      }
+      allow get, list, delete: if ownsJourney();
+      allow create: if ownsJourney() && validJourneyRecord(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if ownsJourney() && validJourneyRecord(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
     match /users/{uid}/visits/{visitId} {
       allow get, list: if isOwner(uid);
       allow create: if isOwner(uid)
