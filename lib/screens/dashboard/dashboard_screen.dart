@@ -380,7 +380,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         );
       case 4:
-        setState(() => _tab = 3);
+        _beginYatra();
       case 5:
         setState(() => _tab = 5);
       case 6:
@@ -437,12 +437,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ? _watchLiveRecommendations
           : null);
 
-  void _beginYatra() => _push(
-    (_) => YatraPlannerScreen(
-      watchRanked: _recommendationWatch,
-      onOpenDistrict: widget.onOpenDistrict,
-    ),
-  );
+  // One indexed child retains the draft across tab changes and detail routes.
+  void _beginYatra() => setState(() => _tab = 3);
 
   /// Builds live recommendations from the current catalog and owner data.
   Stream<List<RankedRecommendation>> _watchLiveRecommendations() {
@@ -859,15 +855,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     const SizedBox.shrink(),
                     _journey(visits),
-                    const Center(
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.calendar_month_outlined,
-                          color: AppColors.maroon,
-                        ),
-                        title: Text('Plan a Trip'),
-                        subtitle: Text('Coming Soon'),
-                      ),
+                    YatraPlannerScreen(
+                      watchRanked: _recommendationWatch,
+                      onOpenDistrict: widget.onOpenDistrict,
+                      onBack: () => setState(() => _tab = 0),
+                      saveTrip: _sessionAuth == null
+                          ? null
+                          : (trip) => _personalTravel()!.addTrip(trip),
                     ),
                     ListView(
                       padding: const EdgeInsets.all(16),

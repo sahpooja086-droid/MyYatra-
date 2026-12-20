@@ -291,7 +291,11 @@ void main() {
       expect(openedSetup, 1);
       await tester.tap(find.text('Plan'));
       await tester.pumpAndSettle();
-      expect(find.text('Coming Soon'), findsOneWidget);
+      expect(find.text('Plan Your Yatra'), findsOneWidget);
+      expect(find.text('Coming Soon'), findsNothing);
+      await tester.tap(find.text('Plan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Plan Your Yatra', skipOffstage: false), findsOneWidget);
       final nav = tester.widget<DashboardNavigation>(
         find.byType(DashboardNavigation),
       );
