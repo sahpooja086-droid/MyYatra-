@@ -6,9 +6,55 @@ import 'package:myyatra/data/nepal_district_directory.dart';
 import 'package:myyatra/models/district_model.dart';
 import 'package:myyatra/screens/dashboard/dashboard_screen.dart';
 import 'package:myyatra/screens/dashboard/dashboard_sections.dart';
+import 'package:myyatra/screens/dashboard/paper_dashboard.dart';
+import 'package:myyatra/widgets/less_explored_label.dart';
 import 'package:myyatra/widgets/myyatra_logo.dart';
 
 void main() {
+  testWidgets(
+    'Recommendations joins the received ID order and opens districts',
+    (tester) async {
+      final kaski = DistrictModel(
+        id: 'kaski',
+        name: 'Kaski',
+        province: 'Gandaki',
+        description: '',
+        experienceTypes: const ['Nature'],
+      );
+      final mustang = DistrictModel(
+        id: 'mustang',
+        name: 'Mustang',
+        province: 'Gandaki',
+        description: '',
+        experienceTypes: const ['Nature'],
+      );
+      DistrictModel? opened;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DashboardScreen(
+            onSignOut: () {},
+            watchDistricts: () => Stream.value([kaski, mustang]),
+            watchRecommendations: () =>
+                Stream.value({'mustang', 'absent', 'kaski'}),
+            onOpenDistrict: (district) => opened = district,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final entry = find.text('For You');
+      await tester.ensureVisible(entry);
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(find.text('Recommendations'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Mustang')).dy,
+        lessThan(tester.getTopLeft(find.text('Kaski')).dy),
+      );
+      await tester.tap(find.text('Kaski'));
+      expect(opened, same(kaski));
+    },
+  );
+
   testWidgets(
     'uses profile name, falls back to Auth, and shows live statistics',
     (tester) async {
@@ -27,25 +73,23 @@ void main() {
         ),
       );
       expect(find.byType(MyYatraLogo), findsOneWidget);
-      expect(find.text('Auth Name'), findsOneWidget);
-      expect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is LinearProgressIndicator &&
-              widget.semanticsLabel == 'Loading travel statistics',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('0%'), findsNothing);
+      expect(find.text('Namaste, Auth Name,'), findsOneWidget);
+      expect(find.text('Loading travel history…'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       names.add('Nima Sherpa');
       visits.add({
         for (final id in ['kaski', 'kaski', 'invalid']) id,
       });
       await tester.pumpAndSettle();
-      expect(find.text('Nima Sherpa'), findsOneWidget);
-      expect(find.text('1'), findsOneWidget);
-      expect(find.text('76'), findsOneWidget);
-      expect(find.text('1%'), findsOneWidget);
+      expect(find.text('Namaste, Nima Sherpa,'), findsOneWidget);
+      final goal = NepalDistrictDirectory.districts.length;
+      expect(find.text('1 / $goal'), findsOneWidget);
+      double? progress() => tester
+          .widget<CircularProgressIndicator>(
+            find.byType(CircularProgressIndicator),
+          )
+          .value;
+      expect(progress(), closeTo(1 / goal, .0001));
       visits.add(
         NepalDistrictDirectory.districts
             .take(12)
@@ -53,21 +97,18 @@ void main() {
             .toSet(),
       );
       await tester.pumpAndSettle();
-      expect(find.text('65'), findsOneWidget);
-      expect(find.text('16%'), findsOneWidget);
+      expect(progress(), closeTo(12 / goal, .0001));
       visits.add(
         NepalDistrictDirectory.districts.map((district) => district.id).toSet(),
       );
       await tester.pumpAndSettle();
-      expect(find.text('77'), findsOneWidget);
-      expect(find.text('0'), findsOneWidget);
-      expect(find.text('100%'), findsOneWidget);
+      expect(progress(), 1);
       visits.add({});
       await tester.pumpAndSettle();
-      expect(find.text('0%'), findsOneWidget);
+      expect(progress(), 0);
       names.addError(StateError('private details'));
       await tester.pumpAndSettle();
-      expect(find.text('Auth Name'), findsOneWidget);
+      expect(find.text('Namaste, Auth Name,'), findsOneWidget);
       expect(find.textContaining('private details'), findsNothing);
     },
   );
@@ -87,11 +128,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Could not load travel progress.'), findsOneWidget);
+    expect(find.text('Travel history could not load'), findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.text('77'), findsOneWidget);
-    expect(find.text('0%'), findsOneWidget);
+    expect(
+      tester
+          .widget<CircularProgressIndicator>(
+            find.byType(CircularProgressIndicator),
+          )
+          .value,
+      0,
+    );
   });
 
   testWidgets('Edit Profile opens the connected profile screen', (
@@ -117,52 +164,118 @@ void main() {
   testWidgets(
     'connects features, directory, drawer, account and the five navigation items',
     (tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 860));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       var openedMap = 0;
       var openedSetup = 0;
+      final navigator = GlobalKey<NavigatorState>();
+      final kaski = DistrictModel(
+        id: 'kaski',
+        name: 'Kaski',
+        province: 'Gandaki',
+        description: 'District fixture',
+        experienceTypes: const ['Nature'],
+      );
       await tester.pumpWidget(
         MaterialApp(
+          navigatorKey: navigator,
           home: DashboardScreen(
             onSignOut: () {},
             onExploreDistricts: () async {
               openedMap++;
+              await navigator.currentState!.push<void>(
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('District map')),
+                  ),
+                ),
+              );
             },
             onVisitedDistrictSetup: () {
               openedSetup++;
             },
             watchVisited: () => Stream.value(<String>{}),
+            watchDistricts: () => Stream.value([kaski]),
+            onOpenDistrict: (district) => navigator.currentState!.push<void>(
+              MaterialPageRoute(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: Text('${district.name} details')),
+                ),
+              ),
+            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      for (final tab in ['Home', 'Map', 'My Journey', 'Trips', 'Profile']) {
+      for (final tab in [
+        'Home',
+        'Explore Places',
+        'Plan',
+        'Saved',
+        'Profile',
+      ]) {
         expect(find.text(tab), findsOneWidget);
       }
-      final grid = find.byType(DashboardFeatureGrid);
       for (final title in [
-        'Explore Districts',
-        'AI Recommendations',
-        'Journey DNA',
-        'Exploration Gap',
-        'Plan a Trip',
-        'Favourites',
+        'Begin a Yatra',
+        'For You',
+        'District Map',
+        'Exploration Gaps',
       ]) {
-        expect(
-          find.descendant(of: grid, matching: find.text(title)),
-          findsOneWidget,
-        );
+        final entry = find.text(title);
+        await tester.ensureVisible(entry);
+        await tester.pumpAndSettle();
+        expect(entry.hitTestable(), findsOneWidget);
       }
-      await tester.tap(find.text('Explore Districts'));
+      final districts = find.text('District Map');
+      await tester.ensureVisible(districts);
+      await tester.tap(districts);
       await tester.pumpAndSettle();
       expect(openedMap, 1);
-      await tester.tap(find.text('Map'));
+      expect(find.text('District map'), findsOneWidget);
+      await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(openedMap, 2);
-      await tester.tap(find.text('See All').first);
+      final begin = find.text('Begin a Yatra');
+      await tester.ensureVisible(begin);
+      await tester.tap(begin);
       await tester.pumpAndSettle();
+      expect(find.text('Plan Your Yatra'), findsOneWidget);
+      await tester.tap(find.text('Find My Yatra'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Explore Places'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kaski'), findsOneWidget);
+      expect(find.text('District map'), findsNothing);
+      await tester.tap(find.text('Kaski'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kaski details'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Kaski'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(openedMap, 1);
+      final seeAll = find.text('See All').first;
+      await tester.ensureVisible(seeAll);
+      await tester.tap(seeAll);
+      await tester.pumpAndSettle();
+      expect(find.text('Exploration Gap'), findsOneWidget);
+      expect(find.text('Favourites'), findsOneWidget);
       await tester.tap(find.text('AI Recommendations'));
       await tester.pumpAndSettle();
-      expect(find.text('Coming Soon'), findsOneWidget);
-      await tester.tap(find.text('Close'));
+      expect(
+        find.text('Personalized recommendations are not available yet.'),
+        findsOneWidget,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      final home = find.byKey(const PageStorageKey('dashboard-home'));
+      final scrollable = find
+          .descendant(of: home, matching: find.byType(Scrollable))
+          .first;
+      tester.state<ScrollableState>(scrollable).position.jumpTo(0);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Notifications'));
       await tester.pumpAndSettle();
@@ -176,16 +289,24 @@ void main() {
       await tester.tap(find.text('Set Up Visited Districts'));
       await tester.pumpAndSettle();
       expect(openedSetup, 1);
-      await tester.tap(find.text('Trips'));
+      await tester.tap(find.text('Plan'));
       await tester.pumpAndSettle();
-      expect(find.text('Coming Soon'), findsOneWidget);
+      expect(find.text('Plan Your Yatra'), findsOneWidget);
+      expect(find.text('Coming Soon'), findsNothing);
+      await tester.tap(find.text('Plan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Plan Your Yatra', skipOffstage: false), findsOneWidget);
       final nav = tester.widget<DashboardNavigation>(
         find.byType(DashboardNavigation),
       );
-      expect(nav.selected, 3);
+      expect(nav.selected, 2);
+      await tester.tap(find.text('Saved'));
+      await tester.pumpAndSettle();
+      expect(find.text('Saved places are not available yet.'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Welcome Back!'), findsOneWidget);
+      expect(find.text('Your Travel Journey'), findsOneWidget);
+      await tester.ensureVisible(find.text('Districts Visited'));
       await tester.tap(find.text('Districts Visited'));
       await tester.pumpAndSettle();
       expect(
@@ -269,16 +390,169 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     final home = find.byKey(const PageStorageKey('dashboard-home'));
+    final scrollable = find
+        .descendant(of: home, matching: find.byType(Scrollable))
+        .first;
     await tester.scrollUntilVisible(
-      find.text('Discover Nepal'),
-      250,
-      scrollable: find
-          .descendant(of: home, matching: find.byType(Scrollable))
-          .first,
+      find.text('Exploration Gaps'),
+      160,
+      scrollable: scrollable,
     );
     await tester.pumpAndSettle();
-    expect(find.text('Discover Nepal'), findsOneWidget);
+    expect(find.text('Exploration Gaps').hitTestable(), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PaperExploreSection),
+        matching: find.text('Saved Places'),
+      ),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Discover Nepal'), findsNothing);
+    expect(find.byType(DashboardDestinations), findsNothing);
     expect(find.text('Profile').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dashboard shortcut cards keep their columns aligned', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var explorationGapsOpened = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(1.4)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: PaperExploreSection(
+              onBegin: () {},
+              onRecommendations: () {},
+              onDistricts: () {},
+              onExplorationGaps: () => explorationGapsOpened++,
+              onSeeAll: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Rect shortcut(String label) => tester.getRect(
+      find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first,
+    );
+
+    final begin = shortcut('Begin a Yatra');
+    final forYou = shortcut('For You');
+    final map = shortcut('District Map');
+    final gaps = shortcut('Exploration Gaps');
+    expect(begin.width, closeTo(forYou.width, .1));
+    expect(map.width, closeTo(gaps.width, .1));
+    expect(begin.height, closeTo(forYou.height, .1));
+    expect(map.height, closeTo(gaps.height, .1));
+    expect(
+      tester.getCenter(find.byIcon(Icons.hiking_outlined)).dx,
+      closeTo(tester.getCenter(find.byIcon(Icons.map_outlined)).dx, .1),
+    );
+    await tester.tap(find.text('Exploration Gaps'));
+    expect(explorationGapsOpened, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('browse list labels less-explored districts and filters them', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DashboardDestinations(
+            browse: true,
+            districts: Stream.value([
+              DistrictModel(
+                id: 'mustang',
+                name: 'Mustang',
+                province: 'Gandaki',
+                description: '',
+                experienceTypes: const ['Nature'],
+                lessExplored: true,
+              ),
+              DistrictModel(
+                id: 'kaski',
+                name: 'Kaski',
+                province: 'Gandaki',
+                description: '',
+                experienceTypes: const ['Nature'],
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Mustang'), findsOneWidget);
+    expect(find.text('Kaski'), findsOneWidget);
+    expect(find.text(lessExploredLabelText), findsOneWidget);
+    await tester.tap(find.byKey(const Key('browse-less-explored-only')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mustang'), findsOneWidget);
+    expect(find.text('Kaski'), findsNothing);
+  });
+
+  testWidgets('bottom navigation labels and icons share aligned slots', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: Scaffold(
+          bottomNavigationBar: DashboardNavigation(
+            selected: 0,
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final labelCenters = [
+      for (final label in [
+        'Home',
+        'Explore Places',
+        'Plan',
+        'Saved',
+        'Profile',
+      ])
+        tester.getCenter(find.text(label)),
+    ];
+    final iconCenters = [
+      for (final icon in [
+        Icons.home,
+        Icons.landscape_outlined,
+        Icons.calendar_month_outlined,
+        Icons.bookmark_outline,
+        Icons.person_outline,
+      ])
+        tester.getCenter(find.byIcon(icon)),
+    ];
+    expect(
+      labelCenters.map((point) => point.dy),
+      everyElement(closeTo(labelCenters.first.dy, .1)),
+    );
+    expect(
+      iconCenters.map((point) => point.dy),
+      everyElement(closeTo(iconCenters.first.dy, .1)),
+    );
     expect(tester.takeException(), isNull);
   });
 }

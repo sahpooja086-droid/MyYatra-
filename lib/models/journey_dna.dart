@@ -56,7 +56,10 @@ class JourneyDna {
     final placesById = {for (final place in places) place.id: place};
     final scoredVisitIds = <String>{};
     final recordedCategories = <String>[];
-    final districtIds = {...visitedDistrictIds};
+    final districtIds = {
+      ...visitedDistrictIds,
+      ...preferences.completedDistrictIds,
+    };
     for (final visit in visits) {
       if (NepalDistrictDirectory.byId(visit.districtId) == null) continue;
       districtIds.add(visit.districtId);
@@ -109,8 +112,10 @@ class JourneyDnaPreferences {
   const JourneyDnaPreferences({
     this.interests = const {},
     this.habitCategories = const {},
+    this.completedDistrictIds = const {},
   });
 
   final Set<String> interests;
   final Set<String> habitCategories;
+  final Set<String> completedDistrictIds;
 }

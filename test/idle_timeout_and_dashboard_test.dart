@@ -57,11 +57,11 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Welcome Back!'), findsOneWidget);
-    expect(find.text('Traveller'), findsOneWidget);
+    expect(find.text('Your Travel Journey'), findsOneWidget);
+    expect(find.text('Namaste, Traveller,'), findsOneWidget);
     expect(find.text('traveler@example.com'), findsNothing);
     expect(find.text('Sign out'), findsNothing);
-    await tester.tap(find.byTooltip('Open profile'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Sign out'));
     await tester.tap(find.text('Sign out'));

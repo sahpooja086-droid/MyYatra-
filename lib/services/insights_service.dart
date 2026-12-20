@@ -10,7 +10,8 @@ import '../models/place_model.dart';
 import '../models/travel_habits_model.dart';
 import '../models/visit_model.dart';
 import 'personal_travel_service.dart';
-import 'travel_habits_service.dart';
+import 'saved_travel_preferences.dart';
+import '../models/journey_dna.dart';
 
 /// Everything derived from the user's own data, together in one snapshot.
 class TravelInsights {
@@ -123,20 +124,34 @@ class TravelInsights {
 /// Builds Journey DNA, gap analysis, and recommendations from private user
 /// records plus public district/place information.
 class TravelInsightsService {
-  TravelInsightsService({
+  factory TravelInsightsService({
     PersonalTravelService? personal,
     FirebaseFirestore? firestore,
     FirebaseAuth? auth,
-    TravelHabitsService? habits,
-  }) : _personal = personal ?? PersonalTravelService(),
-       _firestore = firestore ?? FirebaseFirestore.instance,
-       _auth = auth ?? FirebaseAuth.instance,
-       _habits = habits ?? FirestoreTravelHabitsService();
+  }) {
+    final session =
+        auth ??
+        (firestore == null
+            ? FirebaseAuth.instance
+            : FirebaseAuth.instanceFor(app: firestore.app));
+    final db = firestore ?? FirebaseFirestore.instanceFor(app: session.app);
+    if (session.app.name != db.app.name ||
+        session.app.options.projectId != db.app.options.projectId) {
+      throw ArgumentError(
+        'Insights require the same Firebase app for Auth and Firestore.',
+      );
+    }
+    return TravelInsightsService._(
+      personal ?? PersonalTravelService(auth: session, firestore: db),
+      db,
+      session,
+    );
+  }
 
+  TravelInsightsService._(this._personal, this._firestore, this._auth);
   final PersonalTravelService _personal;
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
-  final TravelHabitsService _habits;
 
   String get _uid {
     final uid = _auth.currentUser?.uid;
@@ -162,7 +177,11 @@ class TravelInsightsService {
   /// Rebuilds DNA and gaps from the latest saved user data and persists the
   /// result with a fresh timestamp.
   Future<TravelInsights> recalculate() async {
+    final owner = _uid;
     final insights = await build();
+    if (owner != _uid) {
+      throw const PersonalTravelException('The signed-in user changed.');
+    }
     final saved = TravelInsights(
       dna: insights.dna,
       gapAnalysis: insights.gapAnalysis,
@@ -175,12 +194,18 @@ class TravelInsightsService {
   }
 
   Future<TravelInsights> build({bool saveDna = false}) async {
-    TravelHabitsModel? preferences;
-    try {
-      preferences = await _habits.load();
-    } catch (_) {
-      // Preferences are optional; the rest of the insight inputs still work.
-    }
+    final owner = _uid;
+    final preferences = await FirestoreSavedTravelPreferences(_auth, owner)
+        .watch()
+        .first
+        .timeout(
+          const Duration(seconds: 15),
+          onTimeout: () {
+            throw const PersonalTravelException(
+              'Travel preferences took too long to load. Refresh to retry.',
+            );
+          },
+        );
     final visits = await _personal.getVisitsOnce();
     final journal = await _personal.getJournalEntriesOnce();
     final photos = await _personal.getPhotosOnce();
@@ -193,13 +218,17 @@ class TravelInsightsService {
         .map(PlaceModel.fromFirestore)
         .toList(growable: false);
 
+    if (owner != _uid) {
+      throw const PersonalTravelException('The signed-in user changed.');
+    }
     final insights = compute(
       visits: visits,
       journal: journal,
       photos: photos,
       districts: districts,
       places: places,
-      preferences: preferences,
+      resolvedPreferences: preferences.journeyDna,
+      calculatedAt: DateTime.now(),
     );
     if (saveDna) {
       await _personal.saveJourneyDna(insights.dna);
@@ -215,50 +244,44 @@ class TravelInsightsService {
     required List<DistrictModel> districts,
     required List<PlaceModel> places,
     TravelHabitsModel? preferences,
+    JourneyDnaPreferences? resolvedPreferences,
+    DateTime? calculatedAt,
   }) {
     final districtById = {
       for (final district in districts) district.id: district,
     };
-    final scores = {for (final type in journeyExperienceTypes) type: 0};
-
-    if (preferences != null) {
-      for (final interest in preferences.interests) {
-        if (scores.containsKey(interest)) {
-          scores[interest] = scores[interest]! + 3;
-        }
-      }
-      final style = _styleToCategory[preferences.travelStyle];
-      if (style != null && scores.containsKey(style)) {
-        scores[style] = scores[style]! + 2;
-      }
-    }
+    final resolved =
+        resolvedPreferences ??
+        SavedTravelPreferences.fromMap(preferences?.toFirestore()).journeyDna;
+    final scores = JourneyDna.score(
+      preferences: resolved,
+      visits: visits,
+      districts: districts,
+      places: places,
+    ).scores;
+    // Preserve journal, rating and photo evidence for suggestions separately
+    // so the DNA chart uses exactly the dashboard's six scoring categories.
+    final suggestionScores = {...scores, 'Photography': 0};
 
     void addKeywordScores(String text, int weight) {
       final lower = text.toLowerCase();
       for (final entry in _keywords.entries) {
         for (final keyword in entry.value) {
           if (lower.contains(keyword)) {
-            scores[entry.key] = scores[entry.key]! + weight;
+            suggestionScores[entry.key] = suggestionScores[entry.key]! + weight;
           }
         }
       }
     }
 
-    final visitedDistrictIds = <String>{};
+    final visitedDistrictIds = {...resolved.completedDistrictIds};
     for (final visit in visits) {
       if (visit.districtId.isNotEmpty) visitedDistrictIds.add(visit.districtId);
       final district = districtById[visit.districtId];
-      if (district != null) {
-        for (final type in district.experienceTypes) {
-          if (scores.containsKey(type)) {
-            scores[type] = scores[type]! + 3;
-          }
-        }
-      }
       if ((visit.rating ?? 0) >= 4) {
         for (final type in district?.experienceTypes ?? const <String>[]) {
-          if (scores.containsKey(type)) {
-            scores[type] = scores[type]! + 1;
+          if (suggestionScores.containsKey(type)) {
+            suggestionScores[type] = suggestionScores[type]! + 1;
           }
         }
       }
@@ -322,8 +345,15 @@ class TravelInsightsService {
       coveragePercent: coveragePercent,
     );
 
+    final suggestionTraits =
+        suggestionScores.keys
+            .where((key) => suggestionScores[key]! > 0)
+            .toList()
+          ..sort(
+            (a, b) => suggestionScores[b]!.compareTo(suggestionScores[a]!),
+          );
     final recommendations = _recommendations(
-      traits: traits,
+      traits: suggestionTraits.take(3).toList(),
       missingExperienceTypes: missingExperienceTypes,
       unvisited: sortedDistricts
           .where((district) => !visitedDistrictIds.contains(district.id))
@@ -336,6 +366,7 @@ class TravelInsightsService {
       gapAnalysis: gap,
       recommendations: recommendations,
       dnaScores: Map<String, int>.unmodifiable(scores),
+      updatedAt: calculatedAt,
     );
   }
 
@@ -346,6 +377,9 @@ class TravelInsightsService {
     int photoCount,
   ) {
     if (visitCount == 0 && journalCount == 0 && photoCount == 0) {
+      if (traits.isNotEmpty) {
+        return 'Your current preferences and completed journeys point to ${_joinTraits(traits)}.';
+      }
       return 'Add a visit, journal entry, or photo to start forming your '
           'Journey DNA.';
     }
@@ -406,13 +440,6 @@ class TravelInsightsService {
     return results.take(5).toList(growable: false);
   }
 
-  static const Map<String, String> _styleToCategory = {
-    'Adventure': 'Adventure',
-    'Cultural': 'Culture',
-    'Historical': 'History',
-    'Nature': 'Nature',
-  };
-
   static const Map<String, List<String>> _keywords = {
     'Nature': [
       'mountain',
@@ -456,7 +483,7 @@ class TravelInsightsService {
       'music',
       'ritual',
     ],
-    'History': [
+    'Historical': [
       'fort',
       'palace',
       'durbar',
@@ -502,6 +529,7 @@ class TravelProfileSync {
 
   /// Test hook: replaces the Firestore-backed recalculation.
   Future<void> Function()? recalculateOverride;
+  FirebaseAuth? session;
 
   Future<void>? _running;
   bool _again = false;
@@ -532,7 +560,10 @@ class TravelProfileSync {
       if (override != null) {
         await override();
       } else {
-        await TravelInsightsService().recalculate();
+        final active = session;
+        if (active?.currentUser != null) {
+          await TravelInsightsService(auth: active).recalculate();
+        }
       }
     } catch (_) {
       // Background refresh is best-effort; the next visit retries.

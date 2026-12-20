@@ -73,9 +73,9 @@ void main() {
       expect(find.text('Welcome back.'), findsOneWidget);
 
       await _submitLogin(tester, 'traveler@myyatra.test');
-      expect(find.text('Welcome Back!'), findsOneWidget);
+      expect(find.text('Your Travel Journey'), findsOneWidget);
       expect(find.text('Manage Districts'), findsNothing);
-      await tester.tap(find.byTooltip('Open profile'));
+      await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Refresh authorization'));
       await tester.tap(find.text('Refresh authorization'));
@@ -84,7 +84,7 @@ void main() {
       expect(find.text('Manage Districts'), findsNothing);
       await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
-      expect(find.text('Welcome Back!'), findsOneWidget);
+      expect(find.text('Your Travel Journey'), findsOneWidget);
     },
   );
 
@@ -182,7 +182,10 @@ void main() {
     testWidgets('Register here link opens the registration screen', (
       tester,
     ) async {
-      await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+      final auth = _RecordingAuth();
+      await tester.pumpWidget(
+        MaterialApp(home: LoginScreen(auth: auth, useEmulator: true)),
+      );
 
       expect(find.text('Register here'), findsOneWidget);
       await tester.ensureVisible(find.text('Register here'));
@@ -190,6 +193,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(RegisterScreen), findsOneWidget);
+      expect(
+        tester.widget<RegisterScreen>(find.byType(RegisterScreen)).auth,
+        same(auth),
+      );
       expect(
         find.text('Create your account and explore Nepal'),
         findsOneWidget,

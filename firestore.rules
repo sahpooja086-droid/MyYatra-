@@ -14,11 +14,26 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    function validProfilePhotoUrl(value) {
+      return value is string
+        && value == value.trim()
+        && value.size() > 0
+        && value.size() <= 2048
+        && (value.matches('^https://[^/\\s]+(/[^\\s]*)?$')
+          || (request.auth.uid.matches('^[A-Za-z0-9_-]+$')
+            && value.matches(
+              '^http://10\\.0\\.2\\.2:9199/v0/b/demo-myyatra\\.appspot\\.com/o/users%2F'
+                + request.auth.uid
+                + '%2Fphotos%2F[A-Za-z0-9._-]+\\?alt=media&token=[A-Za-z0-9-]+$'
+            )));
+    }
+
     function validUserProfile(data) {
       return data.keys().hasOnly([
           'uid', 'fullName', 'displayName', 'email', 'policyAccepted',
           'policyVersion', 'policyAcceptedAt', 'createdAt', 'ageRange',
-          'occupation', 'travelCompanions', 'recommendationProfileUpdatedAt'
+          'occupation', 'travelCompanions', 'recommendationProfileUpdatedAt',
+          'interests', 'photoUrl'
         ])
         && data.keys().hasAll([
           'uid', 'fullName', 'email', 'policyAccepted', 'createdAt'
@@ -58,7 +73,17 @@ service cloud.firestore {
             ])
             && data.travelCompanions.toSet().size() == data.travelCompanions.size()))
         && (!('recommendationProfileUpdatedAt' in data)
-          || data.recommendationProfileUpdatedAt is timestamp);
+          || data.recommendationProfileUpdatedAt is timestamp)
+        && (!('interests' in data)
+          || (data.interests is list
+            && data.interests.size() > 0
+            && data.interests.size() <= 6
+            && data.interests.hasOnly([
+              'Nature', 'Adventure', 'Culture', 'Food', 'Historical',
+              'Religious / Spiritual'
+            ])
+            && data.interests.toSet().size() == data.interests.size()))
+        && (!('photoUrl' in data) || validProfilePhotoUrl(data.photoUrl));
     }
 
     function validVisit(data) {
@@ -149,7 +174,8 @@ service cloud.firestore {
     }
 
     function journeyTraitTypes() {
-      return ['Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography'];
+      return ['Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography',
+              'Historical', 'Religious/Spiritual'];
     }
 
     function validReview(reviewId, data) {
@@ -494,6 +520,31 @@ service cloud.firestore {
         && request.resource.data.completedAt == request.time;
     }
 
+    function validJourneyRecord(data) {
+      let fields = ['destination', 'description', 'startDate', 'endDate',
+                    'status', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && data.destination is string && data.destination.trim().size() > 0
+        && data.destination == data.destination.trim()
+        && data.destination.size() <= 120
+        && data.description is string && data.description.size() <= 1000
+        && data.startDate is timestamp && data.endDate is timestamp
+        && data.startDate <= data.endDate
+        && data.status in ['planned', 'completed']
+        && data.createdAt is timestamp && data.updatedAt == request.time;
+    }
+
+    match /users/{uid}/{kind}/{recordId} {
+      function ownsJourney() {
+        return kind in ['trips', 'treks'] && isOwner(uid);
+      }
+      allow get, list, delete: if ownsJourney();
+      allow create: if ownsJourney() && validJourneyRecord(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if ownsJourney() && validJourneyRecord(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
     match /users/{uid}/visits/{visitId} {
       allow get, list: if isOwner(uid);
       allow create: if isOwner(uid)
@@ -548,9 +599,7 @@ service cloud.firestore {
         ])
         && request.resource.data.traits is list
         && request.resource.data.traits.size() <= 6
-        && request.resource.data.traits.hasOnly([
-          'Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography'
-        ])
+        && request.resource.data.traits.hasOnly(journeyTraitTypes())
         && request.resource.data.dnaSummary is string
         && request.resource.data.dnaSummary.size() <= 1000
         && request.resource.data.dnaScores is map
@@ -576,11 +625,22 @@ service cloud.firestore {
       allow create, update: if isOwner(uid)
         && request.resource.data.keys().hasOnly([
           'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt',
-          'interests', 'budget', 'distance', 'season'
+          'interests', 'budget', 'distance', 'season',
+          'startingDistrictId', 'budgetMinimumNpr', 'budgetMaximumNpr'
         ])
         && request.resource.data.keys().hasAll([
           'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt'
         ])
+        && (!('startingDistrictId' in request.resource.data)
+          || (request.resource.data.startingDistrictId is string
+            && request.resource.data.startingDistrictId.size() <= 64
+            && request.resource.data.startingDistrictId.matches('^[a-z]+(-[a-z]+)*$')))
+        && (!('budgetMinimumNpr' in request.resource.data)
+          || (request.resource.data.budgetMinimumNpr is int && request.resource.data.budgetMinimumNpr >= 0))
+        && (!('budgetMaximumNpr' in request.resource.data)
+          || (request.resource.data.budgetMaximumNpr is int && request.resource.data.budgetMaximumNpr >= 0))
+        && (!request.resource.data.keys().hasAll(['budgetMinimumNpr', 'budgetMaximumNpr'])
+          || request.resource.data.budgetMinimumNpr <= request.resource.data.budgetMaximumNpr)
         && request.resource.data.travelFrequency in [
           'Frequently', 'Occasionally', 'Rarely'
         ]

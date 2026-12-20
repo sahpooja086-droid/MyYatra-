@@ -9,7 +9,7 @@ import 'package:myyatra/models/place_model.dart';
 import 'package:myyatra/models/visit_model.dart';
 import 'package:myyatra/screens/dashboard/dashboard_screen.dart';
 import 'package:myyatra/screens/dashboard/journey_dna_screen.dart';
-import 'package:myyatra/theme/app_theme.dart';
+import 'package:myyatra/widgets/showcase_widgets.dart';
 import 'package:myyatra/services/journey_dna_service.dart';
 
 void main() {
@@ -282,7 +282,7 @@ void main() {
     catalog.add(const [trail]);
     await tester.pumpAndSettle();
     expect(find.text('Mixed Traveler'), findsOneWidget);
-    final tile = find.text('Journey DNA');
+    final tile = find.byKey(const Key('dashboard-travel-style'));
     await tester.ensureVisible(tile);
     await tester.tap(tile);
     await tester.pumpAndSettle();
@@ -503,7 +503,7 @@ void main() {
         ),
       ),
     );
-    final tile = find.text('Journey DNA');
+    final tile = find.byKey(const Key('dashboard-travel-style'));
     await tester.ensureVisible(tile);
     await tester.tap(tile);
     await tester.pump();
@@ -575,6 +575,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('Journey DNA unavailable'), findsOneWidget);
+    expect(find.byType(ShowcaseCategoryIcon), findsNothing);
+    expect(find.text('Journey DNA unavailable'), findsOneWidget);
     expect(find.text('Nature Explorer'), findsNothing);
     expect(store.writeAttempts, 0);
   });
@@ -641,10 +643,18 @@ void main() {
     expect(find.text('Food Explorer'), findsOneWidget);
     expect(find.text('Based on your preferences only.'), findsOneWidget);
     final food = find.byKey(const ValueKey('journey-score-Food'));
-    final card = tester.widget<Container>(food);
-    final decoration = card.decoration! as BoxDecoration;
-    expect(decoration.color, AppColors.rose);
-    expect((decoration.border! as Border).top.color, AppColors.maroon);
+    expect(tester.widget(food), isA<Container>());
+    for (final label in ['Nature', 'Culture', 'Adventure', 'Food', 'History', 'Spiritual']) {
+      expect(
+        find.byKey(ValueKey('journey-score-$label')),
+        findsOneWidget,
+        reason: 'missing score card $label',
+      );
+    }
+    expect(
+      find.descendant(of: food, matching: find.text('Leading category')),
+      findsOneWidget,
+    );
     expect(
       find.descendant(of: food, matching: find.text('3 pts')),
       findsOneWidget,
@@ -702,7 +712,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final tile = find.text('Journey DNA');
+    final tile = find.byKey(const Key('dashboard-travel-style'));
     await tester.ensureVisible(tile);
     await tester.tap(tile);
     await tester.pumpAndSettle();
