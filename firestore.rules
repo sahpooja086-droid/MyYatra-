@@ -174,7 +174,8 @@ service cloud.firestore {
     }
 
     function journeyTraitTypes() {
-      return ['Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography'];
+      return ['Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography',
+              'Historical', 'Religious/Spiritual'];
     }
 
     function validReview(reviewId, data) {
@@ -598,9 +599,7 @@ service cloud.firestore {
         ])
         && request.resource.data.traits is list
         && request.resource.data.traits.size() <= 6
-        && request.resource.data.traits.hasOnly([
-          'Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography'
-        ])
+        && request.resource.data.traits.hasOnly(journeyTraitTypes())
         && request.resource.data.dnaSummary is string
         && request.resource.data.dnaSummary.size() <= 1000
         && request.resource.data.dnaScores is map
@@ -626,11 +625,22 @@ service cloud.firestore {
       allow create, update: if isOwner(uid)
         && request.resource.data.keys().hasOnly([
           'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt',
-          'interests', 'budget', 'distance', 'season'
+          'interests', 'budget', 'distance', 'season',
+          'startingDistrictId', 'budgetMinimumNpr', 'budgetMaximumNpr'
         ])
         && request.resource.data.keys().hasAll([
           'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt'
         ])
+        && (!('startingDistrictId' in request.resource.data)
+          || (request.resource.data.startingDistrictId is string
+            && request.resource.data.startingDistrictId.size() <= 64
+            && request.resource.data.startingDistrictId.matches('^[a-z]+(-[a-z]+)*$')))
+        && (!('budgetMinimumNpr' in request.resource.data)
+          || (request.resource.data.budgetMinimumNpr is int && request.resource.data.budgetMinimumNpr >= 0))
+        && (!('budgetMaximumNpr' in request.resource.data)
+          || (request.resource.data.budgetMaximumNpr is int && request.resource.data.budgetMaximumNpr >= 0))
+        && (!request.resource.data.keys().hasAll(['budgetMinimumNpr', 'budgetMaximumNpr'])
+          || request.resource.data.budgetMinimumNpr <= request.resource.data.budgetMaximumNpr)
         && request.resource.data.travelFrequency in [
           'Frequently', 'Occasionally', 'Rarely'
         ]

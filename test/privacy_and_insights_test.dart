@@ -263,10 +263,11 @@ void main() {
         'Photos',
         'District experience types',
         'Your reviews',
+        'Preferences',
       ]) {
         await tester.scrollUntilVisible(
           find.text(label),
-          300,
+          120,
           scrollable: scrollable,
         );
         expect(find.text(label), findsOneWidget);

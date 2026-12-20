@@ -2,11 +2,155 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myyatra/models/journey_dna.dart';
+import 'package:myyatra/models/district_model.dart';
+import 'package:myyatra/models/journey_record_model.dart';
+import 'package:myyatra/services/insights_service.dart';
 import 'package:myyatra/models/recommendation_filters.dart';
 import 'package:myyatra/services/journey_dna_service.dart';
 import 'package:myyatra/services/saved_travel_preferences.dart';
 
 void main() {
+  test(
+    'saved numeric bounds and canonical starting district reach the filters',
+    () {
+      final filters = SavedTravelPreferences.fromMap({
+        'startingDistrictId': 'kaski',
+        'distance': 'Nearby',
+        'budgetMinimumNpr': 100,
+        'budgetMaximumNpr': 400,
+      }).recommendations;
+      expect(filters.originDistrictId, 'kaski');
+      expect(filters.distance, RecommendationDistance.near);
+      expect(filters.budget.minimumNpr, 100);
+      expect(filters.budget.maximumNpr, 400);
+    },
+  );
+
+  JourneyRecordModel record(String name, JourneyRecordStatus status) =>
+      JourneyRecordModel(
+        id: 'id',
+        type: JourneyRecordType.trek,
+        destination: name,
+        status: status,
+        startDate: DateTime(2026),
+        endDate: DateTime(2026),
+      );
+  test('interest union handles aliases, missing and malformed fields without changing sources', () {
+    final profile = {
+      'interests': ['Nature', 'Religious / Spiritual', 'Historical'],
+    };
+    final saved = SavedTravelPreferences.fromMap({
+      'interests': ['History', 'Food', 'Nature'],
+    }, profile: profile);
+    expect(saved.journeyDna.interests, {
+      'Nature',
+      'Historical',
+      'Food',
+      'Religious/Spiritual',
+    });
+    expect(saved.recommendations.experiences, saved.journeyDna.interests);
+    expect(profile['interests'], [
+      'Nature',
+      'Religious / Spiritual',
+      'Historical',
+    ]);
+    expect(
+      SavedTravelPreferences.fromMap(
+        null,
+        profile: {'interests': 7},
+      ).journeyDna.interests,
+      isEmpty,
+    );
+    expect(
+      JourneyDna.score(preferences: saved.journeyDna).scores['Historical'],
+      3,
+    );
+  });
+  test('completed canonical destinations contribute once and only actual coverage closes gaps', () {
+    final district = DistrictModel(
+      id: 'kaski',
+      name: 'Kaski',
+      province: 'Gandaki',
+      description: '',
+      experienceTypes: ['Historical', 'Nature'],
+    );
+    final preferences = SavedTravelPreferences.fromMap(
+      null,
+      profile: {
+        'interests': ['Food'],
+      },
+      journeys: [
+        record(' Kaski ', JourneyRecordStatus.completed),
+        record('kaski', JourneyRecordStatus.completed),
+        record('Manang', JourneyRecordStatus.planned),
+        record('Unknown', JourneyRecordStatus.completed),
+      ],
+    ).journeyDna;
+    expect(preferences.completedDistrictIds, {'kaski'});
+    final dna = JourneyDna.score(
+      preferences: preferences,
+      visitedDistrictIds: {'kaski'},
+      districts: [district],
+    );
+    expect(dna.scores['Nature'], 1);
+    final insights = TravelInsightsService.compute(
+      visits: [],
+      journal: [],
+      photos: [],
+      districts: [district],
+      places: [],
+      resolvedPreferences: preferences,
+    );
+    expect(insights.dnaScores, dna.scores);
+    expect(insights.gapAnalysis.visitedDistricts, 1);
+    expect(insights.gapAnalysis.missingExperienceTypes, [
+      'Adventure',
+      'Culture',
+      'Food',
+      'Religious/Spiritual',
+    ]);
+  });
+  test('live inputs wait for all sources, update independently and cancel together', () async {
+    final user = StreamController<Map<String, dynamic>?>();
+    final habits = StreamController<Map<String, dynamic>?>();
+    final trips = StreamController<List<JourneyRecordModel>>();
+    final treks = StreamController<List<JourneyRecordModel>>();
+    final results = <SavedTravelPreferences>[];
+    final sub = resolvePreferences(
+      profile: user.stream,
+      habits: habits.stream,
+      trips: trips.stream,
+      treks: treks.stream,
+    ).listen(results.add);
+    user.add(null);
+    habits.add(null);
+    trips.add([]);
+    await Future<void>.delayed(Duration.zero);
+    expect(results, isEmpty);
+    treks.add([]);
+    await Future<void>.delayed(Duration.zero);
+    expect(results.single.journeyDna.interests, isEmpty);
+    user.add({
+      'interests': ['Nature'],
+    });
+    habits.add({'travelStyle': 'Cultural'});
+    treks.add([record('Manang', JourneyRecordStatus.completed)]);
+    await Future<void>.delayed(Duration.zero);
+    expect(results.last.journeyDna.completedDistrictIds, {'manang'});
+    expect(results.last.journeyDna.habitCategories, {'Culture'});
+    expect(results.last.recommendations.experiences, {'Nature'});
+    treks.add([]);
+    user.add(null);
+    await Future<void>.delayed(Duration.zero);
+    expect(results.last.journeyDna.completedDistrictIds, isEmpty);
+    expect(results.last.recommendations.experiences, {'Culture'});
+    await sub.cancel();
+    for (final source in [user, habits, trips, treks]) {
+      expect(source.hasListener, isFalse);
+      await source.close();
+    }
+  });
+
   test('interprets only supported saved values without invented ranges', () {
     final saved = SavedTravelPreferences.fromMap({
       'interests': [' Nature ', 'History', 'Photography', 4, 'Nature'],

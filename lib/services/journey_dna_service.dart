@@ -244,8 +244,9 @@ class JourneyDnaService extends ChangeNotifier {
           ? ids
           : visits?.map((visit) => visit.districtId).toSet();
       final needsDistricts =
-          districtIds?.any((id) => NepalDistrictDirectory.byId(id) != null) ??
-          false;
+          (savedPreferences?.completedDistrictIds.isNotEmpty ?? false) ||
+          (districtIds?.any((id) => NepalDistrictDirectory.byId(id) != null) ??
+              false);
       final needsPlaces =
           visits?.any(
             (visit) =>

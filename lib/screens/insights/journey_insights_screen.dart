@@ -195,9 +195,9 @@ class _DnaTab extends StatelessWidget {
         ],
         const SizedBox(height: 12),
         const Text(
-          'Built from your visits, activities, travel preferences, journal '
-          'entries, photo captions, and the experience types of the districts '
-          'you have visited.',
+          'Your scores use interests, habits, visited districts, completed '
+          'journeys and activities. Journal entries and photo captions also '
+          'help suggest where to go next.',
           style: TextStyle(color: AuthPalette.mutedText, height: 1.4),
         ),
       ],
@@ -337,7 +337,9 @@ class _GapTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        if (gaps.unvisitedDistricts.isEmpty)
+        if (gaps.targetDistricts == 0)
+          const Text('No published districts are available yet.')
+        else if (gaps.unvisitedDistricts.isEmpty)
           const Text('You have covered every published district.')
         else ...[
           const Text(

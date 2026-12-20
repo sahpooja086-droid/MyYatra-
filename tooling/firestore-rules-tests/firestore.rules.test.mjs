@@ -55,6 +55,18 @@ beforeEach(async () => {
   });
 });
 
+test('travel habit origin and numeric budget bounds stay private and validated', async () => {
+  const path = ['users', 'traveler', 'travelHabits', 'current'];
+  const ref = doc(testEnvironment.authenticatedContext('traveler').firestore(), ...path);
+  const data = {travelFrequency: 'Frequently', travelStyle: 'Nature', usualCompanions: 'Solo',
+    startingDistrictId: 'kaski', budgetMinimumNpr: 100, budgetMaximumNpr: 500, updatedAt: serverTimestamp()};
+  await assertSucceeds(setDoc(ref, data));
+  await assertFails(updateDoc(ref, {budgetMinimumNpr: -1}));
+  await assertFails(updateDoc(ref, {budgetMaximumNpr: 99}));
+  await assertFails(updateDoc(ref, {startingDistrictId: 'bad/path'}));
+  await assertFails(getDoc(doc(testEnvironment.authenticatedContext('other').firestore(), ...path)));
+});
+
 for (const kind of ['trips', 'treks']) {
   const record = () => ({
     destination: 'Manang', description: 'Trail', status: 'planned',

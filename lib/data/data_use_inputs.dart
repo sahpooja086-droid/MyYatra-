@@ -1,17 +1,12 @@
+import 'nepal_district_directory.dart';
+
 /// Shared definitions for the in-app data-use explanation.
 ///
 /// The insight services and the data-use page both read these values so the
 /// page cannot drift away from the inputs that are actually used.
 enum DataUsePurpose { journeyDna, gapAnalysis, recommendations }
 
-const List<String> journeyExperienceTypes = [
-  'Nature',
-  'Adventure',
-  'Culture',
-  'History',
-  'Food',
-  'Photography',
-];
+const journeyExperienceTypes = NepalDistrictDirectory.experienceCategories;
 
 class DataUseInput {
   const DataUseInput({
@@ -30,9 +25,7 @@ class DataUseInput {
 const List<DataUseInput> dataUseInputs = [
   DataUseInput(
     title: 'Visits',
-    description:
-        'The places and districts you mark as visited, the date, your rating, '
-        'and any notes you add.',
+    description: 'Visits, ratings, notes and completed trips or treks matching a district.',
     purposes: [
       DataUsePurpose.journeyDna,
       DataUsePurpose.gapAnalysis,
@@ -66,9 +59,7 @@ const List<DataUseInput> dataUseInputs = [
   ),
   DataUseInput(
     title: 'District experience types',
-    description:
-        'Public categories such as Nature, Adventure, Culture, History, Food, '
-        'and Photography attached to districts you have visited or may visit.',
+    description: 'District categories, such as Nature and Culture, help measure coverage.',
     purposes: [
       DataUsePurpose.journeyDna,
       DataUsePurpose.gapAnalysis,
@@ -83,6 +74,12 @@ const List<DataUseInput> dataUseInputs = [
         'name is shown next to a review; your email is never attached.',
     purposes: [DataUsePurpose.journeyDna],
     isPrivate: false,
+  ),
+  DataUseInput(
+    title: 'Preferences',
+    description: 'Profile interests and travel habits are combined. Selecting an interest does not count as a visit.',
+    purposes: [DataUsePurpose.journeyDna, DataUsePurpose.recommendations],
+    isPrivate: true,
   ),
   DataUseInput(
     title: 'Visited-district coverage',

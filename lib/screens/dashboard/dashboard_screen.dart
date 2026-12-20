@@ -146,11 +146,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    TravelProfileSync.instance.session = _sessionAuth;
     _journeyDna.start();
   }
 
   @override
   void dispose() {
+    if (identical(TravelProfileSync.instance.session, _sessionAuth)) {
+      TravelProfileSync.instance.session = null;
+    }
     _journeyDna.dispose();
     unawaited(_journeyVisitedIds.close());
     super.dispose();
@@ -445,8 +449,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final catalog = widget.watchDistricts!();
     final visited = widget.watchVisited!();
     final saved =
-        _watchSavedPreferences?.call().map((value) => value.recommendations) ??
-        Stream<RecommendationFilters>.value(const RecommendationFilters());
+        _watchSavedPreferences?.call() ??
+        Stream.value(SavedTravelPreferences.fromMap(null));
     return _combineRecommendations(catalog, visited, saved);
   }
 
@@ -503,22 +507,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Stream<List<RankedRecommendation>> _combineRecommendations(
     Stream<List<DistrictModel>> catalog,
     Stream<Set<String>> visited,
-    Stream<RecommendationFilters> saved,
+    Stream<SavedTravelPreferences> saved,
   ) {
     return Stream.multi((output) {
       Set<String>? visitedIds;
       Map<String, DistrictModel>? districts;
-      var preferences = const RecommendationFilters();
+      var preferences = SavedTravelPreferences.fromMap(null);
       var hasPreferences = _watchSavedPreferences == null;
       void emit() {
         final records = districts;
-        final visits = visitedIds;
-        if (records == null || visits == null || !hasPreferences) return;
+        if (records == null || visitedIds == null || !hasPreferences) return;
+        final visits = {
+          ...visitedIds!,
+          ...preferences.journeyDna.completedDistrictIds,
+        };
         output.add(
           _liveRecommendationProvider.rank(
             districts: records.values.toList(),
             visitedDistrictIds: visits,
-            preferences: preferences,
+            preferences: preferences.recommendations,
             journeyDna: _journeyDna.result,
             gapAnalysis: _gapAnalysis(records, visits),
           ),
