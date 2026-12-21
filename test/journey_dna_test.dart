@@ -11,6 +11,7 @@ import 'package:myyatra/screens/dashboard/dashboard_screen.dart';
 import 'package:myyatra/screens/dashboard/journey_dna_screen.dart';
 import 'package:myyatra/widgets/showcase_widgets.dart';
 import 'package:myyatra/services/journey_dna_service.dart';
+import 'package:myyatra/services/insights_service.dart';
 
 void main() {
   const trail = PlaceModel(
@@ -136,6 +137,64 @@ void main() {
     expect(find.text('Adventure Explorer'), findsNothing);
     expect(find.text('Nature Explorer'), findsNothing);
     expect(store.saves, hasLength(1));
+  });
+
+  testWidgets('valid live DNA changes request persisted insights refresh', (
+    tester,
+  ) async {
+    final history = StreamController<List<VisitModel>>();
+    final catalog = StreamController<List<PlaceModel>>();
+    addTearDown(history.close);
+    addTearDown(catalog.close);
+    final sync = TravelProfileSync.instance;
+    final oldOverride = sync.recalculateOverride;
+    var refreshes = 0;
+    sync.recalculateOverride = () async {
+      refreshes++;
+    };
+    addTearDown(() => sync.recalculateOverride = oldOverride);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DashboardScreen(
+          onSignOut: () {},
+          watchJourneyVisits: () => history.stream,
+          watchJourneyPlaces: () => catalog.stream,
+          journeyDnaPreferences: const JourneyDnaPreferences(
+            interests: {'Food'},
+          ),
+        ),
+      ),
+    );
+    catalog.add(const []);
+    history.add([]);
+    await tester.pumpAndSettle();
+    expect(refreshes, 1);
+
+    const foodPlace = PlaceModel(
+      id: 'kaski--food',
+      name: 'Local food',
+      category: 'Food',
+      districtId: 'kaski',
+      description: '',
+    );
+    catalog.add(const [foodPlace]);
+    history.add([
+      VisitModel(
+        id: 'food-visit',
+        placeId: foodPlace.id,
+        placeName: foodPlace.name,
+        districtId: 'kaski',
+        visitedAt: DateTime.utc(2026),
+        notes: '',
+        rating: 5,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(refreshes, 2);
+
+    history.addError(StateError('temporary travel data error'));
+    await tester.pumpAndSettle();
+    expect(refreshes, 2);
   });
 
   testWidgets(
@@ -335,6 +394,103 @@ void main() {
     expect(find.text('Nature Explorer'), findsNothing);
     expect(service.result, isNull);
     expect(store.writeAttempts, 0);
+  });
+
+  testWidgets('saved Firebase score stream renders all six responsive values', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final scores = StreamController<Map<String, int>?>.broadcast();
+    final service = JourneyDnaService();
+    addTearDown(scores.close);
+    addTearDown(service.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JourneyDnaScreen(
+          service: service,
+          watchStoredScores: () => scores.stream,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    scores.add(null);
+    await tester.pumpAndSettle();
+    expect(find.text('No stored category scores yet.'), findsOneWidget);
+
+    scores.add({
+      'Nature': 6,
+      'Adventure': 6,
+      'Culture': 3,
+      'Food': 0,
+      'Historical': 2,
+      'Religious/Spiritual': 1,
+    });
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('stored-dna-scores-card')),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.text('Tied leading categories: Nature, Adventure'),
+      findsOneWidget,
+    );
+    for (final (key, label, points) in [
+      ('Nature', 'Nature', '6 points'),
+      ('Adventure', 'Adventure', '6 points'),
+      ('Culture', 'Culture', '3 points'),
+      ('Food', 'Food', '0 points'),
+      ('Historical', 'Historical', '2 points'),
+      ('Religious/Spiritual', 'Religious / Spiritual', '1 point'),
+    ]) {
+      final row = find.byKey(ValueKey('stored-dna-score-$key'));
+      expect(
+        find.descendant(of: row, matching: find.text(label)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: row, matching: find.text(points)),
+        findsOneWidget,
+      );
+    }
+    expect(tester.takeException(), isNull);
+
+    scores.add({'Nature': 4});
+    await tester.pumpAndSettle();
+    final missingFood = find.byKey(const ValueKey('stored-dna-score-Food'));
+    expect(
+      find.descendant(of: missingFood, matching: find.text('Not scored')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('saved DNA score stream reports Firestore errors', (
+    tester,
+  ) async {
+    final scores = StreamController<Map<String, int>?>.broadcast();
+    final service = JourneyDnaService();
+    addTearDown(scores.close);
+    addTearDown(service.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JourneyDnaScreen(
+          service: service,
+          watchStoredScores: () => scores.stream,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    scores.addError(StateError('offline'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Stored category scores could not load.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('offline'), findsOneWidget);
   });
 
   for (final signOut in [false, true]) {
@@ -644,7 +800,14 @@ void main() {
     expect(find.text('Based on your preferences only.'), findsOneWidget);
     final food = find.byKey(const ValueKey('journey-score-Food'));
     expect(tester.widget(food), isA<Container>());
-    for (final label in ['Nature', 'Culture', 'Adventure', 'Food', 'History', 'Spiritual']) {
+    for (final label in [
+      'Nature',
+      'Culture',
+      'Adventure',
+      'Food',
+      'History',
+      'Spiritual',
+    ]) {
       expect(
         find.byKey(ValueKey('journey-score-$label')),
         findsOneWidget,

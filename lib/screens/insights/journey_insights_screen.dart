@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../data/nepal_district_directory.dart';
 import '../../models/journey_models.dart';
 import '../../services/insights_service.dart';
 import '../auth/auth_widgets.dart';
@@ -18,14 +19,13 @@ class JourneyInsightsScreen extends StatefulWidget {
 class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
   late final TravelInsightsService _service =
       widget.service ?? TravelInsightsService();
-  // Read current inputs independently of any pending snapshot write.
-  late Future<TravelInsights> _future = _service.build();
+  late Stream<TravelInsights?> _insights = _service.watchSaved();
 
   void _reload() {
-    final next = _service.build();
     setState(() {
-      _future = next;
+      _insights = _service.watchSaved();
     });
+    _service.recalculate().then<void>((_) {}, onError: (Object _) {});
   }
 
   @override
@@ -57,13 +57,20 @@ class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
             ],
           ),
         ),
-        body: FutureBuilder<TravelInsights>(
-          future: _future,
+        body: StreamBuilder<TravelInsights?>(
+          stream: _insights,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return AppErrorView(message: snapshot.error.toString());
             }
-            if (!snapshot.hasData) {
+            if (!snapshot.hasData || snapshot.data == null) {
+              if (snapshot.connectionState == ConnectionState.done) {
+                return const AppEmptyState(
+                  icon: Icons.insights_outlined,
+                  title: 'Journey DNA is not available yet',
+                  message: 'Refresh after your insights have been calculated.',
+                );
+              }
               return const Center(child: CircularProgressIndicator());
             }
             final insights = snapshot.data!;
@@ -101,9 +108,12 @@ class _DnaTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ranked = scores.entries.where((entry) => entry.value > 0).toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final highest = ranked.isEmpty ? 0 : ranked.first.value;
+    final categories = NepalDistrictDirectory.experienceCategories;
+    final maximum = categories.fold<int>(
+      0,
+      (current, category) =>
+          (scores[category] ?? 0) > current ? scores[category]! : current,
+    );
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -165,7 +175,7 @@ class _DnaTab extends StatelessWidget {
             ),
           ),
         ),
-        if (ranked.isNotEmpty) ...[
+        ...[
           const SizedBox(height: 16),
           const Text(
             'DNA chart',
@@ -182,11 +192,13 @@ class _DnaTab extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  for (final entry in ranked)
+                  for (final category in categories)
                     _ScoreBar(
-                      label: entry.key,
-                      value: entry.value,
-                      max: highest,
+                      label: category == 'Religious/Spiritual'
+                          ? 'Religious / Spiritual'
+                          : category,
+                      value: scores[category],
+                      maximum: maximum,
                     ),
                 ],
               ),
@@ -209,16 +221,16 @@ class _ScoreBar extends StatelessWidget {
   const _ScoreBar({
     required this.label,
     required this.value,
-    required this.max,
+    required this.maximum,
   });
 
   final String label;
-  final int value;
-  final int max;
+  final int? value;
+  final int maximum;
 
   @override
   Widget build(BuildContext context) {
-    final fraction = max == 0 ? 0.0 : value / max;
+    final fraction = value == null || maximum == 0 ? 0.0 : value! / maximum;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -228,7 +240,9 @@ class _ScoreBar extends StatelessWidget {
             children: [
               Expanded(child: Text(label)),
               Text(
-                '$value',
+                value == null
+                    ? 'Not scored'
+                    : '$value ${value == 1 ? 'point' : 'points'}',
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AuthPalette.maroon,
