@@ -1263,3 +1263,35 @@ function reviewData(ownerUid) {
     updatedAt: Timestamp.now(),
   };
 }
+
+test('catalog ticket and permit access, parent checks and metadata validation', async () => {
+  await seedDistrict('kaski', {name:'Kaski', province:'Gandaki'});
+  await seedPlace('kaski--sarangkot', {districtId:'kaski', name:'Sarangkot'});
+  const admin = testEnvironment.authenticatedContext('admin', {admin:true}).firestore();
+  const traveler = testEnvironment.authenticatedContext('traveler').firestore();
+  const guest = testEnvironment.unauthenticatedContext().firestore();
+  // Synthetic rules fixtures only.
+  const row = {kind:'Ticket', name:'Test', status:'Required', visitor:'Nepali',
+    verified:serverTimestamp(), source:'https://ntb.gov.np/en/plan-your-trip/before-you-come/heritage-site-entry-fees'};
+  for (const parent of ['districts/kaski','places/kaski--sarangkot']) {
+    const path = parent + '/entryRequirements/sample';
+    const ref = doc(admin,path);
+    await assertSucceeds(setDoc(ref,row));
+    await assertSucceeds(getDocs(collection(traveler,parent+'/entryRequirements')));
+    for (const db of [traveler,guest]) {
+      await assertFails(setDoc(doc(db,path),row));
+      await assertFails(deleteDoc(doc(db,path)));
+    }
+    await assertFails(getDoc(doc(guest,path)));
+    await assertSucceeds(updateDoc(ref,{fee:20,currency:'NPR'}));
+    for (const patch of [{fee:-1},{currency:'XYZ'},{visitor:'invalid'},{kind:'unknown'},
+      {verified:Timestamp.fromMillis(Date.now()+86400000)},{source:'https://ntb.gov.np.invalid/'},
+      {status:'unknown'},{name:' '},{documents:''},{extra:1}]) {
+      await assertFails(updateDoc(ref,patch));
+    }
+    await assertSucceeds(setDoc(ref,{...row,kind:'Permit',status:'Not Required'}));
+    await assertSucceeds(deleteDoc(ref));
+  }
+  await assertFails(setDoc(doc(admin,'districts/unknown/entryRequirements/x'),row));
+  await assertFails(setDoc(doc(admin,'users/traveler/entryRequirements/x'),row));
+});
