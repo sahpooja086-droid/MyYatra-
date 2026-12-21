@@ -55,6 +55,64 @@ beforeEach(async () => {
   });
 });
 
+test('travel habit origin and numeric budget bounds stay private and validated', async () => {
+  const path = ['users', 'traveler', 'travelHabits', 'current'];
+  const ref = doc(testEnvironment.authenticatedContext('traveler').firestore(), ...path);
+  const data = {travelFrequency: 'Frequently', travelStyle: 'Nature', usualCompanions: 'Solo',
+    startingDistrictId: 'kaski', budgetMinimumNpr: 100, budgetMaximumNpr: 500, updatedAt: serverTimestamp()};
+  await assertSucceeds(setDoc(ref, data));
+  await assertFails(updateDoc(ref, {budgetMinimumNpr: -1}));
+  await assertFails(updateDoc(ref, {budgetMaximumNpr: 99}));
+  await assertFails(updateDoc(ref, {startingDistrictId: 'bad/path'}));
+  await assertFails(getDoc(doc(testEnvironment.authenticatedContext('other').firestore(), ...path)));
+});
+
+for (const kind of ['trips', 'treks']) {
+  const record = () => ({
+    destination: 'Manang', description: 'Trail', status: 'planned',
+    startDate: Timestamp.fromMillis(1000), endDate: Timestamp.fromMillis(2000),
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  });
+  const path = ['users', 'traveler', kind, 'journey'];
+
+  test(`${kind} allow owner CRUD and ordered profile reads only`, async () => {
+    const db = testEnvironment.authenticatedContext('traveler').firestore();
+    const ref = doc(db, ...path);
+    await assertSucceeds(setDoc(ref, record()));
+    await assertSucceeds(updateDoc(ref, {status: 'completed', updatedAt: serverTimestamp()}));
+    assert.equal((await getDoc(ref)).data().status, 'completed');
+    assert.equal((await getDocs(query(ref.parent, orderBy('startDate', 'desc')))).size, 1);
+    for (const context of [
+      testEnvironment.unauthenticatedContext(),
+      testEnvironment.authenticatedContext('other'),
+      testEnvironment.authenticatedContext('admin', {admin: true}),
+    ]) {
+      const foreign = doc(context.firestore(), ...path);
+      await assertFails(getDoc(foreign));
+      await assertFails(getDocs(foreign.parent));
+      await assertFails(setDoc(doc(foreign.parent, 'new'), record()));
+      await assertFails(updateDoc(foreign, {status: 'planned', updatedAt: serverTimestamp()}));
+      await assertFails(deleteDoc(foreign));
+    }
+    await assertSucceeds(deleteDoc(ref));
+  });
+
+  test(`${kind} reject invalid payloads and changed creation dates`, async () => {
+    const ref = doc(testEnvironment.authenticatedContext('traveler').firestore(), ...path);
+    for (const bad of [
+      {destination: '  '}, {destination: 'x'.repeat(121)}, {description: 42},
+      {description: 'x'.repeat(1001)}, {status: 'unknown'}, {startDate: 'today'},
+      {endDate: Timestamp.fromMillis(0)}, {uid: 'other'},
+      {createdAt: Timestamp.fromMillis(1)}, {updatedAt: Timestamp.fromMillis(1)},
+    ]) {
+      await assertFails(setDoc(ref, {...record(), ...bad}));
+    }
+    await assertSucceeds(setDoc(ref, record()));
+    await assertFails(updateDoc(ref, {createdAt: Timestamp.fromMillis(1), updatedAt: serverTimestamp()}));
+    await assertFails(updateDoc(ref, {status: deleteField(), updatedAt: serverTimestamp()}));
+  });
+}
+
 test('district pages can record a canonical undated visit for the owner only', async () => {
   const owner = testEnvironment.authenticatedContext('traveler').firestore();
   const other = testEnvironment.authenticatedContext('other').firestore();
@@ -1250,3 +1308,35 @@ function reviewData(ownerUid) {
     updatedAt: Timestamp.now(),
   };
 }
+
+test('catalog ticket and permit access, parent checks and metadata validation', async () => {
+  await seedDistrict('kaski', {name:'Kaski', province:'Gandaki'});
+  await seedPlace('kaski--sarangkot', {districtId:'kaski', name:'Sarangkot'});
+  const admin = testEnvironment.authenticatedContext('admin', {admin:true}).firestore();
+  const traveler = testEnvironment.authenticatedContext('traveler').firestore();
+  const guest = testEnvironment.unauthenticatedContext().firestore();
+  // Synthetic rules fixtures only.
+  const row = {kind:'Ticket', name:'Test', status:'Required', visitor:'Nepali',
+    verified:serverTimestamp(), source:'https://ntb.gov.np/en/plan-your-trip/before-you-come/heritage-site-entry-fees'};
+  for (const parent of ['districts/kaski','places/kaski--sarangkot']) {
+    const path = parent + '/entryRequirements/sample';
+    const ref = doc(admin,path);
+    await assertSucceeds(setDoc(ref,row));
+    await assertSucceeds(getDocs(collection(traveler,parent+'/entryRequirements')));
+    for (const db of [traveler,guest]) {
+      await assertFails(setDoc(doc(db,path),row));
+      await assertFails(deleteDoc(doc(db,path)));
+    }
+    await assertFails(getDoc(doc(guest,path)));
+    await assertSucceeds(updateDoc(ref,{fee:20,currency:'NPR'}));
+    for (const patch of [{fee:-1},{currency:'XYZ'},{visitor:'invalid'},{kind:'unknown'},
+      {verified:Timestamp.fromMillis(Date.now()+86400000)},{source:'https://ntb.gov.np.invalid/'},
+      {status:'unknown'},{name:' '},{documents:''},{extra:1}]) {
+      await assertFails(updateDoc(ref,patch));
+    }
+    await assertSucceeds(setDoc(ref,{...row,kind:'Permit',status:'Not Required'}));
+    await assertSucceeds(deleteDoc(ref));
+  }
+  await assertFails(setDoc(doc(admin,'districts/unknown/entryRequirements/x'),row));
+  await assertFails(setDoc(doc(admin,'users/traveler/entryRequirements/x'),row));
+});

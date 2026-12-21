@@ -1273,8 +1273,24 @@ class _StatCard extends StatelessWidget {
   );
 }
 
+Future<JourneyRecordModel?> showTripPlannerForm(
+  BuildContext context,
+  String destination,
+) => showDialog<JourneyRecordModel>(
+  context: context,
+  builder: (_) => _JourneyRecordForm(
+    type: JourneyRecordType.trip,
+    destination: destination,
+  ),
+);
+
 class _JourneyRecordForm extends StatefulWidget {
-  const _JourneyRecordForm({required this.type, this.initial});
+  const _JourneyRecordForm({
+    required this.type,
+    this.initial,
+    this.destination,
+  });
+  final String? destination;
   final JourneyRecordType type;
   final JourneyRecordModel? initial;
 
@@ -1294,7 +1310,9 @@ class _JourneyRecordFormState extends State<_JourneyRecordForm> {
   void initState() {
     super.initState();
     final record = widget.initial;
-    _destination = TextEditingController(text: record?.destination ?? '');
+    _destination = TextEditingController(
+      text: record?.destination ?? widget.destination ?? '',
+    );
     _description = TextEditingController(text: record?.description ?? '');
     _startDate = record?.startDate ?? DateUtils.dateOnly(DateTime.now());
     _endDate = record?.endDate ?? _startDate;
@@ -1313,7 +1331,7 @@ class _JourneyRecordFormState extends State<_JourneyRecordForm> {
     final picked = await showDatePicker(
       context: context,
       initialDate: current,
-      firstDate: DateTime(2000),
+      firstDate: start ? DateTime(2000) : _startDate,
       lastDate: DateTime(2100),
     );
     if (picked == null || !mounted) return;

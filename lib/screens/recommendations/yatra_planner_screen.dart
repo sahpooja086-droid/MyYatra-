@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
+import '../../models/journey_record_model.dart';
+import '../profile/profile_screen.dart' show showTripPlannerForm;
 import '../../models/recommendation_filters.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/showcase_theme.dart';
@@ -13,10 +15,14 @@ class YatraPlannerScreen extends StatefulWidget {
     super.key,
     required this.watchRanked,
     this.onOpenDistrict,
+    this.onBack,
+    this.saveTrip,
   });
 
   final WatchRankedRecommendations? watchRanked;
   final ValueChanged<DistrictModel>? onOpenDistrict;
+  final VoidCallback? onBack;
+  final Future<void> Function(JourneyRecordModel)? saveTrip;
 
   @override
   State<YatraPlannerScreen> createState() => _YatraPlannerScreenState();
@@ -28,6 +34,35 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
   RecommendationSeason? _season;
   bool _search = false;
   Stream<List<RankedRecommendation>>? _tripResults;
+
+  bool _saving = false;
+
+  Future<void> _plan(DistrictModel district) async {
+    if (_saving) return;
+    final save = widget.saveTrip;
+    if (save == null) return;
+    final record = await showTripPlannerForm(context, district.name);
+    if (!mounted || record == null) return;
+    setState(() => _saving = true);
+    try {
+      await save(record);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Trip saved to your profile.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not save the trip. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   void _findYatra() {
     try {
@@ -59,7 +94,12 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.cream,
-    appBar: AppBar(title: const Text('Plan Your Yatra')),
+    appBar: AppBar(
+      leading: widget.onBack == null
+          ? null
+          : BackButton(onPressed: widget.onBack),
+      title: const Text('Plan Your Yatra'),
+    ),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(20),
@@ -148,7 +188,7 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
                     children: [
                       const Text('Trips could not be loaded.'),
                       TextButton(
-                        onPressed: () => setState(() {}),
+                        onPressed: _findYatra,
                         child: const Text('Retry'),
                       ),
                     ],
@@ -169,6 +209,18 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
                       Card(
                         child: ListTile(
                           title: Text(item.district.name),
+                          trailing: widget.saveTrip == null
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Plan trip to ${item.district.name}',
+                                  icon: const Icon(
+                                    Icons.add_circle_outline,
+                                    color: AppColors.maroon,
+                                  ),
+                                  onPressed: _saving
+                                      ? null
+                                      : () => _plan(item.district),
+                                ),
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [

@@ -146,11 +146,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    TravelProfileSync.instance.session = _sessionAuth;
     _journeyDna.start();
   }
 
   @override
   void dispose() {
+    if (identical(TravelProfileSync.instance.session, _sessionAuth)) {
+      TravelProfileSync.instance.session = null;
+    }
     _journeyDna.dispose();
     unawaited(_journeyVisitedIds.close());
     super.dispose();
@@ -370,12 +374,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             initialIndex: 1,
             service: TravelInsightsService(
               personal: _personalTravel(),
+              auth: _sessionAuth,
               firestore: _firestore,
             ),
           ),
         );
       case 4:
-        setState(() => _tab = 3);
+        _beginYatra();
       case 5:
         setState(() => _tab = 5);
       case 6:
@@ -436,20 +441,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ? _watchLiveRecommendations
           : null);
 
-  void _beginYatra() => _push(
-    (_) => YatraPlannerScreen(
-      watchRanked: _recommendationWatch,
-      onOpenDistrict: widget.onOpenDistrict,
-    ),
-  );
+  // One indexed child retains the draft across tab changes and detail routes.
+  void _beginYatra() => setState(() => _tab = 3);
 
   /// Builds live recommendations from the current catalog and owner data.
   Stream<List<RankedRecommendation>> _watchLiveRecommendations() {
     final catalog = widget.watchDistricts!();
     final visited = widget.watchVisited!();
     final saved =
-        _watchSavedPreferences?.call().map((value) => value.recommendations) ??
-        Stream<RecommendationFilters>.value(const RecommendationFilters());
+        _watchSavedPreferences?.call() ??
+        Stream.value(SavedTravelPreferences.fromMap(null));
     return _combineRecommendations(catalog, visited, saved);
   }
 
@@ -506,22 +507,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Stream<List<RankedRecommendation>> _combineRecommendations(
     Stream<List<DistrictModel>> catalog,
     Stream<Set<String>> visited,
-    Stream<RecommendationFilters> saved,
+    Stream<SavedTravelPreferences> saved,
   ) {
     return Stream.multi((output) {
       Set<String>? visitedIds;
       Map<String, DistrictModel>? districts;
-      var preferences = const RecommendationFilters();
+      var preferences = SavedTravelPreferences.fromMap(null);
       var hasPreferences = _watchSavedPreferences == null;
       void emit() {
         final records = districts;
-        final visits = visitedIds;
-        if (records == null || visits == null || !hasPreferences) return;
+        if (records == null || visitedIds == null || !hasPreferences) return;
+        final visits = {
+          ...visitedIds!,
+          ...preferences.journeyDna.completedDistrictIds,
+        };
         output.add(
           _liveRecommendationProvider.rank(
             districts: records.values.toList(),
             visitedDistrictIds: visits,
-            preferences: preferences,
+            preferences: preferences.recommendations,
             journeyDna: _journeyDna.result,
             gapAnalysis: _gapAnalysis(records, visits),
           ),
@@ -855,15 +859,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     const SizedBox.shrink(),
                     _journey(visits),
-                    const Center(
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.calendar_month_outlined,
-                          color: AppColors.maroon,
-                        ),
-                        title: Text('Plan a Trip'),
-                        subtitle: Text('Coming Soon'),
-                      ),
+                    YatraPlannerScreen(
+                      watchRanked: _recommendationWatch,
+                      onOpenDistrict: widget.onOpenDistrict,
+                      onBack: () => setState(() => _tab = 0),
+                      saveTrip: _sessionAuth == null
+                          ? null
+                          : (trip) => _personalTravel()!.addTrip(trip),
                     ),
                     ListView(
                       padding: const EdgeInsets.all(16),

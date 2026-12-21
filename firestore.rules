@@ -174,7 +174,8 @@ service cloud.firestore {
     }
 
     function journeyTraitTypes() {
-      return ['Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography'];
+      return ['Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography',
+              'Historical', 'Religious/Spiritual'];
     }
 
     function validReview(reviewId, data) {
@@ -438,6 +439,42 @@ service cloud.firestore {
         && canonicalPlaceId(placeId, data);
     }
 
+    function validEntryNote(data, key) {
+      return !(key in data) || (data[key] is string &&
+        data[key].trim().size() > 0 && data[key].size() <= 500);
+    }
+
+    function validRequirement(data) {
+      return data.keys().hasOnly(['kind','name','visitor','status','fee','currency',
+          'documents','validity','instructions','source','verified'])
+        && data.kind in ['Ticket','Permit']
+        && data.name is string && data.name.trim().size() > 0 && data.name.size() <= 120
+        && data.visitor in ['All','Nepali','Indian','SAARC','Chinese','Foreign',
+          'Student','Child','Foreign (non-SAARC)']
+        && data.status in ['Required','Not Required']
+        && ((!('fee' in data) && !('currency' in data)) ||
+          (data.status == 'Required' && data.fee is number && data.fee >= 0
+          && data.fee <= 999999999 && data.currency in ['NPR','USD','INR']))
+        && data.source is string && data.source.size() <= 500
+        && data.source.matches('^https://([a-z0-9-]+\\.)*(gov\\.np|ntnc\\.org\\.np)/[^\\s]*$')
+        && data.verified is timestamp && data.verified <= request.time
+        && data.verified >= timestamp.date(1900,1,1)
+        && validEntryNote(data,'documents') && validEntryNote(data,'validity')
+        && validEntryNote(data,'instructions');
+    }
+
+    match /{catalog}/{target}/entryRequirements/{requirement} {
+      function catalogPath() {
+        return catalog in ['districts','places'];
+      }
+      allow read: if catalogPath() && isSignedIn()
+        && exists(/databases/$(database)/documents/$(catalog)/$(target));
+      allow create, update: if catalogPath() && isAdmin()
+        && existsAfter(/databases/$(database)/documents/$(catalog)/$(target))
+        && validRequirement(request.resource.data);
+      allow delete: if catalogPath() && isAdmin();
+    }
+
     match /districts/{districtId} {
       // District documents contain public travel information only. Firestore
       // rules cannot redact individual fields from a returned document.
@@ -531,6 +568,31 @@ service cloud.firestore {
         && request.resource.data.completedAt == request.time;
     }
 
+    function validJourneyRecord(data) {
+      let fields = ['destination', 'description', 'startDate', 'endDate',
+                    'status', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && data.destination is string && data.destination.trim().size() > 0
+        && data.destination == data.destination.trim()
+        && data.destination.size() <= 120
+        && data.description is string && data.description.size() <= 1000
+        && data.startDate is timestamp && data.endDate is timestamp
+        && data.startDate <= data.endDate
+        && data.status in ['planned', 'completed']
+        && data.createdAt is timestamp && data.updatedAt == request.time;
+    }
+
+    match /users/{uid}/{kind}/{recordId} {
+      function ownsJourney() {
+        return kind in ['trips', 'treks'] && isOwner(uid);
+      }
+      allow get, list, delete: if ownsJourney();
+      allow create: if ownsJourney() && validJourneyRecord(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if ownsJourney() && validJourneyRecord(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
     match /users/{uid}/visits/{visitId} {
       allow get, list: if isOwner(uid);
       allow create: if isOwner(uid)
@@ -585,9 +647,7 @@ service cloud.firestore {
         ])
         && request.resource.data.traits is list
         && request.resource.data.traits.size() <= 6
-        && request.resource.data.traits.hasOnly([
-          'Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography'
-        ])
+        && request.resource.data.traits.hasOnly(journeyTraitTypes())
         && request.resource.data.dnaSummary is string
         && request.resource.data.dnaSummary.size() <= 1000
         && request.resource.data.dnaScores is map
@@ -619,6 +679,16 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll([
           'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt'
         ])
+        && (!('startingDistrictId' in request.resource.data)
+          || (request.resource.data.startingDistrictId is string
+            && request.resource.data.startingDistrictId.size() <= 64
+            && request.resource.data.startingDistrictId.matches('^[a-z]+(-[a-z]+)*$')))
+        && (!('budgetMinimumNpr' in request.resource.data)
+          || (request.resource.data.budgetMinimumNpr is int && request.resource.data.budgetMinimumNpr >= 0))
+        && (!('budgetMaximumNpr' in request.resource.data)
+          || (request.resource.data.budgetMaximumNpr is int && request.resource.data.budgetMaximumNpr >= 0))
+        && (!request.resource.data.keys().hasAll(['budgetMinimumNpr', 'budgetMaximumNpr'])
+          || request.resource.data.budgetMinimumNpr <= request.resource.data.budgetMaximumNpr)
         && request.resource.data.travelFrequency in [
           'Frequently', 'Occasionally', 'Rarely'
         ]

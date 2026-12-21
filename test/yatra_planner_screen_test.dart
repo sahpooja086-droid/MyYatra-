@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myyatra/models/district_model.dart';
+import 'package:myyatra/models/journey_record_model.dart';
 import 'package:myyatra/models/recommendation_filters.dart';
 import 'package:myyatra/screens/recommendations/yatra_planner_screen.dart';
 
@@ -14,6 +15,44 @@ void main() {
         experienceTypes: categories,
         travelDetails: {'bestSeason': season},
       );
+
+  testWidgets(
+    'planning a result requires explicit confirmation and saves one planned trip',
+    (tester) async {
+      final saved = <JourneyRecordModel>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: YatraPlannerScreen(
+            watchRanked: () => Stream.value([
+              RankedRecommendation(
+                district: district('Kaski', ['Nature'], 'Spring'),
+              ),
+            ]),
+            saveTrip: (trip) async {
+              saved.add(trip);
+            },
+          ),
+        ),
+      );
+      await tester.ensureVisible(find.text('Find My Yatra'));
+      await tester.tap(find.text('Find My Yatra'));
+      await tester.pumpAndSettle();
+      final button = find.byTooltip('Plan trip to Kaski');
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(saved, isEmpty);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(saved.single.destination, 'Kaski');
+      expect(saved.single.status, JourneyRecordStatus.planned);
+    },
+  );
 
   testWidgets(
     'trip experience and supported catalog season filter results locally',

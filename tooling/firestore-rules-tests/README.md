@@ -41,9 +41,9 @@ Place documents use `places/{districtId}--{normalized-place-name}` IDs and the
 fields `name`, `category`, `districtId`, `description`, `updatedAt`, and
 optional `imageUrl`. Name/category/description limits are validated in Flutter
 and in rules. Place rules verify that the referenced district document itself
-has canonical ID, name, and province data. The category is free text because
-the repository contains no approved place-category list. The Flutter Manage
-Places list uses the named demo Firestore instance when debug emulator mode is
+has canonical ID, name, and province data. Categories use the same six labels
+as the app. The Flutter Manage Places list uses the named demo Firestore
+instance when debug emulator mode is
 enabled and its local Firestore endpoint is verified. Manage Places uses local
 preview data outside that mode. Add, Edit, and Delete require a separate debug
 opt-in, matching loaded rules, an initialized index, and administrator access.
@@ -88,8 +88,10 @@ Install the test packages once (Node.js 22 or newer is required by
 npm install --prefix tooling/firestore-rules-tests
 ```
 
-If `java` is not already on PATH, use Android Studio's bundled JDK in each
-PowerShell session that runs Firebase CLI:
+The persistent startup script below selects Java 21 or newer automatically,
+including Android Studio's bundled JDK. If you run Firebase CLI directly and
+your default Java is older than 21, select the bundled JDK in that PowerShell
+session:
 
 ```powershell
 $javaHome = 'C:\Program Files\Android\Android Studio1\jbr'
@@ -97,77 +99,86 @@ $env:JAVA_HOME = $javaHome
 $env:PATH = "$javaHome\bin;$env:PATH"
 ```
 
-### Automated emulator acceptance
+### Start the persistent local demo
 
-From the project root, set local-only test credentials and run both test
-suites inside the demo emulators:
-
-```powershell
-$env:MYYATRA_EMULATOR_ADMIN_EMAIL = 'district-admin@myyatra.test'
-$env:MYYATRA_EMULATOR_ADMIN_PASSWORD = 'LocalOnly-Admin-123!'
-$env:MYYATRA_EMULATOR_USER_EMAIL = 'district-user@myyatra.test'
-$env:MYYATRA_EMULATOR_USER_PASSWORD = 'LocalOnly-User-123!'
-firebase emulators:exec --project demo-myyatra --only auth,firestore "npm --prefix tooling/firestore-rules-tests run test:all"
-```
-
-The setup script refuses to run unless Firebase CLI sets
-`GCLOUD_PROJECT=demo-myyatra`, Auth is at `127.0.0.1:9099` or `localhost:9099`,
-and Firestore is at `127.0.0.1:8080` or `localhost:8080`. It creates or updates
-only these local emulator users, sets `admin: true` only on the local admin,
-and clears custom claims from the local non-admin. It does not use Application
-Default Credentials or a service-account key.
-
-The Auth + Firestore integration test signs in both emulator users, verifies
-the admin claim from the issued emulator token, exercises Add/Edit/Delete,
-checks live list snapshots, rejects invalid and duplicate district data, and
-confirms non-admin and signed-out writes are denied. It does not access
-production Firebase.
-
-### Manual MyYatra Android Emulator CRUD
-
-Start both local emulators and keep this terminal open:
+From the project root, start the emulators in one PowerShell window:
 
 ```powershell
-firebase emulators:start --project demo-myyatra --only auth,firestore,storage
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tooling\firestore-rules-tests\start-demo-emulators.ps1
 ```
 
-In a second PowerShell terminal, provision the two emulator-only users:
+The startup script uses `demo-myyatra`, Auth on port 9099, Storage on 9199, and Firestore on
+8080. It imports the newest snapshot from `%LOCALAPPDATA%\MyYatra\demo-myyatra`
+after checking that it contains both Auth and Firestore data. On a clean shutdown, it exports Auth
+accounts and claims, Firestore districts and places, and the Place reference
+index to a new snapshot folder. Stop with Ctrl+C once and wait until export
+finishes. If you already have a complete Firebase export, supply its path with
+`-ImportFrom` on your first run. The source snapshot stays intact.
+Keep the emulator window open and wait for **All emulators ready**, with Auth
+on `127.0.0.1:9099` and Firestore on `127.0.0.1:8080`, before starting Flutter.
+
+On a new demo with no saved accounts, choose two emulator-only passwords by
+entering them at hidden PowerShell prompts. Run these commands in a second
+PowerShell window from the project root:
 
 ```powershell
 $env:GCLOUD_PROJECT = 'demo-myyatra'
 $env:FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
 $env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
-$env:MYYATRA_EMULATOR_ADMIN_EMAIL = 'district-admin@myyatra.test'
-$env:MYYATRA_EMULATOR_ADMIN_PASSWORD = 'LocalOnly-Admin-123!'
-$env:MYYATRA_EMULATOR_USER_EMAIL = 'district-user@myyatra.test'
-$env:MYYATRA_EMULATOR_USER_PASSWORD = 'LocalOnly-User-123!'
-npm --prefix tooling/firestore-rules-tests run setup:auth-emulator
-npm --prefix tooling/firestore-rules-tests run setup:place-index
+$env:MYYATRA_EMULATOR_ADMIN_EMAIL = 'admin@myyatra.test'
+$env:MYYATRA_EMULATOR_USER_EMAIL = 'traveler@myyatra.test'
+try {
+  $adminSecret = Read-Host 'Local administrator password' -AsSecureString
+  $userSecret = Read-Host 'Local traveler password' -AsSecureString
+  $env:MYYATRA_EMULATOR_ADMIN_PASSWORD = [PSCredential]::new('local-admin', $adminSecret).GetNetworkCredential().Password
+  $env:MYYATRA_EMULATOR_USER_PASSWORD = [PSCredential]::new('local-traveler', $userSecret).GetNetworkCredential().Password
+  npm.cmd --prefix tooling/firestore-rules-tests run setup:auth-emulator
+} finally {
+  Remove-Item Env:MYYATRA_EMULATOR_ADMIN_PASSWORD,Env:MYYATRA_EMULATOR_USER_PASSWORD -ErrorAction SilentlyContinue
+}
 ```
 
-Then launch the Android Emulator build from another terminal:
+The provisioner creates missing accounts only. It preserves passwords, claims,
+and enabled states for existing accounts, and stops if an existing account has
+an unexpected role or is disabled. Restarts with imported data need no account
+setup. For a brand-new demo, initialize the Place reference index once using
+`setup:place-index` before testing district deletion or Place mutations.
+
+### Run MyYatra on the Android emulator
 
 ```powershell
-flutter run --dart-define=MYYATRA_ENABLE_EMULATOR_DISTRICT_CRUD=true --dart-define=MYYATRA_FIRESTORE_EMULATOR_HOST=10.0.2.2
+flutter run -d emulator-5554 --debug --no-pub --dart-define=MYYATRA_ENABLE_EMULATOR_DISTRICT_CRUD=true --dart-define=MYYATRA_ENABLE_EMULATOR_PLACE_CRUD=true --dart-define=MYYATRA_FIRESTORE_EMULATOR_HOST=10.0.2.2
 ```
 
-Sign in as `district-admin@myyatra.test` to add a valid district, edit its
-description, and delete it after confirming. Verify each operation appears in
-the district list. Try a blank description, an existing district, and the
-non-admin test account to verify errors and authorization. The Android
-Emulator uses `10.0.2.2` to reach the host ports. If either emulator is
-unavailable or the project ID differs, startup fails before the app is shown;
-there is no production fallback.
+In Android Studio, save the same three `--dart-define` arguments in the
+Flutter run configuration's **Additional run args** field. Select this
+configuration for each local run. On branches that default to cloud Firebase
+for Android debug builds, these flags select the local emulators. The
+**Local Firebase Emulator · demo-myyatra** banner confirms emulator login.
+If either emulator port cannot
+be reached, the app shows which endpoint failed. Remove only the Place flag
+to use preview-only Place actions with the same local accounts.
 
-Do not use these test credentials outside the demo emulators. Without the
-debug `--dart-define`, Add/Edit/Delete remain local-preview-only. Release and
-profile builds reject emulator CRUD mode.
+### Automated emulator acceptance
+
+Stop the persistent emulator and wait for its export to complete before
+running acceptance tests. The acceptance command starts a disposable demo
+with no imported data because the rules suite clears Firestore test data.
+Use the hidden password prompts above, replacing the
+`npm.cmd ... run setup:auth-emulator` line inside the `try` block with:
+
+```powershell
+firebase emulators:exec --project demo-myyatra --only auth,firestore "npm --prefix tooling/firestore-rules-tests run test:all"
+```
+
+The Auth + Firestore test verifies both accounts, administrator claims,
+district CRUD, snapshot updates, and write denials.
 
 ### Manual Place CRUD in the demo emulator
 
 After the reference index has been initialized on the approved demo instance,
-append `--dart-define=MYYATRA_ENABLE_EMULATOR_PLACE_CRUD=true` to the debug
-launch command above. Sign in as the local administrator. Add a Place, edit
+launch with the Place CRUD opt-in shown above. Sign in as the local
+administrator. Add a Place, edit
 its description and clear its image URL, and verify the live list reflects the
 changes. Confirm the referenced district cannot be deleted while the Place
 exists, then delete the Place and verify that the district can be deleted.

@@ -71,7 +71,13 @@ class PersonalTravelService {
     PhotoStorage? photoStorage,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _auth = auth ?? FirebaseAuth.instance,
-       _photoStorage = photoStorage ?? FirebasePhotoStorage();
+       _photoStorage =
+           photoStorage ??
+           FirebasePhotoStorage(
+             storage: auth == null
+                 ? null
+                 : FirebaseStorage.instanceFor(app: auth.app),
+           );
 
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
