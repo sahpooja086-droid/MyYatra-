@@ -594,10 +594,6 @@ class TravelProfileSync {
             storage: FirebaseStorage.instanceFor(app: activeAuth.app),
           ),
         ),
-        habits: FirestoreTravelHabitsService(
-          auth: activeAuth,
-          firestore: activeFirestore,
-        ),
       ).recalculate();
     }
   }
