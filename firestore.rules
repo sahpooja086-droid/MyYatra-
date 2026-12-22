@@ -327,6 +327,19 @@ service cloud.firestore {
       return ['Nature', 'Adventure', 'Culture', 'Historical', 'Food', 'Religious/Spiritual'];
     }
 
+    function validGapExperienceCounts(data) {
+      return data is map
+        && data.size() <= 6
+        && data.keys().hasOnly(experienceCategories())
+        && (!('Nature' in data) || (data.Nature is int && data.Nature >= 0))
+        && (!('Adventure' in data) || (data.Adventure is int && data.Adventure >= 0))
+        && (!('Culture' in data) || (data.Culture is int && data.Culture >= 0))
+        && (!('Historical' in data) || (data.Historical is int && data.Historical >= 0))
+        && (!('Food' in data) || (data.Food is int && data.Food >= 0))
+        && (!('Religious/Spiritual' in data)
+          || (data['Religious/Spiritual'] is int && data['Religious/Spiritual'] >= 0));
+    }
+
     function validDistrictData(data) {
       return data.keys().hasOnly([
           'name', 'province', 'description', 'experienceTypes', 'updatedAt',
@@ -638,7 +651,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'traits', 'dnaSummary', 'dnaScores', 'gapVisited', 'gapTarget',
           'gapUnvisited', 'gapMissingTypes', 'gapCoverage', 'recommendations',
-          'updatedAt'
+          'updatedAt', 'gapExperienceCounts', 'gapRecordedVisits',
+          'gapLowVisitThreshold'
         ])
         && request.resource.data.keys().hasAll([
           'traits', 'dnaSummary', 'dnaScores', 'gapVisited', 'gapTarget',
@@ -662,6 +676,14 @@ service cloud.firestore {
         && request.resource.data.gapCoverage is int
         && request.resource.data.gapCoverage >= 0
         && request.resource.data.gapCoverage <= 100
+        && (!('gapExperienceCounts' in request.resource.data)
+          || validGapExperienceCounts(request.resource.data.gapExperienceCounts))
+        && (!('gapRecordedVisits' in request.resource.data)
+          || (request.resource.data.gapRecordedVisits is int
+            && request.resource.data.gapRecordedVisits >= 0))
+        && (!('gapLowVisitThreshold' in request.resource.data)
+          || (request.resource.data.gapLowVisitThreshold is int
+            && request.resource.data.gapLowVisitThreshold >= 0))
         && request.resource.data.recommendations is list
         && request.resource.data.recommendations.size() <= 20
         && request.resource.data.updatedAt is timestamp;

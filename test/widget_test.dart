@@ -254,7 +254,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Your Travel Journey'), findsOneWidget);
+    expect(find.text('Your Nepal Story'), findsOneWidget);
     expect(find.text('Admin Dashboard'), findsNothing);
     expect(find.text('Manage Places'), findsNothing);
     expect(find.text('Manage Districts'), findsNothing);
@@ -276,7 +276,7 @@ void main() {
       _app(signedInChanges: Stream<bool>.value(true), checker: checker),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Your Travel Journey'), findsOneWidget);
+    expect(find.text('Your Nepal Story'), findsOneWidget);
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Refresh authorization'));
@@ -317,7 +317,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Your Travel Journey'), findsOneWidget);
+    expect(find.text('Your Nepal Story'), findsOneWidget);
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Sign out'));
@@ -341,14 +341,14 @@ void main() {
     );
     authEvents.add(true);
     await tester.pumpAndSettle();
-    expect(find.text('Your Travel Journey'), findsOneWidget);
+    expect(find.text('Your Nepal Story'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 31));
     await tester.pumpAndSettle();
 
     expect(find.text('Namaste, Explorer!'), findsOneWidget);
     expect(find.textContaining('inactive'), findsOneWidget);
-    expect(find.text('Your Travel Journey'), findsNothing);
+    expect(find.text('Your Nepal Story'), findsNothing);
     await authEvents.close();
   });
 

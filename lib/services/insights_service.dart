@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 
 import '../data/data_use_inputs.dart';
 import '../models/district_model.dart';
@@ -69,6 +72,13 @@ class TravelInsights {
         coveragePercent: values['gapCoverage'] is int
             ? values['gapCoverage'] as int
             : 0,
+        experienceVisitCounts: _optionalScoreMap(values['gapExperienceCounts']),
+        recordedVisits: values['gapRecordedVisits'] is int
+            ? values['gapRecordedVisits'] as int
+            : null,
+        lowVisitThreshold: values['gapLowVisitThreshold'] is int
+            ? values['gapLowVisitThreshold'] as int
+            : 2,
       ),
       recommendations: [
         for (final raw
@@ -105,6 +115,11 @@ class TravelInsights {
       'gapUnvisited': gapAnalysis.unvisitedDistricts,
       'gapMissingTypes': gapAnalysis.missingExperienceTypes,
       'gapCoverage': gapAnalysis.coveragePercent,
+      if (gapAnalysis.experienceVisitCounts != null)
+        'gapExperienceCounts': gapAnalysis.experienceVisitCounts,
+      if (gapAnalysis.recordedVisits != null)
+        'gapRecordedVisits': gapAnalysis.recordedVisits,
+      'gapLowVisitThreshold': gapAnalysis.lowVisitThreshold,
       'recommendations': [
         for (final idea in recommendations)
           {
@@ -147,6 +162,9 @@ class TravelInsights {
     return Map.unmodifiable(scores);
   }
 
+  static Map<String, int>? _optionalScoreMap(Object? raw) =>
+      raw is Map ? _scoreMap(raw) : null;
+
   static String _canonicalScoreCategory(String category) =>
       switch (category.trim().toLowerCase()) {
         'history' || 'historical' => 'Historical',
@@ -160,6 +178,7 @@ class TravelInsights {
 /// Builds Journey DNA, gap analysis, and recommendations from private user
 /// records plus public district/place information.
 class TravelInsightsService {
+  static const _queryTimeout = Duration(seconds: 20);
   factory TravelInsightsService({
     PersonalTravelService? personal,
     FirebaseFirestore? firestore,
@@ -200,11 +219,36 @@ class TravelInsightsService {
   DocumentReference<Map<String, dynamic>> get _snapshotDocument =>
       _firestore.doc('users/$_uid/insights/current');
 
+  Future<T> _readStage<T>(String stage, Future<T> Function() read) async {
+    debugPrint('Journey insights: loading $stage');
+    try {
+      final value = await read().timeout(
+        _queryTimeout,
+        onTimeout: () => throw TimeoutException(
+          'Journey insights $stage timed out. Please retry.',
+          _queryTimeout,
+        ),
+      );
+      debugPrint('Journey insights: loaded $stage');
+      return value;
+    } on Object catch (error, stackTrace) {
+      final detail = error is FirebaseException
+          ? 'Firebase error code ${error.code}'
+          : error is TimeoutException
+          ? 'request timed out'
+          : error.runtimeType.toString();
+      debugPrint('Journey insights: $stage failed ($detail)');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
   /// Reads the last saved snapshot straight from the server so a reopened page
   /// never shows cached or outdated results.
   Future<TravelInsights?> loadSaved() async {
-    final snapshot = await _snapshotDocument.get(
-      const GetOptions(source: Source.server),
+    final snapshot = await _readStage(
+      'saved snapshot',
+      () => _snapshotDocument.get(const GetOptions(source: Source.server)),
     );
     if (!snapshot.exists) return null;
     return TravelInsights.fromMap(snapshot.data());
@@ -214,10 +258,27 @@ class TravelInsightsService {
   /// Firestore updates without substituting a locally computed result.
   Stream<TravelInsights?> watchSaved() {
     try {
-      return _snapshotDocument.snapshots().map(
-        (snapshot) =>
-            snapshot.exists ? TravelInsights.fromMap(snapshot.data()) : null,
-      );
+      return _snapshotDocument
+          .snapshots()
+          .map((snapshot) {
+            if (!snapshot.exists) {
+              debugPrint('Journey insights: saved snapshot is absent');
+              return null;
+            }
+            return TravelInsights.fromMap(snapshot.data());
+          })
+          .transform(
+            StreamTransformer<TravelInsights?, TravelInsights?>.fromHandlers(
+              handleError: (error, stackTrace, sink) {
+                final detail = error is FirebaseException
+                    ? 'Firebase error code ${error.code}'
+                    : error.runtimeType.toString();
+                debugPrint('Journey insights: saved stream failed ($detail)');
+                debugPrintStack(stackTrace: stackTrace);
+                sink.addError(error, stackTrace);
+              },
+            ),
+          );
     } on Object catch (error, stackTrace) {
       return Stream<TravelInsights?>.error(error, stackTrace);
     }
@@ -239,8 +300,9 @@ class TravelInsightsService {
       updatedAt: DateTime.now(),
     );
     if (!saved.dnaScores.values.any((score) => score > 0)) {
-      final existingSnapshot = await _snapshotDocument.get(
-        const GetOptions(source: Source.server),
+      final existingSnapshot = await _readStage(
+        'existing saved snapshot',
+        () => _snapshotDocument.get(const GetOptions(source: Source.server)),
       );
       if (existingSnapshot.exists) {
         final existing = TravelInsights.fromMap(existingSnapshot.data());
@@ -252,28 +314,39 @@ class TravelInsightsService {
         }
       }
     }
-    await _snapshotDocument.set(saved.toFirestore());
+    await _readStage(
+      'saving calculated insights',
+      () => _snapshotDocument.set(saved.toFirestore()),
+    );
     return saved;
   }
 
   Future<TravelInsights> build({bool saveDna = false}) async {
     final owner = _uid;
-    final preferences = await FirestoreSavedTravelPreferences(_auth, owner)
-        .watch()
-        .first
-        .timeout(
-          const Duration(seconds: 15),
-          onTimeout: () {
-            throw const PersonalTravelException(
-              'Travel preferences took too long to load. Refresh to retry.',
-            );
-          },
-        );
-    final visits = await _personal.getVisitsOnce();
-    final journal = await _personal.getJournalEntriesOnce();
-    final photos = await _personal.getPhotosOnce();
-    final districtsSnapshot = await _firestore.collection('districts').get();
-    final placesSnapshot = await _firestore.collection('places').get();
+    final preferences = await _readStage(
+      'travel preferences',
+      () => FirestoreSavedTravelPreferences(_auth, owner).watch().first,
+    );
+    final visits = await _readStage('private visits', _personal.getVisitsOnce);
+    debugPrint('Journey insights: private visits returned ${visits.length}');
+    final journal = await _readStage(
+      'private journal entries',
+      _personal.getJournalEntriesOnce,
+    );
+    final photos = await _readStage('private photos', _personal.getPhotosOnce);
+    final districtsSnapshot = await _readStage(
+      'public districts catalog',
+      () => _firestore.collection('districts').get(),
+    );
+    final placesSnapshot = await _readStage(
+      'public places catalog',
+      () => _firestore.collection('places').get(),
+    );
+    debugPrint(
+      'Journey insights: public catalogs returned '
+      '${districtsSnapshot.docs.length} districts and '
+      '${placesSnapshot.docs.length} places',
+    );
     final districts = districtsSnapshot.docs
         .map(DistrictModel.fromFirestore)
         .toList(growable: false);
@@ -309,6 +382,7 @@ class TravelInsightsService {
     TravelHabitsModel? preferences,
     JourneyDnaPreferences? resolvedPreferences,
     DateTime? calculatedAt,
+    int lowExperienceVisitThreshold = 2,
   }) {
     final districtById = {
       for (final district in districts) district.id: district,
@@ -406,6 +480,11 @@ class TravelInsightsService {
       unvisitedDistricts: unvisitedDistricts,
       missingExperienceTypes: missingExperienceTypes,
       coveragePercent: coveragePercent,
+      experienceVisitCounts: _experienceVisitCounts(visits, places),
+      recordedVisits: visits.map((visit) => visit.id).toSet().length,
+      lowVisitThreshold: lowExperienceVisitThreshold < 0
+          ? 0
+          : lowExperienceVisitThreshold,
     );
 
     final suggestionTraits =
@@ -431,6 +510,46 @@ class TravelInsightsService {
       dnaScores: Map<String, int>.unmodifiable(scores),
       updatedAt: calculatedAt,
     );
+  }
+
+  static Map<String, int> _experienceVisitCounts(
+    List<VisitModel> visits,
+    List<PlaceModel> places,
+  ) {
+    final placeById = {for (final place in places) place.id: place};
+    final visitsById = <String, Set<String>>{};
+    for (final visit in visits) {
+      final categories = <String>{};
+      final place = placeById[visit.placeId];
+      if (place != null) {
+        final category = _canonicalExperienceCategory(place.category);
+        if (category != null) categories.add(category);
+      }
+      for (final activity in visit.activityTypes) {
+        final category = _canonicalExperienceCategory(activity);
+        if (category != null) categories.add(category);
+      }
+      visitsById.putIfAbsent(visit.id, () => <String>{}).addAll(categories);
+    }
+    return Map.unmodifiable({
+      for (final category in journeyExperienceTypes)
+        category: visitsById.values
+            .where((types) => types.contains(category))
+            .length,
+    });
+  }
+
+  static String? _canonicalExperienceCategory(String value) {
+    final normalized = value.trim().toLowerCase().replaceAll(' ', '');
+    return switch (normalized) {
+      'nature' => 'Nature',
+      'adventure' => 'Adventure',
+      'culture' || 'cultural' => 'Culture',
+      'food' => 'Food',
+      'history' || 'historical' => 'Historical',
+      'spiritual' || 'religious/spiritual' => 'Religious/Spiritual',
+      _ => null,
+    };
   }
 
   static String _summaryFor(

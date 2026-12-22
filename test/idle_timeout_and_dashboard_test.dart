@@ -57,8 +57,8 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Your Travel Journey'), findsOneWidget);
-    expect(find.text('Namaste, Traveller,'), findsOneWidget);
+    expect(find.text('Your Nepal Story'), findsOneWidget);
+    expect(find.text('Namaste, Traveller.'), findsOneWidget);
     expect(find.text('traveler@example.com'), findsNothing);
     expect(find.text('Sign out'), findsNothing);
     await tester.tap(find.text('Profile'));
