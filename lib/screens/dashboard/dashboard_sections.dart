@@ -742,10 +742,9 @@ class DashboardNavigation extends StatelessWidget {
       ('Saved', Icons.bookmark_outline, Icons.bookmark),
       ('Profile', Icons.person_outline, Icons.person),
     ];
-    final labelHeight = MediaQuery.textScalerOf(context).scale(11) * 2.6;
     return DecoratedBox(
       decoration: const BoxDecoration(
-        color: Color(0xFFFFFBF5),
+        color: Color(0xFFFCF7E8),
         borderRadius: AppShape.navigation,
         boxShadow: AppShadows.standard,
       ),
@@ -755,88 +754,77 @@ class DashboardNavigation extends StatelessWidget {
           color: Colors.transparent,
           borderRadius: AppShape.navigation,
           clipBehavior: Clip.antiAlias,
-          child: Row(
-            children: [
-              for (final (index, item) in items.indexed)
-                Expanded(
-                  child: Semantics(
-                    selected: selected == index,
-                    button: true,
-                    child: InkWell(
-                      onTap: () => onSelected(index),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 68),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                width: 48,
-                                height: 28,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: selected == index
-                                        ? const Color(0xFFFBE1E3)
-                                        : Colors.transparent,
-                                    borderRadius: AppShape.control,
-                                  ),
-                                  child: Icon(
-                                    selected == index ? item.$3 : item.$2,
-                                    size: 22,
-                                    color: selected == index
-                                        ? const Color(0xFF86263B)
-                                        : const Color(0xFF624A45),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              SizedBox(
-                                height: labelHeight,
-                                child: Center(
-                                  child: Text(
-                                    item.$1,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      height: 1.1,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, item) in items.indexed)
+                  Expanded(
+                    flex: index == 1 ? 15 : 10,
+                    child: Semantics(
+                      selected: selected == index,
+                      button: true,
+                      child: InkWell(
+                        onTap: () => onSelected(index),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 72),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 2,
+                              vertical: 6,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 48,
+                                  height: 32,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: selected == index
+                                          ? const Color(0xFFFBE1E3)
+                                          : Colors.transparent,
+                                      borderRadius: AppShape.control,
+                                    ),
+                                    child: Icon(
+                                      selected == index ? item.$3 : item.$2,
+                                      size: 26,
                                       color: selected == index
                                           ? const Color(0xFF86263B)
                                           : const Color(0xFF624A45),
-                                      fontWeight: selected == index
-                                          ? FontWeight.w800
-                                          : FontWeight.w600,
                                     ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 3),
-                              SizedBox(
-                                height: 6,
-                                child: Center(
-                                  child: Container(
-                                    width: 18,
-                                    height: 2,
-                                    decoration: BoxDecoration(
-                                      color: selected == index
-                                          ? const Color(0xFF86263B)
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(2),
+                                const SizedBox(height: 3),
+                                Expanded(
+                                  child: Center(
+                                    child: Text(
+                                      item.$1,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontFamily: 'Showcase Poppins',
+                                        fontSize: 12,
+                                        height: 1.1,
+                                        color: selected == index
+                                            ? const Color(0xFF86263B)
+                                            : const Color(0xFF624A45),
+                                        fontWeight: selected == index
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

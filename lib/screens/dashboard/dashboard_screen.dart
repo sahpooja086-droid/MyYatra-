@@ -833,7 +833,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   ) {
     return ListView(
       key: const PageStorageKey('dashboard-home'),
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 24),
       children: [
         PaperDashboardHeader(
           name: name,
@@ -864,7 +864,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: const Text('Retry'),
                   ),
                 ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 22),
               ListenableBuilder(
                 listenable: _journeyDna,
                 builder: (context, child) => PaperTravelStyleCard(
@@ -875,7 +875,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   key: const Key('dashboard-travel-style'),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 22),
               PaperExploreSection(
                 onBegin: _beginYatra,
                 onRecommendations: () => _openFeature(1),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myyatra/data/nepal_district_directory.dart';
 import 'package:myyatra/models/district_model.dart';
@@ -11,6 +12,58 @@ import 'package:myyatra/widgets/less_explored_label.dart';
 import 'package:myyatra/widgets/myyatra_logo.dart';
 
 void main() {
+  testWidgets('Dashboard balances cards at standard phone width', (
+    tester,
+  ) async {
+    // Measure with the bundled typefaces so line wrapping matches Android.
+    await tester.runAsync(() async {
+      for (final (family, file) in [
+        ('Showcase Playfair Display', 'PlayfairDisplay'),
+        ('Showcase Poppins', 'Poppins-SemiBold'),
+      ]) {
+        final loader = FontLoader(family)
+          ..addFont(rootBundle.load('assets/showcase/fonts/$file.ttf'));
+        await loader.load();
+      }
+    });
+    await tester.binding.setSurfaceSize(const Size(412, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DashboardScreen(
+          onSignOut: () {},
+          authDisplayName: 'Nima',
+          watchVisited: () => Stream.value({'kaski'}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1%'), findsOneWidget);
+    expect(
+      tester.getSize(find.byType(PaperJourneyCard)).height,
+      inInclusiveRange(100, 115),
+    );
+    expect(
+      tester.getSize(find.byType(PaperTravelStyleCard)).height,
+      greaterThanOrEqualTo(100),
+    );
+    for (final title in [
+      'Begin a Yatra',
+      'For You',
+      'District Map',
+      'Exploration Gaps',
+    ]) {
+      final tile = find
+          .ancestor(of: find.text(title), matching: find.byType(InkWell))
+          .first;
+      expect(tester.getSize(tile).height, inInclusiveRange(105, 120));
+      expect(
+        tester.getBottomLeft(tile).dy,
+        lessThan(tester.getTopLeft(find.byType(DashboardNavigation)).dy),
+      );
+    }
+  });
+
   testWidgets(
     'Recommendations joins the received ID order and opens districts',
     (tester) async {
@@ -43,6 +96,7 @@ void main() {
       await tester.pumpAndSettle();
       final entry = find.text('For You');
       await tester.ensureVisible(entry);
+      await tester.pumpAndSettle();
       await tester.tap(entry);
       await tester.pumpAndSettle();
       expect(find.text('Recommendations'), findsOneWidget);
@@ -73,7 +127,7 @@ void main() {
         ),
       );
       expect(find.byType(MyYatraLogo), findsOneWidget);
-      expect(find.text('Namaste, Auth Name,'), findsOneWidget);
+      expect(find.text('Namaste, Auth Name.'), findsOneWidget);
       expect(find.text('Loading travel history…'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       names.add('Nima Sherpa');
@@ -81,7 +135,7 @@ void main() {
         for (final id in ['kaski', 'kaski', 'invalid']) id,
       });
       await tester.pumpAndSettle();
-      expect(find.text('Namaste, Nima Sherpa,'), findsOneWidget);
+      expect(find.text('Namaste, Nima Sherpa.'), findsOneWidget);
       final goal = NepalDistrictDirectory.districts.length;
       expect(find.text('1 / $goal'), findsOneWidget);
       double? progress() => tester
@@ -108,7 +162,7 @@ void main() {
       expect(progress(), 0);
       names.addError(StateError('private details'));
       await tester.pumpAndSettle();
-      expect(find.text('Namaste, Auth Name,'), findsOneWidget);
+      expect(find.text('Namaste, Auth Name.'), findsOneWidget);
       expect(find.textContaining('private details'), findsNothing);
     },
   );
@@ -314,7 +368,7 @@ void main() {
       expect(find.text('Saved places are not available yet.'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Your Travel Journey'), findsOneWidget);
+      expect(find.text('Your Nepal Story'), findsOneWidget);
       await tester.ensureVisible(find.text('Districts Visited'));
       await tester.tap(find.text('Districts Visited'));
       await tester.pumpAndSettle();
