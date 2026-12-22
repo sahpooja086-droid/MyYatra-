@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class DistrictModel {
   final String id;
+  final DocumentReference<Map<String, dynamic>>? catalogRef;
   final String name;
   final String province;
   final String description;
@@ -31,6 +32,7 @@ class DistrictModel {
     required this.description,
     required this.experienceTypes,
     this.updatedAt,
+    this.catalogRef,
     this.estimatedCostUpdatedAt,
     this.travelDetails = const {},
     this.lessExplored,
@@ -41,16 +43,25 @@ class DistrictModel {
   factory DistrictModel.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> document,
   ) {
-    return DistrictModel.fromMap(document.id, document.data());
+    return DistrictModel.fromMap(
+      document.id,
+      document.data(),
+      catalogRef: document.reference,
+    );
   }
 
-  factory DistrictModel.fromMap(String id, Map<String, dynamic>? data) {
+  factory DistrictModel.fromMap(
+    String id,
+    Map<String, dynamic>? data, {
+    DocumentReference<Map<String, dynamic>>? catalogRef,
+  }) {
     final values = data ?? const <String, dynamic>{};
     final rawExperienceTypes = values['experienceTypes'];
     final rawUpdatedAt = values['updatedAt'];
 
     return DistrictModel(
       id: id,
+      catalogRef: catalogRef,
       name: values['name'] is String ? values['name'] as String : '',
       province: values['province'] is String
           ? values['province'] as String

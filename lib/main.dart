@@ -34,7 +34,7 @@ import 'services/district_service.dart';
 import 'services/place_service.dart';
 import 'services/traveler_district_catalog.dart';
 import 'services/visited_district_setup_service.dart';
-import 'widgets/myyatra_logo.dart';
+import 'widgets/startup_splash.dart';
 
 const bool _enableEmulatorDistrictCrud = bool.fromEnvironment(
   'MYYATRA_ENABLE_EMULATOR_DISTRICT_CRUD',
@@ -482,7 +482,8 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  static const Color maroon = AppColors.maroon;
+  // Keep one presentation across the signed-in idle timeout wrapper.
+  final _startupKey = GlobalKey();
   static const Color cream = AppColors.cream;
 
   late final Stream<bool> _signedInChanges;
@@ -656,7 +657,10 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
-    final screen = _buildScreen();
+    final screen = StartupPresentation(
+      key: _startupKey,
+      destination: _buildScreen(),
+    );
     if (!_hasAuthenticatedUser) return screen;
     return IdleTimeoutGate(
       timeout: widget.idleTimeout,
@@ -756,7 +760,7 @@ class _AuthGateState extends State<AuthGate> {
     );
   }
 
-  Widget _buildScreen() {
+  Widget? _buildScreen() {
     switch (_view) {
       case _AuthGateView.checking:
       case _AuthGateView.checkingAuthorization:
@@ -768,24 +772,7 @@ class _AuthGateState extends State<AuthGate> {
             loading: true,
           );
         }
-        return Scaffold(
-          backgroundColor: cream,
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const MyYatraLogo(size: MyYatraLogoSize.medium),
-                const SizedBox(height: 24),
-                const CircularProgressIndicator(color: maroon),
-                const SizedBox(height: 16),
-                Text(
-                  'Checking administrator authorization…',
-                  style: const TextStyle(color: maroon),
-                ),
-              ],
-            ),
-          ),
-        );
+        return null;
       case _AuthGateView.signedOut:
         if (_adminEntry) {
           return AdminLoginScreen(

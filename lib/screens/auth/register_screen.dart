@@ -4,7 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../theme/app_theme.dart';
 
-import '../../widgets/myyatra_logo.dart';
+import 'auth_page.dart';
+import 'auth_widgets.dart';
 
 const Color maroon = AppColors.maroon;
 const Color purple = AppColors.purple;
@@ -186,15 +187,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
       controller: controller,
       obscureText: obscureText,
       keyboardType: keyboardType,
+      textInputAction: controller == _confirmPasswordController
+          ? TextInputAction.done
+          : TextInputAction.next,
+      autofillHints: [
+        isPassword
+            ? AutofillHints.newPassword
+            : controller == _nameController
+            ? AutofillHints.name
+            : AutofillHints.email,
+      ],
       validator: validator,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, color: maroon),
+      decoration: authFormDecoration(
+        label: label,
+        icon: icon,
         suffixIcon: isPassword
             ? IconButton(
+                tooltip: obscureText
+                    ? 'Show ${label.toLowerCase()}'
+                    : 'Hide ${label.toLowerCase()}',
                 icon: Icon(
-                  obscureText ? Icons.visibility_off : Icons.visibility,
-                  color: maroon,
+                  obscureText
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  color: AppColors.mutedText,
                 ),
                 onPressed: toggleVisibility,
               )
@@ -205,293 +221,129 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          const Positioned.fill(child: ColoredBox(color: AppColors.cream)),
+    return AuthPage(
+      heading: 'Begin Your Yatra.',
+      subtitle: 'Every great journey begins with a single step.',
+      compact: true,
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildTextField(
+              controller: _nameController,
+              label: 'Full Name',
+              icon: Icons.person_outline,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Please enter your full name';
+                }
+                return null;
+              },
+            ),
 
-          SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(22, 18, 22, 110),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const MyYatraLogo(),
+            const SizedBox(height: 16),
 
-                      const SizedBox(height: 8),
+            _buildTextField(
+              controller: _emailController,
+              label: 'Email Address',
+              icon: Icons.email_outlined,
+              keyboardType: TextInputType.emailAddress,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Please enter your email';
+                }
+                if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value.trim())) {
+                  return 'Please enter a valid email';
+                }
+                return null;
+              },
+            ),
 
-                      const Text(
-                        'Join MyYatra',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: maroon,
-                          fontSize: 23,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+            const SizedBox(height: 16),
 
-                      const SizedBox(height: 6),
+            _buildTextField(
+              controller: _passwordController,
+              label: 'Password',
+              icon: Icons.lock_outline,
+              isPassword: true,
+              obscureText: _obscurePassword,
+              toggleVisibility: () {
+                setState(() {
+                  _obscurePassword = !_obscurePassword;
+                });
+              },
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Please enter a password';
+                }
+                if (value.length < 6) {
+                  return 'Password must be at least 6 characters';
+                }
+                return null;
+              },
+            ),
 
-                      const Text(
-                        'Create your account and explore Nepal',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: AppColors.mutedText,
-                          fontSize: 13,
-                        ),
-                      ),
+            const SizedBox(height: 16),
 
-                      const SizedBox(height: 22),
+            _buildTextField(
+              controller: _confirmPasswordController,
+              label: 'Confirm Password',
+              icon: Icons.lock_outline,
+              isPassword: true,
+              obscureText: _obscureConfirmPassword,
+              toggleVisibility: () {
+                setState(() {
+                  _obscureConfirmPassword = !_obscureConfirmPassword;
+                });
+              },
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Please confirm your password';
+                }
+                if (value != _passwordController.text) {
+                  return 'Passwords do not match';
+                }
+                return null;
+              },
+            ),
 
-                      // White Card starts here
-                      Card(
-                        color: AppColors.surface,
-                        elevation: 1,
-                        shadowColor: maroon.withValues(alpha: 0.15),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppShape.card,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(22),
-                          child: Form(
-                            key: _formKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _buildTextField(
-                                  controller: _nameController,
-                                  label: 'Full Name',
-                                  icon: Icons.person_outline,
-                                  validator: (value) {
-                                    if (value == null || value.trim().isEmpty) {
-                                      return 'Please enter your full name';
-                                    }
-                                    return null;
-                                  },
-                                ),
+            const SizedBox(height: 12),
 
-                                const SizedBox(height: 16),
-
-                                _buildTextField(
-                                  controller: _emailController,
-                                  label: 'Email Address',
-                                  icon: Icons.email_outlined,
-                                  keyboardType: TextInputType.emailAddress,
-                                  validator: (value) {
-                                    if (value == null || value.trim().isEmpty) {
-                                      return 'Please enter your email';
-                                    }
-                                    if (!RegExp(r'^[^@]+@[^@]+\.[^@]+')
-                                        .hasMatch(value.trim())) {
-                                      return 'Please enter a valid email';
-                                    }
-                                    return null;
-                                  },
-                                ),
-
-                                const SizedBox(height: 16),
-
-                                _buildTextField(
-                                  controller: _passwordController,
-                                  label: 'Password',
-                                  icon: Icons.lock_outline,
-                                  isPassword: true,
-                                  obscureText: _obscurePassword,
-                                  toggleVisibility: () {
-                                    setState(() {
-                                      _obscurePassword = !_obscurePassword;
-                                    });
-                                  },
-                                  validator: (value) {
-                                    if (value == null || value.isEmpty) {
-                                      return 'Please enter a password';
-                                    }
-                                    if (value.length < 6) {
-                                      return 'Password must be at least 6 characters';
-                                    }
-                                    return null;
-                                  },
-                                ),
-
-                                const SizedBox(height: 16),
-
-                                _buildTextField(
-                                  controller: _confirmPasswordController,
-                                  label: 'Confirm Password',
-                                  icon: Icons.lock_outline,
-                                  isPassword: true,
-                                  obscureText: _obscureConfirmPassword,
-                                  toggleVisibility: () {
-                                    setState(() {
-                                      _obscureConfirmPassword =
-                                          !_obscureConfirmPassword;
-                                    });
-                                  },
-                                  validator: (value) {
-                                    if (value == null || value.isEmpty) {
-                                      return 'Please confirm your password';
-                                    }
-                                    if (value != _passwordController.text) {
-                                      return 'Passwords do not match';
-                                    }
-                                    return null;
-                                  },
-                                ),
-
-                                const SizedBox(height: 12),
-
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    Checkbox(
-                                      value: _policyAccepted,
-                                      activeColor: maroon,
-                                      onChanged: (value) {
-                                        setState(() {
-                                          _policyAccepted = value ?? false;
-                                        });
-                                      },
-                                    ),
-                                    Expanded(
-                                      child: Wrap(
-                                        children: [
-                                          const Text(
-                                            'I agree to the ',
-                                            style: TextStyle(fontSize: 12),
-                                          ),
-                                          GestureDetector(
-                                            onTap: () =>
-                                                showPrivacyPolicy(context),
-                                            child: const Text(
-                                              'Privacy Policy & Terms',
-                                              style: TextStyle(
-                                                color: maroon,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 12,
-                                                decoration:
-                                                    TextDecoration.underline,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-
-                                const SizedBox(height: 18),
-
-                                SizedBox(
-                                  height: 50,
-                                  child: ElevatedButton(
-                                    onPressed: _isLoading ? null : _register,
-                                    style: AppTheme.primaryButton,
-                                    child: _isLoading
-                                        ? const SizedBox(
-                                            height: 21,
-                                            width: 21,
-                                            child: CircularProgressIndicator(
-                                              color: AppColors.surface,
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                        : const Text(
-                                            'Create Account',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 15),
-
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text(
-                            'Already have an account? ',
-                            style: TextStyle(
-                              color: AppColors.mutedText,
-                              fontSize: 13,
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: () => Navigator.pop(context),
-                            child: const Text(
-                              'Login',
-                              style: TextStyle(
-                                color: maroon,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+            Row(
+              children: [
+                Checkbox(
+                  value: _policyAccepted,
+                  activeColor: maroon,
+                  semanticLabel: 'Accept Privacy Policy & Terms',
+                  onChanged: (value) =>
+                      setState(() => _policyAccepted = value ?? false),
+                ),
+                Expanded(
+                  child: AuthSwitchLink(
+                    prompt: 'I agree to the',
+                    label: 'Privacy Policy & Terms',
+                    onPressed: () => showPrivacyPolicy(context),
                   ),
                 ),
-              ),
+              ],
             ),
-          ),
-
-          // Mountain illustration at the bottom
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              child: CustomPaint(
-                size: const Size(double.infinity, 75),
-                painter: MountainPainter(),
-              ),
+            const SizedBox(height: 16),
+            AuthPrimaryButton(
+              label: 'Create My Account',
+              isLoading: _isLoading,
+              onPressed: _register,
+              trailingIcon: Icons.arrow_forward,
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            AuthSwitchLink(
+              prompt: 'Already an explorer?',
+              label: 'Sign in',
+              onPressed: () => Navigator.pop(context),
+            ),
+          ],
+        ),
       ),
     );
-  }
-}
-
-class MountainPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint1 = Paint()
-      ..color = const Color(0xFFD9C3D9)
-      ..style = PaintingStyle.fill;
-
-    final paint2 = Paint()
-      ..color = AppColors.purple
-      ..style = PaintingStyle.fill;
-
-    final path1 = Path()
-      ..moveTo(0, size.height)
-      ..lineTo(size.width * 0.25, size.height * 0.15)
-      ..lineTo(size.width * 0.48, size.height)
-      ..close();
-
-    final path2 = Path()
-      ..moveTo(size.width * 0.30, size.height)
-      ..lineTo(size.width * 0.68, size.height * 0.05)
-      ..lineTo(size.width, size.height)
-      ..close();
-
-    canvas.drawPath(path1, paint1);
-    canvas.drawPath(path2, paint2);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) {
-    return false;
   }
 }

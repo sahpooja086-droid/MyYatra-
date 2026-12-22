@@ -177,17 +177,27 @@ class AuthPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 54,
-      width: double.infinity,
+    final primary = Theme.of(context).colorScheme.primary;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: 54,
+        minWidth: double.infinity,
+      ),
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
-        style: AppTheme.primaryButton,
+        style: AppTheme.primaryButton.copyWith(
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? AppColors.disabledButton
+                : primary,
+          ),
+        ),
         child: isLoading
-            ? const SizedBox(
+            ? SizedBox(
                 height: 22,
                 width: 22,
                 child: CircularProgressIndicator(
+                  semanticsLabel: label,
                   strokeWidth: 2.4,
                   color: AppColors.surface,
                 ),
@@ -195,11 +205,14 @@ class AuthPrimaryButton extends StatelessWidget {
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   if (trailingIcon != null) ...[

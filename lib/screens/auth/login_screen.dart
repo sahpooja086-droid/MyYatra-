@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
-import '../../widgets/myyatra_logo.dart';
+import 'auth_page.dart';
 import 'auth_widgets.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
@@ -141,154 +141,100 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.cream,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Center(child: MyYatraLogo()),
-                    const SizedBox(height: 28),
-                    Text('Welcome back.', style: authHeadingStyle()),
-                    const SizedBox(height: 10),
-                    if (widget.useEmulator) ...[
-                      const AuthInfoBanner(
-                        message: 'Local Firebase Emulator · demo-myyatra',
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    const Text(
-                      'Sign in to continue your Nepal story.',
-                      style: TextStyle(
-                        color: AppColors.mutedText,
-                        fontSize: 16,
-                      ),
-                    ),
-                    if (widget.notice != null) ...[
-                      const SizedBox(height: 20),
-                      AuthInfoBanner(message: widget.notice!),
-                    ],
-                    const SizedBox(height: 28),
-                    const AuthFieldLabel('Email address'),
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      textInputAction: TextInputAction.next,
-                      decoration: authInputDecoration(
-                        hint: 'you@example.com',
-                        icon: Icons.mail_outline,
-                      ),
-                      validator: (value) {
-                        if (!isValidEmail(value ?? '')) {
-                          return 'Enter a valid email address';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    const AuthFieldLabel('Password'),
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      autofillHints: const [AutofillHints.password],
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) {
-                        if (!_isLoading) _signIn();
-                      },
-                      decoration: authInputDecoration(
-                        hint: 'Enter your password',
-                        icon: Icons.lock_outline,
-                        suffixIcon: IconButton(
-                          tooltip: _obscurePassword
-                              ? 'Show password'
-                              : 'Hide password',
-                          onPressed: () => setState(() {
-                            _obscurePassword = !_obscurePassword;
-                          }),
-                          // Eye = "tap to show". Crossed-out eye = "tap to hide".
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            color: AppColors.mutedText,
-                          ),
-                        ),
-                      ),
-                      validator: (value) => value == null || value.isEmpty
-                          ? 'Enter your password'
-                          : null,
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _isLoading ? null : _openForgotPassword,
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.maroon,
-                        ),
-                        child: const Text(
-                          'Forgot password?',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (_errorMessage != null) ...[
-                      const SizedBox(height: 4),
-                      AuthErrorBanner(message: _errorMessage!),
-                    ],
-                    const SizedBox(height: 16),
-                    AuthPrimaryButton(
-                      label: 'Sign in',
-                      trailingIcon: Icons.arrow_forward,
-                      isLoading: _isLoading,
-                      onPressed: _signIn,
-                    ),
-                    const SizedBox(height: 20),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        const Text(
-                          "Don't have an account? ",
-                          style: TextStyle(
-                            color: AppColors.mutedText,
-                            fontSize: 13,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _isLoading ? null : _openRegistration,
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.maroon,
-                            padding: EdgeInsets.zero,
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: const Text(
-                            'Register here',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+    return AuthPage(
+      heading: 'Namaste, Explorer!',
+      subtitle: 'Your Nepal story continues here.',
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.useEmulator) ...[
+              const AuthInfoBanner(
+                message: 'Local Firebase Emulator · demo-myyatra',
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (widget.notice != null) ...[
+              AuthInfoBanner(message: widget.notice!),
+              const SizedBox(height: 16),
+            ],
+            const AuthFieldLabel('Email address'),
+            TextFormField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              textInputAction: TextInputAction.next,
+              decoration: authFormDecoration(
+                hint: 'you@example.com',
+                icon: Icons.mail_outline,
+              ),
+              validator: (value) {
+                if (!isValidEmail(value ?? '')) {
+                  return 'Enter a valid email address';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 20),
+            const AuthFieldLabel('Password'),
+            TextFormField(
+              controller: _passwordController,
+              obscureText: _obscurePassword,
+              autofillHints: const [AutofillHints.password],
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) {
+                if (!_isLoading) _signIn();
+              },
+              decoration: authFormDecoration(
+                hint: 'Enter your password',
+                icon: Icons.lock_outline,
+                suffixIcon: IconButton(
+                  tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                  onPressed: () => setState(() {
+                    _obscurePassword = !_obscurePassword;
+                  }),
+                  // Eye = "tap to show". Crossed-out eye = "tap to hide".
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    color: AppColors.mutedText,
+                  ),
+                ),
+              ),
+              validator: (value) =>
+                  value == null || value.isEmpty ? 'Enter your password' : null,
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: _isLoading ? null : _openForgotPassword,
+
+                child: const Text(
+                  'Forgot password?',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
               ),
             ),
-          ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 4),
+              AuthErrorBanner(message: _errorMessage!),
+            ],
+            const SizedBox(height: 16),
+            AuthPrimaryButton(
+              label: 'Continue My Yatra',
+              trailingIcon: Icons.arrow_forward,
+              isLoading: _isLoading,
+              onPressed: _signIn,
+            ),
+            const SizedBox(height: 10),
+            AuthSwitchLink(
+              prompt: 'New explorer?',
+              label: 'Join MyYatra',
+              onPressed: _isLoading ? null : _openRegistration,
+            ),
+          ],
         ),
       ),
     );
