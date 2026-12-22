@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/showcase_theme.dart';
 import '../../widgets/showcase_widgets.dart';
-import '../../widgets/myyatra_logo.dart';
+import '../auth/auth_page.dart';
 import '../auth/auth_widgets.dart';
 import 'admin_widgets.dart';
 
@@ -168,98 +168,68 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop && !_busy) widget.onBack();
     },
-    child: ShowcaseTheme(
-      child: Scaffold(
-        backgroundColor: AppColors.cream,
-        appBar: adminAppBar('Admin Sign-in'),
-        body: AdminPaper(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpace.section),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Form(
-                  key: _form,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Center(
-                        child: MyYatraLogo(size: MyYatraLogoSize.medium),
-                      ),
-                      const SizedBox(height: AppSpace.section),
-                      TextFormField(
-                        controller: _email,
-                        enabled: !_busy,
-                        decoration: const InputDecoration(
-                          labelText: 'Admin email',
-                          prefixIcon: Icon(Icons.mail_outline),
-                        ),
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.email],
-                        validator: (value) => isValidEmail(value?.trim() ?? '')
-                            ? null
-                            : 'Enter a valid email address',
-                      ),
-                      const SizedBox(height: AppSpace.gap),
-                      TextFormField(
-                        controller: _password,
-                        enabled: !_busy,
-                        obscureText: _obscure,
-                        autofillHints: const [AutofillHints.password],
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            tooltip: _obscure
-                                ? 'Show password'
-                                : 'Hide password',
-                            onPressed: () =>
-                                setState(() => _obscure = !_obscure),
-                            icon: Icon(
-                              _obscure
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
-                          ),
-                        ),
-                        onFieldSubmitted: (_) => _submit(),
-                        validator: (value) => value == null || value.isEmpty
-                            ? 'Enter your password'
-                            : null,
-                      ),
-                      if (_error case final error?) ...[
-                        const SizedBox(height: AppSpace.gap),
-                        AuthErrorBanner(message: error),
-                      ],
-                      const SizedBox(height: AppSpace.section),
-                      ElevatedButton(
-                        style: AppTheme.primaryButton,
-                        onPressed: _busy ? null : _submit,
-                        child: _busy
-                            ? const SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Text(
-                                'Sign in as administrator',
-                                textAlign: TextAlign.center,
-                              ),
-                      ),
-                      TextButton(
-                        onPressed: _busy ? null : widget.onBack,
-                        child: const Text('Back to user login'),
-                      ),
-                      const SizedBox(height: AppSpace.gap),
-                      const AdminLandscape(),
-                    ],
+    child: AuthPage(
+      heading: 'Welcome, Administrator.',
+      subtitle: 'Manage the MyYatra experience.',
+      administrator: true,
+      child: Form(
+        key: _form,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _email,
+              enabled: !_busy,
+              decoration: authFormDecoration(
+                label: 'Admin email',
+                icon: Icons.mail_outline,
+              ),
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              validator: (value) => isValidEmail(value?.trim() ?? '')
+                  ? null
+                  : 'Enter a valid email address',
+            ),
+            const SizedBox(height: AppSpace.gap),
+            TextFormField(
+              controller: _password,
+              enabled: !_busy,
+              obscureText: _obscure,
+              autofillHints: const [AutofillHints.password],
+              decoration: authFormDecoration(
+                label: 'Password',
+                icon: Icons.lock_outline,
+                suffixIcon: IconButton(
+                  tooltip: _obscure ? 'Show password' : 'Hide password',
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                  icon: Icon(
+                    _obscure
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
                   ),
                 ),
               ),
+              onFieldSubmitted: (_) => _submit(),
+              validator: (value) =>
+                  value == null || value.isEmpty ? 'Enter your password' : null,
             ),
-          ),
+            if (_error case final error?) ...[
+              const SizedBox(height: AppSpace.gap),
+              AuthErrorBanner(message: error),
+            ],
+            const SizedBox(height: AppSpace.section),
+            AuthPrimaryButton(
+              label: 'Sign In as Administrator',
+              onPressed: _submit,
+              isLoading: _busy,
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: _busy ? null : widget.onBack,
+              child: const Text('Back to user login'),
+            ),
+          ],
         ),
       ),
     ),
