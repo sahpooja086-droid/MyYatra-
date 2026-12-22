@@ -105,10 +105,12 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Checking administrator authorization…'), findsOneWidget);
+    expect(find.text('Preparing your journey...'), findsOneWidget);
+    expect(find.text('Admin Dashboard'), findsNothing);
 
     checker.pendingResult!.complete(true);
     await tester.pumpAndSettle();
+    expect(find.text('Preparing your journey...'), findsNothing);
     expect(find.text('Admin Dashboard'), findsOneWidget);
   });
 
