@@ -246,6 +246,11 @@ class _StoredScoreChart extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('Saved DNA scores', style: authHeadingStyle(fontSize: 20)),
+                const SizedBox(height: 4),
+                const Text(
+                  'Points are saved scores. Bars show each score relative to the highest saved category.',
+                  style: TextStyle(color: AppColors.mutedText, fontSize: 13),
+                ),
                 const SizedBox(height: AppSpace.compact),
                 if (highestCategories.length == 1)
                   Text('Leading category: ${highestCategories.single}')

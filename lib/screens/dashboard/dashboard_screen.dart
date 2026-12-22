@@ -57,6 +57,7 @@ class DashboardScreen extends StatefulWidget {
     this.watchSavedPreferences,
     this.watchJourneyVisits,
     this.watchJourneyPlaces,
+    this.watchStoredDnaScores,
     this.journeyDnaStore,
     this.journeyDnaPreferences = const JourneyDnaPreferences(),
     this.onRefreshAuthorization,
@@ -79,6 +80,7 @@ class DashboardScreen extends StatefulWidget {
   final Stream<SavedTravelPreferences> Function()? watchSavedPreferences;
   final Stream<List<VisitModel>> Function()? watchJourneyVisits;
   final Stream<List<PlaceModel>> Function()? watchJourneyPlaces;
+  final Stream<Map<String, int>?> Function()? watchStoredDnaScores;
   final JourneyDnaStore? journeyDnaStore;
   final JourneyDnaPreferences journeyDnaPreferences;
   final VoidCallback? onRefreshAuthorization;
@@ -188,10 +190,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (auth == null || owner == null) {
             throw StateError('No authenticated owner is available.');
           }
-          final saved = await TravelProfileSync.instance.refreshNow(
-            auth: auth,
-            firestore: _firestore,
-          );
+          final saved = await TravelProfileSync.instance.refreshNow(auth: auth);
           if (saved != null && !_scoresEqual(saved.dnaScores, target)) {
             throw StateError(
               'Saved insight scores did not match the live Journey DNA scores.',
@@ -444,10 +443,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
           MaterialPageRoute(
             builder: (_) => JourneyDnaScreen(
               service: _journeyDna,
-              watchStoredScores: () => TravelInsightsService(
-                auth: _sessionAuth,
-                firestore: _firestore,
-              ).watchSaved().map((insights) => insights?.dnaScores),
+              watchStoredScores:
+                  widget.watchStoredDnaScores ??
+                  () => TravelInsightsService(
+                    auth: _sessionAuth,
+                    firestore: _firestore,
+                  ).watchSaved().map((insights) => insights?.dnaScores),
             ),
           ),
         );

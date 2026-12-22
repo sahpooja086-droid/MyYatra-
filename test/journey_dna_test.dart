@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:myyatra/data/nepal_district_directory.dart';
 import 'package:myyatra/models/district_model.dart';
 import 'package:myyatra/models/journey_dna.dart';
@@ -159,6 +160,7 @@ void main() {
           onSignOut: () {},
           watchJourneyVisits: () => history.stream,
           watchJourneyPlaces: () => catalog.stream,
+          firebaseAuth: _TestFirebaseAuth(),
           journeyDnaPreferences: const JourneyDnaPreferences(
             interests: {'Food'},
           ),
@@ -325,6 +327,7 @@ void main() {
           onSignOut: () {},
           watchJourneyVisits: () => history.stream,
           watchJourneyPlaces: () => catalog.stream,
+          watchStoredDnaScores: () => Stream.value(null),
           journeyDnaPreferences: const JourneyDnaPreferences(
             habitCategories: {'Nature'},
           ),
@@ -415,7 +418,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     scores.add(null);
     await tester.pumpAndSettle();
@@ -483,7 +486,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
     scores.addError(StateError('offline'));
     await tester.pumpAndSettle();
     expect(
@@ -649,13 +652,16 @@ void main() {
     tester,
   ) async {
     final history = StreamController<List<VisitModel>>();
+    final storedScores = StreamController<Map<String, int>?>.broadcast();
     addTearDown(history.close);
+    addTearDown(storedScores.close);
     await tester.pumpWidget(
       MaterialApp(
         home: DashboardScreen(
           onSignOut: () {},
           watchJourneyVisits: () => history.stream,
           watchJourneyPlaces: () => Stream.value(const [trail]),
+          watchStoredDnaScores: () => storedScores.stream,
         ),
       ),
     );
@@ -666,7 +672,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Preparing your Journey DNA'), findsOneWidget);
     history.add(const []);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Journey DNA unavailable'), findsOneWidget);
     history.add([
       VisitModel.forPlace(
@@ -676,7 +682,7 @@ void main() {
         rating: 3,
       ),
     ]);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Adventure Explorer'), findsOneWidget);
     expect(find.text('2 pts'), findsOneWidget);
   });
@@ -861,6 +867,7 @@ void main() {
       MaterialApp(
         home: DashboardScreen(
           onSignOut: () {},
+          watchStoredDnaScores: () => Stream.value(null),
           watchVisited: () => Stream.value({'kaski'}),
           watchDistricts: () => Stream.value([
             DistrictModel(
@@ -913,4 +920,20 @@ class _DnaStore implements JourneyDnaStore {
     await beforeSave?.call(writeAttempts);
     if (isCurrent()) saves.add(summary);
   }
+}
+
+class _TestFirebaseAuth implements FirebaseAuth {
+  @override
+  User? get currentUser => _TestFirebaseUser();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _TestFirebaseUser implements User {
+  @override
+  String get uid => 'journey-dna-test-user';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
