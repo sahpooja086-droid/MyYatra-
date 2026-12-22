@@ -67,6 +67,57 @@ test('travel habit origin and numeric budget bounds stay private and validated',
   await assertFails(getDoc(doc(testEnvironment.authenticatedContext('other').firestore(), ...path)));
 });
 
+test('Journey Insights owner can save derived gaps without widening private or catalog access', async () => {
+  const owner = testEnvironment.authenticatedContext('traveler').firestore();
+  const other = testEnvironment.authenticatedContext('other').firestore();
+  const anonymous = testEnvironment.unauthenticatedContext().firestore();
+  const insightsPath = ['users', 'traveler', 'insights', 'current'];
+  const insights = {
+    traits: [],
+    dnaSummary: '',
+    dnaScores: {},
+    gapVisited: 0,
+    gapTarget: 0,
+    gapUnvisited: [],
+    gapMissingTypes: [],
+    gapCoverage: 0,
+    gapExperienceCounts: {
+      Nature: 0,
+      Adventure: 0,
+      Culture: 0,
+      Historical: 0,
+      Food: 0,
+      'Religious/Spiritual': 0,
+    },
+    gapRecordedVisits: 0,
+    gapLowVisitThreshold: 2,
+    recommendations: [],
+    updatedAt: serverTimestamp(),
+  };
+
+  await assertSucceeds(setDoc(doc(owner, ...insightsPath), insights));
+  assert.equal((await assertSucceeds(getDoc(doc(owner, ...insightsPath)))).exists(), true);
+  assert.equal((await assertSucceeds(getDocs(collection(owner, 'users', 'traveler', 'insights')))).size, 1);
+  await assertFails(getDoc(doc(other, ...insightsPath)));
+  await assertFails(getDoc(doc(anonymous, ...insightsPath)));
+  await assertFails(setDoc(doc(other, ...insightsPath), insights));
+  await assertFails(updateDoc(doc(owner, ...insightsPath), {
+    gapExperienceCounts: {Nature: 'two'},
+  }));
+  await assertFails(updateDoc(doc(owner, ...insightsPath), {gapRecordedVisits: -1}));
+
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'users', 'traveler', 'visits', 'visit-1'), {districtId: 'kaski'});
+    await setDoc(doc(db, 'districts', 'kaski'), {name: 'Kaski'});
+    await setDoc(doc(db, 'places', 'p1'), {name: 'Lake'});
+  });
+  assert.equal((await assertSucceeds(getDocs(collection(owner, 'users', 'traveler', 'visits')))).size, 1);
+  await assertFails(getDocs(collection(other, 'users', 'traveler', 'visits')));
+  assert.equal((await assertSucceeds(getDoc(doc(anonymous, 'districts', 'kaski')))).exists(), true);
+  assert.equal((await assertSucceeds(getDoc(doc(anonymous, 'places', 'p1')))).exists(), true);
+});
+
 for (const kind of ['trips', 'treks']) {
   const record = () => ({
     destination: 'Manang', description: 'Trail', status: 'planned',

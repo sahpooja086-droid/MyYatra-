@@ -456,6 +456,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _push(
           (_) => JourneyInsightsScreen(
             initialIndex: 1,
+            onAddVisitedDistricts: () =>
+                _push((_) => VisitsScreen(service: _personalTravel())),
             service: TravelInsightsService(
               personal: _personalTravel(),
               auth: _sessionAuth,
