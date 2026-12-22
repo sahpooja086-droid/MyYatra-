@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../data/nepal_district_directory.dart';
+import 'user_profile.dart' show supportedTravelInterests;
 import 'recommendation_filters.dart';
 
 /// The signed-in user's stated travel preferences.
@@ -61,11 +62,13 @@ class TravelHabitsModel {
   /// Converts the saved fields into the session filter contract used by the
   /// Recommendations screen. Invalid or unsupported values are left inactive.
   RecommendationFilters toRecommendationFilters() {
-    final validOrigin = startingDistrictId != null &&
+    final validOrigin =
+        startingDistrictId != null &&
         NepalDistrictDirectory.byId(startingDistrictId!) != null;
     final minimum = budgetMinimumNpr;
     final maximum = budgetMaximumNpr;
-    final validRange = (minimum == null || minimum >= 0) &&
+    final validRange =
+        (minimum == null || minimum >= 0) &&
         (maximum == null || maximum >= 0) &&
         (minimum == null || maximum == null || minimum <= maximum);
     return RecommendationFilters(
@@ -94,16 +97,11 @@ class TravelHabitsModel {
 
   String? _preferredExperience() {
     for (final interest in interests) {
-      final mapped = switch (interest) {
-        'History' => 'Historical',
-        'Nature' ||
-        'Adventure' ||
-        'Culture' ||
-        'Food' ||
-        'Historical' => interest,
-        _ => null,
-      };
-      if (mapped != null) return mapped;
+      if (interest == 'Religious / Spiritual') return 'Religious/Spiritual';
+      if (interest == 'History') return 'Historical';
+      if (NepalDistrictDirectory.experienceCategories.contains(interest)) {
+        return interest;
+      }
     }
     return null;
   }
@@ -114,7 +112,7 @@ class TravelHabitsModel {
       travelFrequency: _text(values['travelFrequency']),
       travelStyle: _text(values['travelStyle']),
       usualCompanions: _text(values['usualCompanions']),
-      interests: _stringList(values['interests']),
+      interests: _canonicalInterests(values['interests']),
       budget: _optionalText(values['budget']),
       distance: _optionalText(values['distance']),
       season: _optionalText(values['season']),
@@ -129,11 +127,9 @@ class TravelHabitsModel {
       'travelFrequency': travelFrequency,
       'travelStyle': travelStyle,
       'usualCompanions': usualCompanions,
+      'interests': _canonicalInterests(interests),
       'updatedAt': FieldValue.serverTimestamp(),
     };
-    if (interests.isNotEmpty) {
-      data['interests'] = interests;
-    }
     if (_isSet(budget)) {
       data['budget'] = budget;
     }
@@ -166,12 +162,22 @@ class TravelHabitsModel {
     return value;
   }
 
-  static List<String> _stringList(Object? value) {
+  static List<String> _canonicalInterests(Object? value) {
     if (value is! List) return const [];
-    return value
-        .whereType<String>()
-        .map((item) => item.trim())
-        .where((item) => item.isNotEmpty)
-        .toList(growable: false);
+    final selected = <String>{};
+    for (final raw in value.whereType<String>()) {
+      final category = switch (raw.trim().toLowerCase()) {
+        'history' || 'historical' => 'Historical',
+        'religious/spiritual' ||
+        'religious / spiritual' => 'Religious / Spiritual',
+        'nature' => 'Nature',
+        'adventure' => 'Adventure',
+        'culture' || 'cultural' => 'Culture',
+        'food' => 'Food',
+        _ => null,
+      };
+      if (category != null) selected.add(category);
+    }
+    return List.unmodifiable(supportedTravelInterests.where(selected.contains));
   }
 }

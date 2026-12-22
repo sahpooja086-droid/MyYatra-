@@ -16,10 +16,23 @@ import 'package:myyatra/screens/settings/data_use_screen.dart';
 import 'package:myyatra/services/insights_service.dart';
 
 class _InsightsStub implements TravelInsightsService {
-  var response = Completer<TravelInsights>();
+  var response = StreamController<TravelInsights?>.broadcast();
 
   @override
-  Future<TravelInsights> build({bool saveDna = false}) => response.future;
+  Future<TravelInsights> build({bool saveDna = false}) =>
+      Future.error(StateError('Use the stored insights stream in this test.'));
+
+  @override
+  Stream<TravelInsights?> watchSaved() => response.stream;
+
+  @override
+  Future<TravelInsights> recalculate() async => TravelInsightsService.compute(
+    visits: [],
+    journal: [],
+    photos: [],
+    districts: [],
+    places: [],
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -30,6 +43,7 @@ void main() {
     'Gaps uses injected owner data and renders loading and empty states',
     (tester) async {
       final service = _InsightsStub();
+      addTearDown(service.response.close);
       await tester.pumpWidget(
         MaterialApp(
           home: JourneyInsightsScreen(initialIndex: 1, service: service),
@@ -37,7 +51,7 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      service.response.complete(
+      service.response.add(
         TravelInsightsService.compute(
           visits: [],
           journal: [],
@@ -63,19 +77,21 @@ void main() {
     'Gaps displays load errors and retries with the same injected service',
     (tester) async {
       final service = _InsightsStub();
+      addTearDown(() async => service.response.close());
       await tester.pumpWidget(
         MaterialApp(
           home: JourneyInsightsScreen(initialIndex: 1, service: service),
         ),
       );
       await tester.pump();
-      service.response.completeError(StateError('offline'));
+      service.response.addError(StateError('offline'));
       await tester.pumpAndSettle();
       expect(find.textContaining('offline'), findsOneWidget);
-      service.response = Completer<TravelInsights>();
+      service.response.close();
+      service.response = StreamController<TravelInsights?>.broadcast();
       await tester.tap(find.byTooltip('Refresh insights'));
       await tester.pump();
-      service.response.complete(
+      service.response.add(
         TravelInsightsService.compute(
           visits: [],
           journal: [],
@@ -87,6 +103,64 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('0% district coverage'), findsOneWidget);
       expect(find.textContaining('offline'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'DNA chart shows all stored categories and fits a narrow screen',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final service = _InsightsStub();
+      addTearDown(service.response.close);
+      await tester.pumpWidget(
+        MaterialApp(home: JourneyInsightsScreen(service: service)),
+      );
+      service.response.add(
+        TravelInsights(
+          dna: const JourneyDnaModel(traits: [], summary: ''),
+          gapAnalysis: const GapAnalysisModel(
+            visitedDistricts: 0,
+            targetDistricts: 0,
+            unvisitedDistricts: [],
+            missingExperienceTypes: [],
+            coveragePercent: 0,
+          ),
+          recommendations: const [],
+          dnaScores: const {
+            'Nature': 3,
+            'Adventure': 2,
+            'Culture': 1,
+            'Food': 0,
+            'Historical': 4,
+            'Religious/Spiritual': 5,
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final label in [
+        'Nature',
+        'Adventure',
+        'Culture',
+        'Food',
+        'Historical',
+        'Religious / Spiritual',
+      ]) {
+        expect(find.text(label), findsOneWidget);
+      }
+      for (final display in [
+        '3 points',
+        '2 points',
+        '1 point',
+        '0 points',
+        '4 points',
+        '5 points',
+      ]) {
+        expect(find.text(display), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
     },
   );
 
@@ -136,6 +210,103 @@ void main() {
   });
 
   group('Story 2: saved insights survive a Firestore round trip', () {
+    test('refreshNow waits for the insights refresh to finish', () async {
+      final sync = TravelProfileSync.instance;
+      final oldOverride = sync.recalculateOverride;
+      final refresh = Completer<void>();
+      sync.recalculateOverride = () => refresh.future;
+      addTearDown(() => sync.recalculateOverride = oldOverride);
+
+      var completed = false;
+      final operation = sync.refreshNow().then((_) => completed = true);
+      await Future<void>.delayed(Duration.zero);
+      expect(completed, isFalse);
+      refresh.complete();
+      await operation;
+      expect(completed, isTrue);
+    });
+
+    test('empty refreshes cannot replace previously saved positive scores', () {
+      expect(
+        TravelInsights.shouldReplaceScores(
+          const {'Food': 3},
+          const {'Food': 0},
+        ),
+        isFalse,
+      );
+      expect(
+        TravelInsights.shouldReplaceScores(
+          const {'Food': 3},
+          const {'Food': 3, 'Nature': 1},
+        ),
+        isTrue,
+      );
+    });
+
+    test(
+      'the existing six-category scores are the map persisted to Firestore',
+      () {
+        const preferences = TravelHabitsModel(
+          travelFrequency: 'Frequently',
+          travelStyle: 'Nature',
+          usualCompanions: 'Friends',
+          interests: [
+            'Nature',
+            'Adventure',
+            'Culture',
+            'Food',
+            'Historical',
+            'Religious / Spiritual',
+          ],
+        );
+        final calculated = TravelInsightsService.compute(
+          visits: const [],
+          journal: const [],
+          photos: const [],
+          districts: const [],
+          places: const [],
+          preferences: preferences,
+        );
+        expect(calculated.dnaScores, {
+          'Nature': 5,
+          'Adventure': 3,
+          'Culture': 3,
+          'Historical': 3,
+          'Food': 3,
+          'Religious/Spiritual': 3,
+        });
+        expect(calculated.toFirestore()['dnaScores'], calculated.dnaScores);
+      },
+    );
+
+    test('maps each stored DNA category score without changing its value', () {
+      const scores = {
+        'Nature': 3,
+        'Adventure': 2,
+        'Culture': 1,
+        'Food': 0,
+        'Historical': 4,
+        'Religious/Spiritual': 5,
+      };
+      final loaded = TravelInsights.fromMap({'dnaScores': scores});
+      expect(loaded.dnaScores, scores);
+    });
+
+    test('leaves missing score fields absent instead of inventing values', () {
+      final loaded = TravelInsights.fromMap({
+        'dnaScores': {'Nature': 7},
+      });
+      expect(loaded.dnaScores, {'Nature': 7});
+      expect(loaded.dnaScores.containsKey('Food'), isFalse);
+    });
+
+    test('maps legacy History and Spiritual keys to chart categories', () {
+      final loaded = TravelInsights.fromMap({
+        'dnaScores': {'History': 4, 'Spiritual': 2},
+      });
+      expect(loaded.dnaScores, {'Historical': 4, 'Religious/Spiritual': 2});
+    });
+
     test(
       'the DNA, gap, scores, recommendations and timestamp reload intact',
       () {
@@ -203,6 +374,16 @@ void main() {
       expect(insights.dnaScores['Culture'], greaterThanOrEqualTo(3));
       expect(insights.dnaScores['Food'], greaterThanOrEqualTo(3));
       expect(insights.dnaScores['Adventure'], greaterThanOrEqualTo(2));
+      expect(insights.toFirestore()['dnaScores'], insights.dnaScores);
+      expect(insights.dnaScores.keys.toSet(), {
+        'Nature',
+        'Adventure',
+        'Culture',
+        'Historical',
+        'Food',
+        'Religious/Spiritual',
+      });
+      expect(insights.dnaScores['Food'], 3);
     });
   });
 

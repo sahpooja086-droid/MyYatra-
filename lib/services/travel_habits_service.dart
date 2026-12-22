@@ -22,6 +22,9 @@ class FirestoreTravelHabitsService implements TravelHabitsService {
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
 
+  FirebaseFirestore get firestore => _firestore;
+  FirebaseAuth get auth => _auth;
+
   String get _uid {
     final uid = _auth.currentUser?.uid;
     if (uid == null || uid.isEmpty) {
@@ -30,25 +33,61 @@ class FirestoreTravelHabitsService implements TravelHabitsService {
     return uid;
   }
 
-  DocumentReference<Map<String, dynamic>> get _document => _firestore
-      .collection('users')
-      .doc(_uid)
-      .collection('travelHabits')
-      .doc('current');
+  DocumentReference<Map<String, dynamic>> _documentFor(String uid) =>
+      _firestore.doc('users/$uid/travelHabits/current');
+
+  DocumentReference<Map<String, dynamic>> _profileFor(String uid) =>
+      _firestore.doc('users/$uid');
 
   @override
   Future<TravelHabitsModel?> load() {
     return _run(() async {
-      final snapshot = await _document.get();
-      if (!snapshot.exists) return null;
-      return TravelHabitsModel.fromMap(snapshot.data());
+      final uid = _uid;
+      final snapshots = await Future.wait([
+        _documentFor(uid).get(),
+        _profileFor(uid).get(),
+      ]);
+      if (_uid != uid) {
+        throw StateError('The signed-in account changed. Please try again.');
+      }
+      final habits = snapshots[0];
+      final profile = snapshots[1];
+      final data = <String, dynamic>{...?habits.data()};
+      final profileData = profile.data();
+      if (profileData != null && profileData.containsKey('interests')) {
+        data['interests'] = profileData['interests'];
+      }
+      if (!habits.exists && !data.containsKey('interests')) return null;
+      return TravelHabitsModel.fromMap(data);
     });
   }
 
   @override
   Future<void> save(TravelHabitsModel habits) {
     return _run(() async {
-      await _document.set(habits.toFirestore());
+      final uid = _uid;
+      final data = habits.toFirestore();
+      final interests = data['interests'] as List<String>;
+      if (interests.isEmpty) {
+        throw PersonalTravelException(
+          'Choose at least one travel interest to save your preferences.',
+        );
+      }
+      final profile = _profileFor(uid);
+      final document = _documentFor(uid);
+      await _firestore.runTransaction<void>((transaction) async {
+        final profileSnapshot = await transaction.get(profile);
+        if (!profileSnapshot.exists) {
+          throw PersonalTravelException(
+            'Your profile could not be found. Please contact support.',
+          );
+        }
+        if (_uid != uid) {
+          throw StateError('The signed-in account changed. Please try again.');
+        }
+        transaction.update(profile, {'interests': interests});
+        transaction.set(document, data);
+      });
     });
   }
 

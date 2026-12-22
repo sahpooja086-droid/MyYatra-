@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 
 import '../data/data_use_inputs.dart';
 import '../models/district_model.dart';
@@ -32,6 +33,13 @@ class TravelInsights {
 
   /// When this snapshot was last calculated and saved.
   final DateTime? updatedAt;
+
+  static bool shouldReplaceScores(
+    Map<String, int> existing,
+    Map<String, int> calculated,
+  ) =>
+      calculated.values.any((score) => score > 0) ||
+      !existing.values.any((score) => score > 0);
 
   /// The same snapshot read back from Firestore.
   factory TravelInsights.fromMap(Map<String, dynamic>? data) {
@@ -82,11 +90,7 @@ class TravelInsights {
                   : null,
             ),
       ],
-      dnaScores: {
-        if (values['dnaScores'] is Map)
-          for (final entry in (values['dnaScores'] as Map).entries)
-            if (entry.value is int) entry.key.toString(): entry.value as int,
-      },
+      dnaScores: _scoreMap(values['dnaScores']),
       updatedAt: updatedAt,
     );
   }
@@ -119,6 +123,38 @@ class TravelInsights {
     if (value is! List) return const [];
     return value.whereType<String>().toList(growable: false);
   }
+
+  static Map<String, int> _scoreMap(Object? raw) {
+    if (raw is! Map) return const {};
+    final scores = <String, int>{};
+    for (final entry in raw.entries) {
+      if (entry.value is! int) continue;
+      final key = entry.key.toString();
+      final normalized = key.trim().toLowerCase();
+      if (normalized == 'historical' || normalized == 'religious/spiritual') {
+        continue;
+      }
+      scores[_canonicalScoreCategory(key)] = entry.value as int;
+    }
+    for (final entry in raw.entries) {
+      if (entry.value is! int) continue;
+      final key = entry.key.toString();
+      if (key.trim().toLowerCase() == 'historical' ||
+          key.trim().toLowerCase() == 'religious/spiritual') {
+        scores[_canonicalScoreCategory(key)] = entry.value as int;
+      }
+    }
+    return Map.unmodifiable(scores);
+  }
+
+  static String _canonicalScoreCategory(String category) =>
+      switch (category.trim().toLowerCase()) {
+        'history' || 'historical' => 'Historical',
+        'spiritual' ||
+        'religious / spiritual' ||
+        'religious/spiritual' => 'Religious/Spiritual',
+        _ => category,
+      };
 }
 
 /// Builds Journey DNA, gap analysis, and recommendations from private user
@@ -174,6 +210,19 @@ class TravelInsightsService {
     return TravelInsights.fromMap(snapshot.data());
   }
 
+  /// Streams the persisted owner snapshot so the insights view follows
+  /// Firestore updates without substituting a locally computed result.
+  Stream<TravelInsights?> watchSaved() {
+    try {
+      return _snapshotDocument.snapshots().map(
+        (snapshot) =>
+            snapshot.exists ? TravelInsights.fromMap(snapshot.data()) : null,
+      );
+    } on Object catch (error, stackTrace) {
+      return Stream<TravelInsights?>.error(error, stackTrace);
+    }
+  }
+
   /// Rebuilds DNA and gaps from the latest saved user data and persists the
   /// result with a fresh timestamp.
   Future<TravelInsights> recalculate() async {
@@ -189,6 +238,20 @@ class TravelInsightsService {
       dnaScores: insights.dnaScores,
       updatedAt: DateTime.now(),
     );
+    if (!saved.dnaScores.values.any((score) => score > 0)) {
+      final existingSnapshot = await _snapshotDocument.get(
+        const GetOptions(source: Source.server),
+      );
+      if (existingSnapshot.exists) {
+        final existing = TravelInsights.fromMap(existingSnapshot.data());
+        if (!TravelInsights.shouldReplaceScores(
+          existing.dnaScores,
+          saved.dnaScores,
+        )) {
+          return existing;
+        }
+      }
+    }
     await _snapshotDocument.set(saved.toFirestore());
     return saved;
   }
@@ -534,9 +597,13 @@ class TravelProfileSync {
   Future<void>? _running;
   bool _again = false;
   Future<void> _settled = Future<void>.value();
+  FirebaseAuth? _requestedAuth;
+  FirebaseFirestore? _requestedFirestore;
 
   /// Requests a recalculation without blocking the caller.
-  void request() {
+  void request({FirebaseAuth? auth, FirebaseFirestore? firestore}) {
+    _requestedAuth = auth ?? _requestedAuth;
+    _requestedFirestore = firestore ?? _requestedFirestore;
     if (_running != null) {
       _again = true;
       return;
@@ -554,15 +621,62 @@ class TravelProfileSync {
   /// Awaits any running recalculation so a page can show fresh results.
   Future<void> settled() => _running ?? _settled;
 
+  /// Recalculates and propagates failures when the caller needs a confirmed
+  /// refresh before reporting a preference save as complete.
+  Future<TravelInsights?> refreshNow({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+  }) async {
+    while (_running != null) {
+      await _running;
+    }
+    return _recalculate(auth: auth, firestore: firestore);
+  }
+
+  Future<TravelInsights?> _recalculate({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+  }) async {
+    final override = recalculateOverride;
+    if (override != null) {
+      await override();
+      return null;
+    } else if (auth == null && firestore == null) {
+      return TravelInsightsService().recalculate();
+    } else {
+      final activeAuth = auth ?? FirebaseAuth.instance;
+      final activeFirestore =
+          firestore ?? FirebaseFirestore.instanceFor(app: activeAuth.app);
+      return TravelInsightsService(
+        auth: activeAuth,
+        firestore: activeFirestore,
+        personal: PersonalTravelService(
+          auth: activeAuth,
+          firestore: activeFirestore,
+          photoStorage: FirebasePhotoStorage(
+            storage: FirebaseStorage.instanceFor(app: activeAuth.app),
+          ),
+        ),
+      ).recalculate();
+    }
+  }
+
   Future<void> _run() async {
+    final auth = _requestedAuth;
+    final firestore = _requestedFirestore;
+    _requestedAuth = null;
+    _requestedFirestore = null;
     try {
       final override = recalculateOverride;
       if (override != null) {
         await override();
       } else {
-        final active = session;
-        if (active?.currentUser != null) {
-          await TravelInsightsService(auth: active).recalculate();
+        final activeAuth = auth ?? session;
+        if (activeAuth?.currentUser != null) {
+          await TravelInsightsService(
+            auth: activeAuth,
+            firestore: firestore,
+          ).recalculate();
         }
       }
     } catch (_) {

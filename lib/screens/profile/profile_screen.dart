@@ -13,9 +13,12 @@ import '../../models/journey_models.dart';
 import '../../models/visit_model.dart';
 import '../../services/account_deletion_service.dart';
 import '../../services/personal_travel_service.dart';
+import '../../services/travel_habits_service.dart';
+import '../../services/travel_interest_service.dart';
 import '../../services/user_profile_service.dart';
 import '../../theme/app_theme.dart';
 import '../auth/auth_widgets.dart';
+import '../settings/settings_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -952,8 +955,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ),
   );
 
-  void _showSettings() =>
-      _showUnavailable('Settings', 'App preferences are not available yet.');
+  void _showSettings() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(
+          email: widget.auth.currentUser?.email,
+          travelHabits: FirestoreTravelHabitsService(
+            auth: widget.auth,
+            firestore: widget.firestore,
+          ),
+          travelInterests: FirestoreTravelInterestService(
+            auth: widget.auth,
+            firestore: widget.firestore,
+          ),
+        ),
+      ),
+    );
+  }
 
   void _showAbout() => showAboutDialog(
     context: context,

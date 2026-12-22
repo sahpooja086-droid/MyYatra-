@@ -229,6 +229,51 @@ test('concurrent onboarding and District Page saves share one record and retain 
   assert.equal(new Set(history.docs.map((visit) => visit.get('districtId'))).size, 2);
 });
 
+test('owner can atomically update profile interests and supported travel preferences', async () => {
+  const uid = 'traveler';
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users', uid), {
+      uid,
+      fullName: 'Test Traveler',
+      email: 'traveler@example.com',
+      policyAccepted: true,
+      createdAt: Timestamp.now(),
+    });
+  });
+  const owner = testEnvironment.authenticatedContext(uid).firestore();
+  const other = testEnvironment.authenticatedContext('other').firestore();
+  const profile = doc(owner, 'users', uid);
+  const preferences = doc(owner, 'users', uid, 'travelHabits', 'current');
+  const payload = {
+    travelFrequency: 'Frequently',
+    travelStyle: 'Nature',
+    usualCompanions: 'Family',
+    interests: ['Nature', 'Religious / Spiritual'],
+    budget: 'Moderate',
+    budgetMinimumNpr: 1000,
+    budgetMaximumNpr: 12000,
+    distance: 'Medium distance',
+    startingDistrictId: 'kaski',
+    season: 'Autumn',
+    updatedAt: serverTimestamp(),
+  };
+  await assertSucceeds(runTransaction(owner, async (transaction) => {
+    transaction.update(profile, { interests: payload.interests });
+    transaction.set(preferences, payload);
+  }));
+  const savedProfile = await assertSucceeds(getDoc(profile));
+  assert.equal(savedProfile.get('fullName'), 'Test Traveler');
+  assert.deepEqual(savedProfile.get('interests'), payload.interests);
+  assert.deepEqual((await assertSucceeds(getDoc(preferences))).data().interests, payload.interests);
+  await assertFails(getDoc(doc(other, 'users', uid, 'travelHabits', 'current')));
+
+  await assertFails(setDoc(preferences, {
+    ...payload,
+    startingDistrictId: 'not-a-district',
+    updatedAt: serverTimestamp(),
+  }));
+});
+
 test('unauthenticated users can read public districts', async () => {
   await seedDistrict('kaski', districtData('Kaski', 'Gandaki'));
   const context = testEnvironment.unauthenticatedContext();

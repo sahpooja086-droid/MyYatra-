@@ -15,10 +15,12 @@ class LoginScreen extends StatefulWidget {
     this.auth,
     this.notice,
     this.useEmulator = false,
+    this.onRegistrationComplete,
   });
 
   final FirebaseAuth? auth;
   final bool useEmulator;
+  final VoidCallback? onRegistrationComplete;
 
   /// Optional message shown above the form, for example
   /// "You were signed out because you were inactive."
@@ -129,7 +131,10 @@ class _LoginScreenState extends State<LoginScreen> {
     FocusScope.of(context).unfocus();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => RegisterScreen(auth: widget.auth),
+        builder: (_) => RegisterScreen(
+          auth: widget.auth,
+          onRegistrationComplete: widget.onRegistrationComplete,
+        ),
       ),
     );
   }

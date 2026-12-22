@@ -340,8 +340,15 @@ void main() {
       tester,
     ) async {
       final auth = _RecordingAuth();
+      var registrationCompleted = false;
       await tester.pumpWidget(
-        MaterialApp(home: LoginScreen(auth: auth, useEmulator: true)),
+        MaterialApp(
+          home: LoginScreen(
+            auth: auth,
+            useEmulator: true,
+            onRegistrationComplete: () => registrationCompleted = true,
+          ),
+        ),
       );
 
       expect(find.text('Join MyYatra'), findsOneWidget);
@@ -354,6 +361,11 @@ void main() {
         tester.widget<RegisterScreen>(find.byType(RegisterScreen)).auth,
         same(auth),
       );
+      final registerScreen = tester.widget<RegisterScreen>(
+        find.byType(RegisterScreen),
+      );
+      registerScreen.onRegistrationComplete?.call();
+      expect(registrationCompleted, isTrue);
       expect(
         find.text('Every great journey begins with a single step.'),
         findsOneWidget,

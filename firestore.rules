@@ -293,6 +293,18 @@ service cloud.firestore {
       };
     }
 
+    function isCanonicalDistrictId(districtId) {
+      return canonicalDistricts().values().hasAny([
+        {'id': districtId, 'province': 'Koshi'},
+        {'id': districtId, 'province': 'Madhesh'},
+        {'id': districtId, 'province': 'Bagmati'},
+        {'id': districtId, 'province': 'Gandaki'},
+        {'id': districtId, 'province': 'Lumbini'},
+        {'id': districtId, 'province': 'Karnali'},
+        {'id': districtId, 'province': 'Sudurpashchim'}
+      ]);
+    }
+
     // Perform the 77-entry lookup once per authorized write. Keeping identity
     // validation in this single helper avoids repeatedly evaluating the large
     // canonical map against Firestore's rules expression budget.
@@ -661,8 +673,8 @@ service cloud.firestore {
       allow create, update: if isOwner(uid)
         && request.resource.data.keys().hasOnly([
           'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt',
-          'interests', 'budget', 'distance', 'season',
-          'startingDistrictId', 'budgetMinimumNpr', 'budgetMaximumNpr'
+          'interests', 'budget', 'distance', 'season', 'budgetMinimumNpr',
+          'budgetMaximumNpr', 'startingDistrictId'
         ])
         && request.resource.data.keys().hasAll([
           'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt'
@@ -690,8 +702,8 @@ service cloud.firestore {
           || (request.resource.data.interests is list
             && request.resource.data.interests.size() <= 6
             && request.resource.data.interests.hasOnly([
-              'Nature', 'Adventure', 'Culture', 'History', 'Food',
-              'Photography'
+              'Nature', 'Adventure', 'Culture', 'Food', 'Historical',
+              'Religious / Spiritual', 'History', 'Photography'
             ])
             && request.resource.data.interests.toSet().size()
               == request.resource.data.interests.size()))
@@ -707,6 +719,21 @@ service cloud.firestore {
           || request.resource.data.season in [
             'Spring', 'Summer', 'Autumn', 'Winter'
           ])
+        && (!('budgetMinimumNpr' in request.resource.data)
+          || (request.resource.data.budgetMinimumNpr is int
+            && request.resource.data.budgetMinimumNpr >= 0
+            && request.resource.data.budgetMinimumNpr <= 100000000))
+        && (!('budgetMaximumNpr' in request.resource.data)
+          || (request.resource.data.budgetMaximumNpr is int
+            && request.resource.data.budgetMaximumNpr >= 0
+            && request.resource.data.budgetMaximumNpr <= 100000000))
+        && (!('budgetMinimumNpr' in request.resource.data)
+          || !('budgetMaximumNpr' in request.resource.data)
+          || request.resource.data.budgetMinimumNpr
+            <= request.resource.data.budgetMaximumNpr)
+        && (!('startingDistrictId' in request.resource.data)
+          || (request.resource.data.startingDistrictId is string
+            && isCanonicalDistrictId(request.resource.data.startingDistrictId)))
         && request.resource.data.updatedAt is timestamp;
       allow delete: if false;
     }
