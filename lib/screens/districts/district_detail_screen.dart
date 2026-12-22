@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 import '../../models/place_model.dart';
+import '../../widgets/entry_requirements.dart';
 import '../../widgets/less_explored_label.dart';
 import '../../widgets/showcase_widgets.dart';
 import '../auth/auth_widgets.dart';
@@ -292,6 +293,7 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
                       value: details['safetyTips'],
                     ),
                   DistrictCultureDetails(details: details),
+                  EntryRequirements(parent: item.catalogRef),
                 ],
               );
             },
@@ -410,6 +412,7 @@ class _DistrictPlaceCard extends StatelessWidget {
                     style: const TextStyle(color: AppColors.mutedText),
                   ),
                 ],
+                EntryRequirements(parent: place.catalogRef),
               ],
             ),
           ),

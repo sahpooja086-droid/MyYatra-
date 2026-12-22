@@ -10,9 +10,11 @@ class PlaceModel {
     required this.description,
     this.imageUrl,
     this.updatedAt,
+    this.catalogRef,
   });
 
   final String id;
+  final DocumentReference<Map<String, dynamic>>? catalogRef;
   final String name;
   final String category;
   final String districtId;
@@ -31,14 +33,23 @@ class PlaceModel {
   factory PlaceModel.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> document,
   ) {
-    return PlaceModel.fromMap(document.id, document.data());
+    return PlaceModel.fromMap(
+      document.id,
+      document.data(),
+      catalogRef: document.reference,
+    );
   }
 
-  factory PlaceModel.fromMap(String id, Map<String, dynamic>? data) {
+  factory PlaceModel.fromMap(
+    String id,
+    Map<String, dynamic>? data, {
+    DocumentReference<Map<String, dynamic>>? catalogRef,
+  }) {
     final values = data ?? const <String, dynamic>{};
     final rawUpdatedAt = values['updatedAt'];
     return PlaceModel(
       id: id,
+      catalogRef: catalogRef,
       name: values['name'] is String ? values['name'] as String : '',
       category: values['category'] is String
           ? values['category'] as String

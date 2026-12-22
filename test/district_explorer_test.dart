@@ -447,6 +447,60 @@ void main() {
     expect(find.text(lessExploredInfoNote), findsOneWidget);
   });
 
+  for (final size in [const Size(320, 568), const Size(1024, 768)]) {
+    testWidgets('district and place ticket sheets open and return at $size', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final district = NepalDistrictDirectory.byId('kaski')!;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DistrictDetailScreen(
+            district: district,
+            watchDistrict: () => Stream.value(
+              DistrictModel.fromMap(district.id, {'name': district.name}),
+            ),
+            watchPlaces: () => Stream.value([
+              PlaceModel.fromMap('kaski--sarangkot', {
+                'districtId': district.id,
+                'name': 'Sarangkot',
+              }),
+            ]),
+            watchVisited: () => Stream.value(const {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final actions = find.text('Tickets and permits');
+      expect(actions, findsNWidgets(2));
+      for (var i = 0; i < 2; i++) {
+        await tester.ensureVisible(actions.at(i));
+        await tester.tap(actions.at(i));
+        await tester.pumpAndSettle();
+        final sheet = find.byType(BottomSheet);
+        expect(
+          find.descendant(
+            of: sheet,
+            matching: find.text('Information Unavailable'),
+          ),
+          findsNWidgets(2),
+        );
+        if (i == 0) {
+          await tester.tap(find.byTooltip('Close'));
+        } else {
+          await tester.binding.handlePopRoute();
+        }
+        await tester.pumpAndSettle();
+        expect(sheet, findsNothing);
+        expect(find.text('Sarangkot'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
+
   testWidgets('district page stays scrollable on a compact keyboard layout', (
     tester,
   ) async {
