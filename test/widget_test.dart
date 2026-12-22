@@ -67,7 +67,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Administrator sign-in'));
         await tester.pumpAndSettle();
-        expect(find.text('Sign in as administrator'), findsOneWidget);
+        expect(find.text('Sign In as Administrator'), findsOneWidget);
         sessions.add(true);
         await tester.pump();
         await tester.pump();
@@ -121,8 +121,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back.'), findsOneWidget);
-    expect(find.text('Sign in to continue your Nepal story.'), findsOneWidget);
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
+    expect(find.text('Your Nepal story continues here.'), findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(2));
   });
 
@@ -143,7 +143,7 @@ void main() {
 
     authEvents.add(false);
     await tester.pumpAndSettle();
-    expect(find.text('Welcome back.'), findsOneWidget);
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
     await authEvents.close();
   });
 
@@ -167,7 +167,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Log out'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome back.'), findsOneWidget);
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
     expect(find.byKey(const Key('add-place-button')), findsNothing);
   });
 
@@ -344,7 +344,7 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back.'), findsOneWidget);
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
     expect(find.textContaining('inactive'), findsOneWidget);
     expect(find.text('Your Travel Journey'), findsNothing);
     await authEvents.close();
@@ -370,7 +370,7 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back.'), findsOneWidget);
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
     expect(find.text('Manage Districts'), findsNothing);
     expect(find.text('Manage Places'), findsNothing);
     await authEvents.close();
@@ -396,7 +396,7 @@ void main() {
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back.'), findsOneWidget);
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
     expect(find.textContaining('inactive'), findsNothing);
     await authEvents.close();
   });
@@ -427,7 +427,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('protected page'), findsNothing);
-    expect(find.text('Welcome back.'), findsOneWidget);
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
     await authEvents.close();
   });
 
@@ -462,7 +462,7 @@ void main() {
       await tester.pump(const Duration(seconds: 11));
       await tester.pumpAndSettle();
       expect(find.text('form page'), findsNothing);
-      expect(find.text('Welcome back.'), findsOneWidget);
+      expect(find.text('Namaste, Explorer!'), findsOneWidget);
       await authEvents.close();
     },
   );
