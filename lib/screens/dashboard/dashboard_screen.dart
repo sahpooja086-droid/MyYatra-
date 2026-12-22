@@ -13,6 +13,8 @@ import '../../models/district_model.dart';
 import '../../models/journey_dna.dart';
 import '../../models/journey_models.dart';
 import '../../models/place_model.dart';
+import '../../models/user_profile.dart';
+import '../settings/preferences_screen.dart';
 import '../../models/recommendation_filters.dart';
 import '../../services/district_visits_service.dart';
 import '../../services/insights_service.dart';
@@ -612,37 +614,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  List<Widget> _accountActions(String name, {bool drawer = false}) {
+  List<Widget> _drawerActions() {
     void action(VoidCallback callback) {
-      if (drawer) Navigator.of(context).pop();
+      Navigator.of(context).pop();
       callback();
     }
 
     return [
-      if (drawer)
-        ListTile(
-          leading: const Icon(Icons.account_circle_outlined),
-          title: const Text('My Profile'),
-          onTap: () => action(() => setState(() => _tab = 4)),
-        )
-      else
-        Container(
-          margin: const EdgeInsets.symmetric(vertical: AppSpace.gap),
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: AppShape.card,
-            boxShadow: AppShadows.standard,
-          ),
-          child: ListTile(
-            leading: const CircleAvatar(
-              backgroundColor: AppColors.rose,
-              foregroundColor: AppColors.maroon,
-              child: Icon(Icons.person_outline_rounded),
-            ),
-            title: Text(name, style: Theme.of(context).textTheme.titleMedium),
-            subtitle: const Text('My Profile'),
-          ),
-        ),
+      ListTile(
+        leading: const Icon(Icons.account_circle_outlined),
+        title: const Text('My Profile'),
+        onTap: () => action(() => setState(() => _tab = 4)),
+      ),
       ListTile(
         leading: const Icon(Icons.edit_outlined),
         title: const Text('Edit Profile'),
@@ -678,12 +661,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (widget.onRefreshAuthorization case final refresh?)
         ListTile(
           leading: const Icon(Icons.refresh),
-          title: const Text('Refresh authorization'),
+          title: const Text('Refresh Authorization'),
           onTap: () => action(refresh),
         ),
       ListTile(
         leading: const Icon(Icons.logout, color: AppColors.maroon),
-        title: const Text('Sign out'),
+        title: const Text('Sign Out'),
         onTap: () => action(widget.onSignOut),
       ),
     ];
@@ -736,67 +719,84 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  late final _photo = _watchPhoto();
+
+  Stream<String?>? _watchPhoto() {
+    if (widget.watchProfileName == null) return null;
+    final uid = _sessionAuth?.currentUser?.uid;
+    if (uid == null) return null;
+    return _firestore!.doc('users/$uid').snapshots().map((doc) {
+      final data = doc.data();
+      if (data == null || _sessionAuth?.currentUser?.uid != uid) return null;
+      return UserProfile.fromFirestore(uid, data).photoUrl;
+    });
+  }
+
+  int _count(AsyncSnapshot<Set<String>> visits) =>
+      visits.data
+          ?.where((id) => NepalDistrictDirectory.byId(id) != null)
+          .length ??
+      0;
+
   Widget _home(
     String name,
     bool loadingName,
     AsyncSnapshot<Set<String>> visits,
   ) {
-    return ListView(
-      key: const PageStorageKey('dashboard-home'),
-      padding: const EdgeInsets.only(bottom: 8),
-      children: [
-        PaperDashboardHeader(
-          name: name,
-          loading: loadingName,
-          onNotifications: () =>
-              _message('Notifications', 'No notifications to show.'),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PaperJourneyCard(
-                visits: visits,
-                total: NepalDistrictDirectory.districts.length,
-                count:
-                    visits.data
-                        ?.where((id) => NepalDistrictDirectory.byId(id) != null)
-                        .length ??
-                    0,
-                onTap: () => setState(() => _tab = 2),
-              ),
-              if (visits.hasError && widget.watchVisited != null)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: _retryVisits,
-                    child: const Text('Retry'),
+    return PaperPage(
+      child: ListView(
+        key: const PageStorageKey('dashboard-home'),
+        padding: const EdgeInsets.only(bottom: 20),
+        children: [
+          PaperDashboardHeader(
+            name: name,
+            loading: loadingName,
+            onNotifications: () =>
+                _message('Notifications', 'No notifications to show.'),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PaperJourneyCard(
+                  visits: visits,
+                  total: NepalDistrictDirectory.districts.length,
+                  count: _count(visits),
+                  onTap: () => setState(() => _tab = 2),
+                ),
+                if (visits.hasError && widget.watchVisited != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _retryVisits,
+                      child: const Text('Retry'),
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                ListenableBuilder(
+                  listenable: _journeyDna,
+                  builder: (context, child) => PaperTravelStyleCard(
+                    travelerType: _journeyDna.travelerType,
+                    result: _journeyDna.result,
+                    hasError: _journeyDna.hasError,
+                    onTap: () => _openFeature(2),
+                    key: const Key('dashboard-travel-style'),
                   ),
                 ),
-              const SizedBox(height: 16),
-              ListenableBuilder(
-                listenable: _journeyDna,
-                builder: (context, child) => PaperTravelStyleCard(
-                  travelerType: _journeyDna.travelerType,
-                  result: _journeyDna.result,
-                  hasError: _journeyDna.hasError,
-                  onTap: () => _openFeature(2),
-                  key: const Key('dashboard-travel-style'),
+                const SizedBox(height: 16),
+                PaperExploreSection(
+                  onBegin: _beginYatra,
+                  onRecommendations: () => _openFeature(1),
+                  onDistricts: _explore,
+                  onExplorationGaps: () => _openFeature(3),
+                  onSeeAll: _directory,
                 ),
-              ),
-              const SizedBox(height: 16),
-              PaperExploreSection(
-                onBegin: _beginYatra,
-                onRecommendations: () => _openFeature(1),
-                onDistricts: _explore,
-                onExplorationGaps: () => _openFeature(3),
-                onSeeAll: _directory,
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -837,7 +837,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           _explorePlaces();
                         },
                       ),
-                      ..._accountActions(name, drawer: true),
+                      ..._drawerActions(),
                     ],
                   ),
                 ),
@@ -863,49 +863,46 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ? null
                           : (trip) => _personalTravel()!.addTrip(trip),
                     ),
-                    ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        const DashboardSectionHeading(
-                          title: 'Profile & Account',
+                    ListenableBuilder(
+                      listenable: _journeyDna,
+                      builder: (context, child) => StreamBuilder<String?>(
+                        stream: _tab == 4 ? _photo : null,
+                        builder: (context, photo) => TravelPassport(
+                          name: name,
+                          photoUrl:
+                              photo.data ?? _sessionAuth?.currentUser?.photoURL,
+                          travelerType:
+                              _journeyDna.travelerType ??
+                              (_journeyDna.hasError
+                                  ? 'Journey DNA unavailable'
+                                  : _journeyDna.result == null
+                                  ? 'Calculating your Journey DNA\u2026'
+                                  : 'Add visits or preferences to reveal your traveler type.'),
+                          preferencesOnly:
+                              _journeyDna.result?.basis ==
+                              JourneyDnaBasis.preferencesOnly,
+                          progress: visits.hasData
+                              ? '${_count(visits)} / ${NepalDistrictDirectory.districts.length} districts explored'
+                              : visits.connectionState ==
+                                    ConnectionState.waiting
+                              ? 'Loading travel history\u2026'
+                              : 'Travel history unavailable',
+                          onEdit:
+                              widget.onOpenProfile ??
+                              () => _message('Edit Profile'),
+                          onHistory: () => setState(() => _tab = 2),
+                          onSaved: () => _openFeature(5),
+                          onSetup: widget.onVisitedDistrictSetup,
+                          onDna: () => _openFeature(2),
+                          onPreferences: () => _push(
+                            (_) => PreferencesScreen(service: _travelHabits()),
+                          ),
+                          onSettings: () => _push((_) => _settings()),
+                          onPrivacy: () => showPrivacyPolicy(context),
+                          onRefresh: widget.onRefreshAuthorization,
+                          onSignOut: widget.onSignOut,
                         ),
-                        ..._accountActions(name),
-                        ListenableBuilder(
-                          listenable: _journeyDna,
-                          builder: (context, child) {
-                            final type = _journeyDna.travelerType;
-                            final hasResult = _journeyDna.result != null;
-                            final preferencesOnly =
-                                _journeyDna.result?.basis ==
-                                JourneyDnaBasis.preferencesOnly;
-                            final subtitle =
-                                type ??
-                                (_journeyDna.hasError
-                                    ? 'Journey DNA could not load.'
-                                    : hasResult
-                                    ? 'Add visits or preferences to reveal your '
-                                          'traveler type.'
-                                    : 'Calculating your Journey DNA…');
-                            return ListTile(
-                              leading: const Icon(
-                                Icons.biotech_outlined,
-                                color: AppColors.maroon,
-                              ),
-                              title: const Text('Traveler type'),
-                              subtitle: Text(subtitle),
-                              trailing: preferencesOnly
-                                  ? const Text(
-                                      'Preferences only',
-                                      style: TextStyle(
-                                        color: AppColors.maroon,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    )
-                                  : null,
-                            );
-                          },
-                        ),
-                      ],
+                      ),
                     ),
                     const Center(
                       child: ListTile(

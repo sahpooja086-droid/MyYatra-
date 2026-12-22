@@ -11,6 +11,89 @@ import 'package:myyatra/widgets/less_explored_label.dart';
 import 'package:myyatra/widgets/myyatra_logo.dart';
 
 void main() {
+  for (final width in [320.0, 390.0, 800.0]) {
+    testWidgets('Passport actions and initials at width $width', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(Size(width, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final actions = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(width == 320 ? 1.6 : 1)),
+            child: child!,
+          ),
+          home: DashboardScreen(
+            authDisplayName:
+                'NimaVeryLongFirstNameForTesting Long Family Name Sherpa',
+            watchVisited: () => Stream.value(<String>{}),
+            onSignOut: () => actions.add('sign'),
+            onOpenProfile: () => actions.add('edit'),
+            onVisitedDistrictSetup: () => actions.add('setup'),
+            onRefreshAuthorization: () => actions.add('refresh'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> open(String label) async {
+        final target = find.text(label);
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await open('Profile');
+      expect(find.text('NS'), findsOneWidget);
+      expect(find.text('0 / 77 districts explored'), findsOneWidget);
+      for (final label in [
+        'Edit Profile',
+        'Set Up Visited Districts',
+        'Refresh Authorization',
+        'Sign Out',
+      ]) {
+        await open(label);
+      }
+      expect(actions, ['edit', 'setup', 'refresh', 'sign']);
+      await open('Favourites');
+      expect(find.text('Saved Places'), findsOneWidget);
+      await open('Profile');
+      await open('Travel History');
+      expect(find.text('My Journey'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+  testWidgets('Passport opens existing account and preference routes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: DashboardScreen(onSignOut: () {})),
+    );
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    for (final (label, title) in [
+      ('Traveler Type', 'Journey DNA'),
+      ('View Travel Preferences', 'Preferences'),
+      ('Settings', 'Settings'),
+      ('Privacy Policy', 'Privacy Policy & Terms'),
+    ]) {
+      final target = label == 'Traveler Type'
+          ? find.bySemanticsLabel(RegExp('Traveler Type'))
+          : find.text(label);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsWidgets);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('My Travel Passport'), findsOneWidget);
+    }
+  });
+
   testWidgets(
     'Recommendations joins the received ID order and opens districts',
     (tester) async {
@@ -43,6 +126,7 @@ void main() {
       await tester.pumpAndSettle();
       final entry = find.text('For You');
       await tester.ensureVisible(entry);
+      await tester.pumpAndSettle();
       await tester.tap(entry);
       await tester.pumpAndSettle();
       expect(find.text('Recommendations'), findsOneWidget);
@@ -73,7 +157,7 @@ void main() {
         ),
       );
       expect(find.byType(MyYatraLogo), findsOneWidget);
-      expect(find.text('Namaste, Auth Name,'), findsOneWidget);
+      expect(find.text('Namaste, Auth.'), findsOneWidget);
       expect(find.text('Loading travel history…'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       names.add('Nima Sherpa');
@@ -81,7 +165,7 @@ void main() {
         for (final id in ['kaski', 'kaski', 'invalid']) id,
       });
       await tester.pumpAndSettle();
-      expect(find.text('Namaste, Nima Sherpa,'), findsOneWidget);
+      expect(find.text('Namaste, Nima.'), findsOneWidget);
       final goal = NepalDistrictDirectory.districts.length;
       expect(find.text('1 / $goal'), findsOneWidget);
       double? progress() => tester
@@ -108,7 +192,7 @@ void main() {
       expect(progress(), 0);
       names.addError(StateError('private details'));
       await tester.pumpAndSettle();
-      expect(find.text('Namaste, Auth Name,'), findsOneWidget);
+      expect(find.text('Namaste, Auth.'), findsOneWidget);
       expect(find.textContaining('private details'), findsNothing);
     },
   );
@@ -305,9 +389,9 @@ void main() {
       expect(find.text('Saved places are not available yet.'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Your Travel Journey'), findsOneWidget);
-      await tester.ensureVisible(find.text('Districts Visited'));
-      await tester.tap(find.text('Districts Visited'));
+      expect(find.text('Your Nepal Story'), findsOneWidget);
+      await tester.ensureVisible(find.text('Districts explored'));
+      await tester.tap(find.text('Districts explored'));
       await tester.pumpAndSettle();
       expect(
         find.text('Your visited districts will appear here.'),
@@ -453,12 +537,13 @@ void main() {
     final gaps = shortcut('Exploration Gaps');
     expect(begin.width, closeTo(forYou.width, .1));
     expect(map.width, closeTo(gaps.width, .1));
-    expect(begin.height, closeTo(forYou.height, .1));
-    expect(map.height, closeTo(gaps.height, .1));
-    expect(
-      tester.getCenter(find.byIcon(Icons.hiking_outlined)).dx,
-      closeTo(tester.getCenter(find.byIcon(Icons.map_outlined)).dx, .1),
-    );
+    expect(begin.top, equals(forYou.top));
+    expect(begin.right, lessThan(forYou.left));
+    expect(forYou.bottom, lessThan(map.top));
+    expect(map.top, equals(gaps.top));
+    expect(map.right, lessThan(gaps.left));
+    expect(map.height, equals(gaps.height));
+    await tester.ensureVisible(find.text('Exploration Gaps'));
     await tester.tap(find.text('Exploration Gaps'));
     expect(explorationGapsOpened, 1);
     expect(tester.takeException(), isNull);
@@ -525,6 +610,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    for (final item in find.byType(InkWell).evaluate()) {
+      final box = item.renderObject! as RenderBox;
+      expect(box.size.width, greaterThanOrEqualTo(48));
+      expect(box.size.height, greaterThanOrEqualTo(48));
+    }
     final labelCenters = [
       for (final label in [
         'Home',
