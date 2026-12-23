@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/travel_habits_service.dart';
 import '../../services/travel_interest_service.dart';
+import '../../theme/appearance.dart';
 import '../auth/auth_widgets.dart';
 import 'data_use_screen.dart';
 import 'preferences_screen.dart';
@@ -23,19 +24,21 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AuthPalette.cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: AuthPalette.maroon,
-        foregroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         title: const Text('Settings'),
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            const AppearancePicker(),
+            const SizedBox(height: 12),
             if (email != null && email!.isNotEmpty) ...[
               Card(
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.surface,
                 child: ListTile(
                   leading: const Icon(
                     Icons.account_circle_outlined,
@@ -48,11 +51,11 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 12),
             ],
             Card(
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
               child: ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.tune_rounded,
-                  color: AuthPalette.maroon,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 title: const Text('Preferences'),
                 subtitle: const Text(
@@ -77,11 +80,11 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Card(
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
               child: ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.explore_outlined,
-                  color: AuthPalette.maroon,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 title: const Text('Travel interests'),
                 subtitle: const Text(
@@ -106,7 +109,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Card(
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
               child: ListTile(
                 leading: const Icon(
                   Icons.luggage_outlined,
@@ -126,11 +129,11 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Card(
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.surface,
               child: ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.privacy_tip_outlined,
-                  color: AuthPalette.maroon,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 title: const Text('Data use'),
                 subtitle: const Text(
@@ -146,8 +149,8 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            const Card(
-              color: Colors.white,
+            Card(
+              color: Theme.of(context).colorScheme.surface,
               child: ListTile(
                 leading: Icon(Icons.lock_outline, color: AuthPalette.purple),
                 title: Text('Privacy'),

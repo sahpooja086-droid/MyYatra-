@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'theme/app_theme.dart';
+import 'theme/appearance.dart';
 
 import 'data/nepal_district_directory.dart';
 import 'firebase_options.dart';
@@ -98,6 +99,7 @@ Future<void> main() async {
   }
 
   WidgetsFlutterBinding.ensureInitialized();
+  await Appearance.instance.load();
 
   if (kDebugMode &&
       !kIsWeb &&
@@ -407,23 +409,30 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'MyYatra',
-      debugShowCheckedModeBanner: false,
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
-        child: child!,
-      ),
-      theme: AppTheme.light,
-      home: AuthGate(
-        firebaseAuth: firebaseAuth,
-        firebaseStorage: firebaseStorage,
-        districtsStreamFactory: districtsStreamFactory,
-        districtMutationService: districtMutationService,
-        placesStreamFactory: placesStreamFactory,
-        verifiedPlaceMutations: verifiedPlaceMutations,
-        visitedDistrictSetup: visitedDistrictSetup,
-        travelerDistrictCatalog: travelerDistrictCatalog,
+    return ValueListenableBuilder(
+      valueListenable: Appearance.instance,
+      builder: (context, mode, _) => MaterialApp(
+        title: 'MyYatra',
+        debugShowCheckedModeBanner: false,
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: mode == ThemeMode.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          child: child!,
+        ),
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: mode,
+        home: AuthGate(
+          firebaseAuth: firebaseAuth,
+          firebaseStorage: firebaseStorage,
+          districtsStreamFactory: districtsStreamFactory,
+          districtMutationService: districtMutationService,
+          placesStreamFactory: placesStreamFactory,
+          verifiedPlaceMutations: verifiedPlaceMutations,
+          visitedDistrictSetup: visitedDistrictSetup,
+          travelerDistrictCatalog: travelerDistrictCatalog,
+        ),
       ),
     );
   }
@@ -484,7 +493,6 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   // Keep one presentation across the signed-in idle timeout wrapper.
   final _startupKey = GlobalKey();
-  static const Color cream = AppColors.cream;
 
   late final Stream<bool> _signedInChanges;
   StreamSubscription<bool>? _authSubscription;
@@ -787,7 +795,7 @@ class _AuthGateState extends State<AuthGate> {
           );
         }
         return Scaffold(
-          backgroundColor: cream,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           body: LoginScreen(
             auth: widget.firebaseAuth,
             useEmulator: _enableEmulatorDistrictCrud,
@@ -934,7 +942,6 @@ class _AuthorizationMessage extends StatelessWidget {
   });
 
   static const Color maroon = AppColors.maroon;
-  static const Color cream = AppColors.cream;
 
   final String title;
   final String message;
@@ -945,7 +952,7 @@ class _AuthorizationMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: maroon,
         foregroundColor: Colors.white,
@@ -966,13 +973,17 @@ class _AuthorizationMessage extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.admin_panel_settings, color: maroon, size: 52),
+                Icon(
+                  Icons.admin_panel_settings,
+                  color: Theme.of(context).colorScheme.primary,
+                  size: 52,
+                ),
                 const SizedBox(height: 16),
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: maroon,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
                   ),
