@@ -293,6 +293,18 @@ service cloud.firestore {
       };
     }
 
+    function isCanonicalDistrictId(districtId) {
+      return canonicalDistricts().values().hasAny([
+        {'id': districtId, 'province': 'Koshi'},
+        {'id': districtId, 'province': 'Madhesh'},
+        {'id': districtId, 'province': 'Bagmati'},
+        {'id': districtId, 'province': 'Gandaki'},
+        {'id': districtId, 'province': 'Lumbini'},
+        {'id': districtId, 'province': 'Karnali'},
+        {'id': districtId, 'province': 'Sudurpashchim'}
+      ]);
+    }
+
     // Perform the 77-entry lookup once per authorized write. Keeping identity
     // validation in this single helper avoids repeatedly evaluating the large
     // canonical map against Firestore's rules expression budget.
@@ -313,6 +325,19 @@ service cloud.firestore {
 
     function experienceCategories() {
       return ['Nature', 'Adventure', 'Culture', 'Historical', 'Food', 'Religious/Spiritual'];
+    }
+
+    function validGapExperienceCounts(data) {
+      return data is map
+        && data.size() <= 6
+        && data.keys().hasOnly(experienceCategories())
+        && (!('Nature' in data) || (data.Nature is int && data.Nature >= 0))
+        && (!('Adventure' in data) || (data.Adventure is int && data.Adventure >= 0))
+        && (!('Culture' in data) || (data.Culture is int && data.Culture >= 0))
+        && (!('Historical' in data) || (data.Historical is int && data.Historical >= 0))
+        && (!('Food' in data) || (data.Food is int && data.Food >= 0))
+        && (!('Religious/Spiritual' in data)
+          || (data['Religious/Spiritual'] is int && data['Religious/Spiritual'] >= 0));
     }
 
     function validDistrictData(data) {
@@ -626,7 +651,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'traits', 'dnaSummary', 'dnaScores', 'gapVisited', 'gapTarget',
           'gapUnvisited', 'gapMissingTypes', 'gapCoverage', 'recommendations',
-          'updatedAt'
+          'updatedAt', 'gapExperienceCounts', 'gapRecordedVisits',
+          'gapLowVisitThreshold'
         ])
         && request.resource.data.keys().hasAll([
           'traits', 'dnaSummary', 'dnaScores', 'gapVisited', 'gapTarget',
@@ -650,6 +676,14 @@ service cloud.firestore {
         && request.resource.data.gapCoverage is int
         && request.resource.data.gapCoverage >= 0
         && request.resource.data.gapCoverage <= 100
+        && (!('gapExperienceCounts' in request.resource.data)
+          || validGapExperienceCounts(request.resource.data.gapExperienceCounts))
+        && (!('gapRecordedVisits' in request.resource.data)
+          || (request.resource.data.gapRecordedVisits is int
+            && request.resource.data.gapRecordedVisits >= 0))
+        && (!('gapLowVisitThreshold' in request.resource.data)
+          || (request.resource.data.gapLowVisitThreshold is int
+            && request.resource.data.gapLowVisitThreshold >= 0))
         && request.resource.data.recommendations is list
         && request.resource.data.recommendations.size() <= 20
         && request.resource.data.updatedAt is timestamp;
@@ -661,8 +695,8 @@ service cloud.firestore {
       allow create, update: if isOwner(uid)
         && request.resource.data.keys().hasOnly([
           'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt',
-          'interests', 'budget', 'distance', 'season',
-          'startingDistrictId', 'budgetMinimumNpr', 'budgetMaximumNpr'
+          'interests', 'budget', 'distance', 'season', 'budgetMinimumNpr',
+          'budgetMaximumNpr', 'startingDistrictId'
         ])
         && request.resource.data.keys().hasAll([
           'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt'
@@ -690,8 +724,8 @@ service cloud.firestore {
           || (request.resource.data.interests is list
             && request.resource.data.interests.size() <= 6
             && request.resource.data.interests.hasOnly([
-              'Nature', 'Adventure', 'Culture', 'History', 'Food',
-              'Photography'
+              'Nature', 'Adventure', 'Culture', 'Food', 'Historical',
+              'Religious / Spiritual', 'History', 'Photography'
             ])
             && request.resource.data.interests.toSet().size()
               == request.resource.data.interests.size()))
@@ -707,6 +741,21 @@ service cloud.firestore {
           || request.resource.data.season in [
             'Spring', 'Summer', 'Autumn', 'Winter'
           ])
+        && (!('budgetMinimumNpr' in request.resource.data)
+          || (request.resource.data.budgetMinimumNpr is int
+            && request.resource.data.budgetMinimumNpr >= 0
+            && request.resource.data.budgetMinimumNpr <= 100000000))
+        && (!('budgetMaximumNpr' in request.resource.data)
+          || (request.resource.data.budgetMaximumNpr is int
+            && request.resource.data.budgetMaximumNpr >= 0
+            && request.resource.data.budgetMaximumNpr <= 100000000))
+        && (!('budgetMinimumNpr' in request.resource.data)
+          || !('budgetMaximumNpr' in request.resource.data)
+          || request.resource.data.budgetMinimumNpr
+            <= request.resource.data.budgetMaximumNpr)
+        && (!('startingDistrictId' in request.resource.data)
+          || (request.resource.data.startingDistrictId is string
+            && isCanonicalDistrictId(request.resource.data.startingDistrictId)))
         && request.resource.data.updatedAt is timestamp;
       allow delete: if false;
     }

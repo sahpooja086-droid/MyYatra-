@@ -33,12 +33,13 @@ class SavedTravelPreferences {
 
   factory SavedTravelPreferences.fromMap(
     Map<String, dynamic>? data, {
+    List<String>? profileInterests,
     Map<String, dynamic>? profile,
     Iterable<JourneyRecordModel> journeys = const [],
   }) {
     final values = data ?? const <String, dynamic>{};
     final interests = <String>{};
-    for (final raw in [profile?['interests'], values['interests']]) {
+    for (final raw in [profileInterests ?? profile?['interests'], values['interests']]) {
       if (raw is List) interests.addAll(raw.map(_category).whereType<String>());
     }
     final style = _category(values['travelStyle']);
@@ -51,6 +52,12 @@ class SavedTravelPreferences {
         .budget;
     final validOrigin =
         origin != null && NepalDistrictDirectory.byId(origin) != null;
+    final minimum = values['budgetMinimumNpr'] is int
+        ? values['budgetMinimumNpr'] as int
+        : null;
+    final maximum = values['budgetMaximumNpr'] is int
+        ? values['budgetMaximumNpr'] as int
+        : null;
     return SavedTravelPreferences._(
       JourneyDnaPreferences(
         interests: Set.unmodifiable(interests),
@@ -58,7 +65,9 @@ class SavedTravelPreferences {
         completedDistrictIds: Set.unmodifiable(completedDistricts(journeys)),
       ),
       RecommendationFilters(
-        budget: budget,
+        budget: budget.minimumNpr != null || budget.maximumNpr != null
+            ? budget
+            : RecommendationBudget(minimumNpr: minimum, maximumNpr: maximum),
         preferredExperiences: interests.isEmpty
             ? {?style}
             : Set.unmodifiable(interests),
@@ -78,7 +87,6 @@ class SavedTravelPreferences {
                 _ => null,
               }
             : null,
-        // Saved budget bands have no agreed NPR boundaries.
       ),
     );
   }
@@ -166,10 +174,18 @@ Stream<SavedTravelPreferences> resolvePreferences({
 });
 
 class FirestoreSavedTravelPreferences {
-  FirestoreSavedTravelPreferences(this._auth, this._uid);
+  FirestoreSavedTravelPreferences(FirebaseAuth auth, String uid)
+    : _auth = auth,
+      _uid = uid,
+      _document = FirebaseFirestore.instanceFor(app: auth.app)
+          .doc('users/$uid/travelHabits/current'),
+      _profile = FirebaseFirestore.instanceFor(app: auth.app).doc('users/$uid');
 
   final FirebaseAuth _auth;
   final String _uid;
+  final DocumentReference<Map<String, dynamic>> _document;
+  final DocumentReference<Map<String, dynamic>> _profile;
+
   bool get _isOwner => _auth.currentUser?.uid == _uid;
 
   Stream<SavedTravelPreferences> watch() {

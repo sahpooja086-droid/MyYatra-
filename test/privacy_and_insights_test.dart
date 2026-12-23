@@ -8,6 +8,7 @@ import 'package:myyatra/data/data_use_inputs.dart';
 import 'package:myyatra/models/district_model.dart';
 import 'package:myyatra/models/journal_entry_model.dart';
 import 'package:myyatra/models/journey_models.dart';
+import 'package:myyatra/models/place_model.dart';
 import 'package:myyatra/models/review_model.dart';
 import 'package:myyatra/models/travel_habits_model.dart';
 import 'package:myyatra/models/visit_model.dart';
@@ -16,10 +17,27 @@ import 'package:myyatra/screens/settings/data_use_screen.dart';
 import 'package:myyatra/services/insights_service.dart';
 
 class _InsightsStub implements TravelInsightsService {
-  var response = Completer<TravelInsights>();
+  var response = StreamController<TravelInsights?>.broadcast();
+  Object? recalculateError;
 
   @override
-  Future<TravelInsights> build({bool saveDna = false}) => response.future;
+  Future<TravelInsights> build({bool saveDna = false}) =>
+      Future.error(StateError('Use the stored insights stream in this test.'));
+
+  @override
+  Stream<TravelInsights?> watchSaved() => response.stream;
+
+  @override
+  Future<TravelInsights> recalculate() async {
+    if (recalculateError != null) throw recalculateError!;
+    return TravelInsightsService.compute(
+      visits: [],
+      journal: [],
+      photos: [],
+      districts: [],
+      places: [],
+    );
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -30,6 +48,7 @@ void main() {
     'Gaps uses injected owner data and renders loading and empty states',
     (tester) async {
       final service = _InsightsStub();
+      addTearDown(service.response.close);
       await tester.pumpWidget(
         MaterialApp(
           home: JourneyInsightsScreen(initialIndex: 1, service: service),
@@ -37,7 +56,7 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      service.response.complete(
+      service.response.add(
         TravelInsightsService.compute(
           visits: [],
           journal: [],
@@ -63,19 +82,21 @@ void main() {
     'Gaps displays load errors and retries with the same injected service',
     (tester) async {
       final service = _InsightsStub();
+      addTearDown(() async => service.response.close());
       await tester.pumpWidget(
         MaterialApp(
           home: JourneyInsightsScreen(initialIndex: 1, service: service),
         ),
       );
       await tester.pump();
-      service.response.completeError(StateError('offline'));
+      service.response.addError(StateError('offline'));
       await tester.pumpAndSettle();
       expect(find.textContaining('offline'), findsOneWidget);
-      service.response = Completer<TravelInsights>();
+      service.response.close();
+      service.response = StreamController<TravelInsights?>.broadcast();
       await tester.tap(find.byTooltip('Refresh insights'));
       await tester.pump();
-      service.response.complete(
+      service.response.add(
         TravelInsightsService.compute(
           visits: [],
           journal: [],
@@ -87,6 +108,184 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('0% district coverage'), findsOneWidget);
       expect(find.textContaining('offline'), findsNothing);
+    },
+  );
+
+  testWidgets('Gaps recovers from an absent saved snapshot', (tester) async {
+    final service = _InsightsStub();
+    addTearDown(service.response.close);
+    service.recalculateError = StateError('catalog permission denied');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JourneyInsightsScreen(initialIndex: 1, service: service),
+      ),
+    );
+    service.response.add(null);
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('catalog permission denied'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    service.recalculateError = null;
+    await tester.tap(find.byTooltip('Refresh insights'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('0% district coverage'), findsOneWidget);
+  });
+
+  testWidgets('Gaps asks users with no visits to add visited districts', (
+    tester,
+  ) async {
+    final service = _InsightsStub();
+    addTearDown(service.response.close);
+    var openedVisits = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JourneyInsightsScreen(
+          initialIndex: 1,
+          service: service,
+          onAddVisitedDistricts: () => openedVisits = true,
+        ),
+      ),
+    );
+    service.response.add(
+      TravelInsightsService.compute(
+        visits: [],
+        journal: [],
+        photos: [],
+        districts: [],
+        places: [],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Add visited districts first'), findsOneWidget);
+    expect(find.text('Explored vs unexplored experiences'), findsNothing);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -120));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add visited districts'));
+    expect(openedVisits, isTrue);
+  });
+
+  testWidgets('Gaps chart displays actual counts and low-visit categories', (
+    tester,
+  ) async {
+    final service = _InsightsStub();
+    addTearDown(service.response.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JourneyInsightsScreen(initialIndex: 1, service: service),
+      ),
+    );
+    service.response.add(
+      TravelInsightsService.compute(
+        visits: [
+          VisitModel(id: 'n1', districtId: 'kaski', activityTypes: ['Nature']),
+          VisitModel(id: 'n2', districtId: 'kaski', activityTypes: ['Nature']),
+          VisitModel(id: 'f1', districtId: 'kaski', activityTypes: ['Food']),
+        ],
+        journal: [],
+        photos: [],
+        districts: [],
+        places: [],
+        lowExperienceVisitThreshold: 1,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final nature = find.byKey(const ValueKey('gap-experience-Nature'));
+    final food = find.byKey(const ValueKey('gap-experience-Food'));
+    final adventure = find.byKey(const ValueKey('gap-experience-Adventure'));
+    expect(
+      find.descendant(of: nature, matching: find.text('Nature')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: nature, matching: find.text('2 visits')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: food, matching: find.text('Food')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: food, matching: find.text('1 visit')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: adventure, matching: find.text('Adventure')),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Your Experience Gaps'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(
+      find.text('You have not recorded a visit in this experience type yet.'),
+      findsWidgets,
+    );
+    expect(
+      find.text(
+        'Only 1 recorded visit so far; try another to broaden your experience.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'DNA chart shows all stored categories and fits a narrow screen',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final service = _InsightsStub();
+      addTearDown(service.response.close);
+      await tester.pumpWidget(
+        MaterialApp(home: JourneyInsightsScreen(service: service)),
+      );
+      service.response.add(
+        TravelInsights(
+          dna: const JourneyDnaModel(traits: [], summary: ''),
+          gapAnalysis: const GapAnalysisModel(
+            visitedDistricts: 0,
+            targetDistricts: 0,
+            unvisitedDistricts: [],
+            missingExperienceTypes: [],
+            coveragePercent: 0,
+          ),
+          recommendations: const [],
+          dnaScores: const {
+            'Nature': 3,
+            'Adventure': 2,
+            'Culture': 1,
+            'Food': 0,
+            'Historical': 4,
+            'Religious/Spiritual': 5,
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final label in [
+        'Nature',
+        'Adventure',
+        'Culture',
+        'Food',
+        'Historical',
+        'Religious / Spiritual',
+      ]) {
+        expect(find.text(label), findsOneWidget);
+      }
+      for (final display in [
+        '3 points',
+        '2 points',
+        '1 point',
+        '0 points',
+        '4 points',
+        '5 points',
+      ]) {
+        expect(find.text(display), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
     },
   );
 
@@ -136,6 +335,192 @@ void main() {
   });
 
   group('Story 2: saved insights survive a Firestore round trip', () {
+    test('refreshNow waits for the insights refresh to finish', () async {
+      final sync = TravelProfileSync.instance;
+      final oldOverride = sync.recalculateOverride;
+      final refresh = Completer<void>();
+      sync.recalculateOverride = () => refresh.future;
+      addTearDown(() => sync.recalculateOverride = oldOverride);
+
+      var completed = false;
+      final operation = sync.refreshNow().then((_) => completed = true);
+      await Future<void>.delayed(Duration.zero);
+      expect(completed, isFalse);
+      refresh.complete();
+      await operation;
+      expect(completed, isTrue);
+    });
+
+    test('empty refreshes cannot replace previously saved positive scores', () {
+      expect(
+        TravelInsights.shouldReplaceScores(
+          const {'Food': 3},
+          const {'Food': 0},
+        ),
+        isFalse,
+      );
+      expect(
+        TravelInsights.shouldReplaceScores(
+          const {'Food': 3},
+          const {'Food': 3, 'Nature': 1},
+        ),
+        isTrue,
+      );
+    });
+
+    test(
+      'the existing six-category scores are the map persisted to Firestore',
+      () {
+        const preferences = TravelHabitsModel(
+          travelFrequency: 'Frequently',
+          travelStyle: 'Nature',
+          usualCompanions: 'Friends',
+          interests: [
+            'Nature',
+            'Adventure',
+            'Culture',
+            'Food',
+            'Historical',
+            'Religious / Spiritual',
+          ],
+        );
+        final calculated = TravelInsightsService.compute(
+          visits: const [],
+          journal: const [],
+          photos: const [],
+          districts: const [],
+          places: const [],
+          preferences: preferences,
+        );
+        expect(calculated.dnaScores, {
+          'Nature': 5,
+          'Adventure': 3,
+          'Culture': 3,
+          'Historical': 3,
+          'Food': 3,
+          'Religious/Spiritual': 3,
+        });
+        expect(calculated.toFirestore()['dnaScores'], calculated.dnaScores);
+      },
+    );
+
+    test('counts actual unique visits per experience category', () {
+      const places = [
+        PlaceModel(
+          id: 'nature-place',
+          name: 'Nature',
+          category: 'Nature',
+          districtId: 'kaski',
+          description: '',
+        ),
+        PlaceModel(
+          id: 'food-place',
+          name: 'Food',
+          category: 'Food',
+          districtId: 'kaski',
+          description: '',
+        ),
+        PlaceModel(
+          id: 'history-place',
+          name: 'History',
+          category: 'Historical',
+          districtId: 'kaski',
+          description: '',
+        ),
+      ];
+      VisitModel visit(
+        String id,
+        String placeId, {
+        List<String> activities = const [],
+      }) => VisitModel(
+        id: id,
+        districtId: 'kaski',
+        placeId: placeId,
+        activityTypes: activities,
+      );
+
+      final insights = TravelInsightsService.compute(
+        visits: [
+          visit('nature-1', 'nature-place', activities: const ['Adventure']),
+          visit('nature-1', 'nature-place'),
+          visit('nature-2', 'nature-place'),
+          visit('food-1', 'food-place', activities: const ['Culture']),
+          visit('history-1', 'history-place'),
+        ],
+        journal: [],
+        photos: [],
+        districts: [],
+        places: places,
+      );
+
+      expect(insights.gapAnalysis.recordedVisits, 4);
+      expect(insights.gapAnalysis.experienceVisitCounts, {
+        'Nature': 2,
+        'Adventure': 1,
+        'Culture': 1,
+        'Food': 1,
+        'Historical': 1,
+        'Religious/Spiritual': 0,
+      });
+      expect(insights.gapAnalysis.lowVisitThreshold, 2);
+      expect(insights.toFirestore()['gapExperienceCounts'], {
+        'Nature': 2,
+        'Adventure': 1,
+        'Culture': 1,
+        'Food': 1,
+        'Historical': 1,
+        'Religious/Spiritual': 0,
+      });
+    });
+
+    test(
+      'zero visits produce six real zero counts and threshold is configurable',
+      () {
+        final insights = TravelInsightsService.compute(
+          visits: [],
+          journal: [],
+          photos: [],
+          districts: [],
+          places: [],
+          lowExperienceVisitThreshold: 1,
+        );
+        expect(insights.gapAnalysis.recordedVisits, 0);
+        expect(
+          insights.gapAnalysis.experienceVisitCounts!.values,
+          everyElement(0),
+        );
+        expect(insights.gapAnalysis.lowVisitThreshold, 1);
+      },
+    );
+
+    test('maps each stored DNA category score without changing its value', () {
+      const scores = {
+        'Nature': 3,
+        'Adventure': 2,
+        'Culture': 1,
+        'Food': 0,
+        'Historical': 4,
+        'Religious/Spiritual': 5,
+      };
+      final loaded = TravelInsights.fromMap({'dnaScores': scores});
+      expect(loaded.dnaScores, scores);
+    });
+
+    test('leaves missing score fields absent instead of inventing values', () {
+      final loaded = TravelInsights.fromMap({
+        'dnaScores': {'Nature': 7},
+      });
+      expect(loaded.dnaScores, {'Nature': 7});
+      expect(loaded.dnaScores.containsKey('Food'), isFalse);
+    });
+
+    test('maps legacy History and Spiritual keys to chart categories', () {
+      final loaded = TravelInsights.fromMap({
+        'dnaScores': {'History': 4, 'Spiritual': 2},
+      });
+      expect(loaded.dnaScores, {'Historical': 4, 'Religious/Spiritual': 2});
+    });
+
     test(
       'the DNA, gap, scores, recommendations and timestamp reload intact',
       () {
@@ -150,6 +535,9 @@ void main() {
             unvisitedDistricts: ['Chitwan', 'Baglung'],
             missingExperienceTypes: ['Food'],
             coveragePercent: 50,
+            experienceVisitCounts: {'Nature': 2, 'Food': 1},
+            recordedVisits: 3,
+            lowVisitThreshold: 1,
           ),
           recommendations: const [
             RecommendationModel(
@@ -172,6 +560,12 @@ void main() {
         expect(loaded.gapAnalysis.visitedDistricts, 2);
         expect(loaded.gapAnalysis.unvisitedDistricts, ['Chitwan', 'Baglung']);
         expect(loaded.gapAnalysis.missingExperienceTypes, ['Food']);
+        expect(loaded.gapAnalysis.experienceVisitCounts, {
+          'Nature': 2,
+          'Food': 1,
+        });
+        expect(loaded.gapAnalysis.recordedVisits, 3);
+        expect(loaded.gapAnalysis.lowVisitThreshold, 1);
         expect(loaded.recommendations.single.districtId, 'chitwan');
         expect(loaded.updatedAt, DateTime(2026, 12, 14, 19, 30));
       },
@@ -203,6 +597,16 @@ void main() {
       expect(insights.dnaScores['Culture'], greaterThanOrEqualTo(3));
       expect(insights.dnaScores['Food'], greaterThanOrEqualTo(3));
       expect(insights.dnaScores['Adventure'], greaterThanOrEqualTo(2));
+      expect(insights.toFirestore()['dnaScores'], insights.dnaScores);
+      expect(insights.dnaScores.keys.toSet(), {
+        'Nature',
+        'Adventure',
+        'Culture',
+        'Historical',
+        'Food',
+        'Religious/Spiritual',
+      });
+      expect(insights.dnaScores['Food'], 3);
     });
   });
 

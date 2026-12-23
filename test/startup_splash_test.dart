@@ -29,19 +29,19 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(tester.element(splash), same(element));
-    expect(find.text('Your Travel Journey'), findsNothing);
+    expect(find.text('Your Nepal Story'), findsNothing);
     checker.role.complete(false);
     await tester.pump();
     await tester.pump();
     expect(splash, findsNothing);
-    expect(find.text('Your Travel Journey'), findsOneWidget);
+    expect(find.text('Your Nepal Story'), findsOneWidget);
     await tester.pumpAndSettle();
 
     checker.role = Completer<bool>();
     sessions.add(true);
     await tester.pump();
     await tester.pump();
-    expect(find.text('Your Travel Journey'), findsNothing);
+    expect(find.text('Your Nepal Story'), findsNothing);
     expect(splash, findsNothing);
     sessions.add(false);
     await tester.pumpAndSettle();

@@ -41,9 +41,10 @@ Future<void> showPrivacyPolicy(BuildContext context) async {
 }
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key, this.auth});
+  const RegisterScreen({super.key, this.auth, this.onRegistrationComplete});
 
   final FirebaseAuth? auth;
+  final VoidCallback? onRegistrationComplete;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -116,6 +117,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'policyAcceptedAt': FieldValue.serverTimestamp(),
         'createdAt': FieldValue.serverTimestamp(),
       });
+
+      // The callback is kept independent of this route's lifetime because
+      // AuthGate may replace the registration route as soon as Auth changes.
+      widget.onRegistrationComplete?.call();
 
       // AuthGate may already be closing this route after account creation.
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;

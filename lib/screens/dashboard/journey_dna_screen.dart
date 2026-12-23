@@ -17,6 +17,7 @@ class JourneyDnaScreen extends StatefulWidget {
     this.watchVisits,
     this.watchDistricts,
     this.watchPlaces,
+    this.watchStoredScores,
     this.preferences = const JourneyDnaPreferences(),
     this.activityCategories = const [],
   });
@@ -26,6 +27,7 @@ class JourneyDnaScreen extends StatefulWidget {
   final Stream<List<VisitModel>> Function()? watchVisits;
   final Stream<List<DistrictModel>> Function()? watchDistricts;
   final Stream<List<PlaceModel>> Function()? watchPlaces;
+  final Stream<Map<String, int>?> Function()? watchStoredScores;
   final JourneyDnaPreferences preferences;
   final Iterable<String> activityCategories;
 
@@ -44,6 +46,8 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
         preferences: widget.preferences,
         activityCategories: widget.activityCategories,
       );
+  late final Stream<Map<String, int>?>? _storedScores = widget.watchStoredScores
+      ?.call();
 
   @override
   void initState() {
@@ -173,9 +177,184 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
             const SizedBox(height: AppSpace.gap),
           ],
         ],
+        const SizedBox(height: AppSpace.section),
+        _StoredScoreChart(scores: _storedScores),
       ],
     );
   }
+}
+
+class _StoredScoreChart extends StatelessWidget {
+  const _StoredScoreChart({required this.scores});
+
+  final Stream<Map<String, int>?>? scores;
+
+  static const _categories = [
+    ('Nature', 'Nature'),
+    ('Adventure', 'Adventure'),
+    ('Culture', 'Culture'),
+    ('Food', 'Food'),
+    ('Historical', 'Historical'),
+    ('Religious/Spiritual', 'Religious / Spiritual'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final source = scores;
+    if (source == null) {
+      return const _StoredScoreMessage(
+        message: 'Stored category scores are not available.',
+      );
+    }
+    return StreamBuilder<Map<String, int>?>(
+      stream: source,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _StoredScoreMessage(
+            message: 'Stored category scores could not load.',
+            detail: '${snapshot.error}',
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Card(
+            color: AppColors.surface,
+            child: Padding(
+              padding: EdgeInsets.all(AppSpace.gutter),
+              child: Center(
+                child: CircularProgressIndicator(color: AppColors.maroon),
+              ),
+            ),
+          );
+        }
+        final scores = snapshot.data ?? const <String, int>{};
+        final maximum = scores.values.fold<int>(
+          0,
+          (current, value) => value > current ? value : current,
+        );
+        final highestCategories = maximum <= 0
+            ? const <String>[]
+            : [
+                for (final (key, label) in _categories)
+                  if (scores[key] == maximum) label,
+              ];
+        return Card(
+          key: const ValueKey('stored-dna-scores-card'),
+          color: AppColors.surface,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.gutter),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Saved DNA scores', style: authHeadingStyle(fontSize: 20)),
+                const SizedBox(height: 4),
+                const Text(
+                  'Points are saved scores. Bars show each score relative to the highest saved category.',
+                  style: TextStyle(color: AppColors.mutedText, fontSize: 13),
+                ),
+                const SizedBox(height: AppSpace.compact),
+                if (highestCategories.length == 1)
+                  Text('Leading category: ${highestCategories.single}')
+                else if (highestCategories.length > 1)
+                  Text(
+                    'Tied leading categories: ${highestCategories.join(', ')}',
+                  ),
+                if (scores.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: AppSpace.compact),
+                    child: Text('No stored category scores yet.'),
+                  ),
+                const SizedBox(height: AppSpace.gap),
+                for (final (key, label) in _categories)
+                  _StoredScoreBar(
+                    key: ValueKey('stored-dna-score-$key'),
+                    label: label,
+                    score: scores[key],
+                    maximum: maximum,
+                    isLeading:
+                        highestCategories.length == 1 && scores[key] == maximum,
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StoredScoreBar extends StatelessWidget {
+  const _StoredScoreBar({
+    super.key,
+    required this.label,
+    required this.score,
+    required this.maximum,
+    required this.isLeading,
+  });
+
+  final String label;
+  final int? score;
+  final int maximum;
+  final bool isLeading;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = score;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: isLeading ? AppColors.maroon : AppColors.ink,
+                    fontWeight: isLeading ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.compact),
+              Text(
+                value == null
+                    ? 'Not scored'
+                    : '$value ${value == 1 ? 'point' : 'points'}',
+                style: TextStyle(
+                  color: isLeading ? AppColors.maroon : AppColors.mutedText,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          LinearProgressIndicator(
+            value: value == null || maximum <= 0 ? 0 : value / maximum,
+            minHeight: 8,
+            color: isLeading ? AppColors.maroon : AppColors.purple,
+            backgroundColor: AppColors.rose,
+            borderRadius: BorderRadius.circular(6),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StoredScoreMessage extends StatelessWidget {
+  const _StoredScoreMessage({required this.message, this.detail});
+
+  final String message;
+  final String? detail;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    color: AppColors.surface,
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpace.gutter),
+      child: Text(detail == null ? message : '$message\n$detail'),
+    ),
+  );
 }
 
 class _UpdatedLabel extends StatelessWidget {

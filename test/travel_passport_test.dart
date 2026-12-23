@@ -73,6 +73,7 @@ void main() {
       MaterialApp(
         home: DashboardScreen(
           onSignOut: () {},
+          watchStoredDnaScores: () => Stream.value(null),
           watchVisited: () => Stream.value({'kaski'}),
         ),
       ),

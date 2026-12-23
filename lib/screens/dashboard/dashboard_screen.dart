@@ -60,6 +60,7 @@ class DashboardScreen extends StatefulWidget {
     this.watchSavedPreferences,
     this.watchJourneyVisits,
     this.watchJourneyPlaces,
+    this.watchStoredDnaScores,
     this.journeyDnaStore,
     this.journeyDnaPreferences = const JourneyDnaPreferences(),
     this.onRefreshAuthorization,
@@ -82,6 +83,7 @@ class DashboardScreen extends StatefulWidget {
   final Stream<SavedTravelPreferences> Function()? watchSavedPreferences;
   final Stream<List<VisitModel>> Function()? watchJourneyVisits;
   final Stream<List<PlaceModel>> Function()? watchJourneyPlaces;
+  final Stream<Map<String, int>?> Function()? watchStoredDnaScores;
   final JourneyDnaStore? journeyDnaStore;
   final JourneyDnaPreferences journeyDnaPreferences;
   final VoidCallback? onRefreshAuthorization;
@@ -97,6 +99,9 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   final _liveRecommendationProvider = const LiveRecommendationProvider();
+  Map<String, int>? _persistedInsightsScores;
+  Map<String, int>? _latestInsightsScores;
+  bool _persistingInsightsScores = false;
   late final _journeyDna = JourneyDnaService(
     watchVisited: widget.watchVisited == null ? null : _watchJourneyDistrictIds,
     watchVisits: widget.watchJourneyVisits,
@@ -150,11 +155,82 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     TravelProfileSync.instance.session = _sessionAuth;
+    _journeyDna.addListener(_syncPersistedDnaScores);
     _journeyDna.start();
+  }
+
+  void _syncPersistedDnaScores() {
+    final result = _journeyDna.result;
+    if (result == null || result.basis == JourneyDnaBasis.insufficientData) {
+      return;
+    }
+    final scores = Map<String, int>.unmodifiable(result.scores);
+    if (_scoresEqual(_persistedInsightsScores, scores)) {
+      return;
+    }
+    _latestInsightsScores = scores;
+    if (!_persistingInsightsScores) unawaited(_persistLatestDnaScores());
+  }
+
+  bool _scoresEqual(Map<String, int>? left, Map<String, int> right) =>
+      left != null &&
+      left.length == right.length &&
+      right.entries.every((entry) => left[entry.key] == entry.value);
+
+  Future<void> _persistLatestDnaScores() async {
+    if (_persistingInsightsScores) return;
+    _persistingInsightsScores = true;
+    try {
+      while (_latestInsightsScores != null) {
+        final target = _latestInsightsScores!;
+        if (_scoresEqual(_persistedInsightsScores, target)) {
+          _latestInsightsScores = null;
+          return;
+        }
+        try {
+          final auth = _sessionAuth;
+          final owner = auth?.currentUser;
+          if (auth == null || owner == null) {
+            throw StateError('No authenticated owner is available.');
+          }
+          final saved = await TravelProfileSync.instance.refreshNow(auth: auth);
+          if (saved != null && !_scoresEqual(saved.dnaScores, target)) {
+            throw StateError(
+              'Saved insight scores did not match the live Journey DNA scores.',
+            );
+          }
+          _persistedInsightsScores = target;
+          debugPrint(
+            'Journey DNA scores saved to users/${owner.uid}/insights/current: ${target.toString()}',
+          );
+        } catch (error) {
+          final auth = _sessionAuth;
+          final details = error is FirebaseException
+              ? 'Firebase code=${error.code}, message=${error.message}'
+              : error.toString();
+          debugPrint(
+            'Journey DNA score save failed for users/${auth?.currentUser?.uid ?? '<signed-out>'}/insights/current: $details',
+          );
+          if (_scoresEqual(_latestInsightsScores, target)) {
+            _latestInsightsScores = null;
+            return;
+          }
+        }
+        if (_scoresEqual(_latestInsightsScores, target)) {
+          _latestInsightsScores = null;
+        }
+      }
+    } finally {
+      _persistingInsightsScores = false;
+      if (_latestInsightsScores != null) {
+        unawaited(_persistLatestDnaScores());
+      }
+    }
   }
 
   @override
   void dispose() {
+    _journeyDna.removeListener(_syncPersistedDnaScores);
     if (identical(TravelProfileSync.instance.session, _sessionAuth)) {
       TravelProfileSync.instance.session = null;
     }
@@ -368,13 +444,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 2:
         Navigator.of(context).push<void>(
           MaterialPageRoute(
-            builder: (_) => JourneyDnaScreen(service: _journeyDna),
+            builder: (_) => JourneyDnaScreen(
+              service: _journeyDna,
+              watchStoredScores:
+                  widget.watchStoredDnaScores ??
+                  () => TravelInsightsService(
+                    auth: _sessionAuth,
+                    firestore: _firestore,
+                  ).watchSaved().map((insights) => insights?.dnaScores),
+            ),
           ),
         );
       case 3:
         _push(
           (_) => JourneyInsightsScreen(
             initialIndex: 1,
+            onAddVisitedDistricts: () =>
+                _push((_) => VisitsScreen(service: _personalTravel())),
             service: TravelInsightsService(
               personal: _personalTravel(),
               auth: _sessionAuth,
