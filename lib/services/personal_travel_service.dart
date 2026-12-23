@@ -5,11 +5,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
 import '../models/journal_entry_model.dart';
+import '../models/place_model.dart';
 import '../models/journey_record_model.dart';
 import '../models/journey_models.dart';
 import '../models/photo_model.dart';
 import '../models/user_profile_model.dart';
 import '../models/visit_model.dart';
+import 'place_service.dart';
+import 'traveler_district_catalog.dart';
 
 class PersonalTravelException implements Exception {
   const PersonalTravelException(this.message);
@@ -197,8 +200,71 @@ class PersonalTravelService {
     });
   }
 
-  Stream<List<JournalEntryModel>> watchJournalEntries() {
-    return _privateCollection('journalEntries')
+  // Bind open journal routes to their original account across session changes.
+  late final String? _journalOwner = _auth.currentUser?.uid;
+
+  CollectionReference<Map<String, dynamic>> _journalCollection() {
+    if (_uid != _journalOwner) {
+      throw const PersonalTravelException(
+        'Your session changed. Reopen your journal.',
+      );
+    }
+    return _privateCollection('journalEntries');
+  }
+
+  Future<bool> hasJournalVisit(String district) async {
+    _journalCollection();
+    final visits = await _privateCollection('visits')
+        .where('districtId', isEqualTo: district)
+        .limit(1)
+        .get(const GetOptions(source: Source.server));
+    return visits.docs.isNotEmpty;
+  }
+
+  Future<void> markJournalDistrictVisited(String district) {
+    _journalCollection();
+    return TravelerDistrictCatalog(
+      auth: _auth,
+      firestore: _firestore,
+      allowVisitWrites: true,
+    ).markVisited(district);
+  }
+
+  Future<List<PlaceModel>> journalPlaces(String district) =>
+      PlaceService(repository: FirestorePlaceRepository(firestore: _firestore))
+          .getPlacesForDistrict(district)
+          .first;
+
+  void _validateJournal(JournalEntryModel entry) {
+    if (entry.title.trim().isEmpty ||
+        entry.title != entry.title.trim() ||
+        entry.title.length > 120 ||
+        (entry.body.trim().isEmpty && entry.districtId.isEmpty) ||
+        entry.activities.length > 500 ||
+        entry.body.length > 5000 ||
+        entry.entryDate.isAfter(DateTime.now()) ||
+        entry.entryDate.isBefore(DateTime.utc(1900)) ||
+        (entry.districtId.isNotEmpty &&
+            !RegExp(r'^[a-z0-9-]{1,80}$').hasMatch(entry.districtId)) ||
+        (entry.placeId.isNotEmpty &&
+            (entry.districtId.isEmpty ||
+                !entry.placeId.startsWith('${entry.districtId}--') ||
+                entry.placeId.length > 160))) {
+      throw const PersonalTravelException(
+        'Check your journal text, travel date and location.',
+      );
+    }
+  }
+
+  Stream<List<JournalEntryModel>> watchJournalEntries() async* {
+    if (_auth.currentUser == null) {
+      throw const PersonalTravelException('Please sign in again.');
+    }
+    yield* _entries();
+  }
+
+  Stream<List<JournalEntryModel>> _entries() {
+    return _journalCollection()
         .orderBy('entryDate', descending: true)
         .snapshots()
         .map(
@@ -211,21 +277,39 @@ class PersonalTravelService {
 
   Future<void> addJournalEntry(JournalEntryModel entry) {
     return _run(() async {
-      await _privateCollection('journalEntries').add(entry.toFirestore());
+      _validateJournal(entry);
+      await _journalCollection().add(
+        entry.toFirestore()..['createdAt'] = FieldValue.serverTimestamp(),
+      );
     });
   }
 
   Future<void> updateJournalEntry(JournalEntryModel entry) {
     return _run(() async {
-      await _privateCollection('journalEntries')
-          .doc(entry.id)
-          .update(entry.toFirestore());
+      _validateJournal(entry);
+      final ref = _journalRef(entry.id);
+      final changes = entry.toFirestore()..remove('createdAt');
+      if (entry.activities.isEmpty) changes['activities'] = FieldValue.delete();
+      await ref.update(changes);
     });
+  }
+
+  DocumentReference<Map<String, dynamic>> _journalRef(String id) {
+    if (id.isEmpty || id.contains('/')) {
+      throw const PersonalTravelException('Invalid journal entry.');
+    }
+    return _journalCollection().doc(id);
   }
 
   Future<void> deleteJournalEntry(String id) {
     return _run(() async {
-      await _privateCollection('journalEntries').doc(id).delete();
+      final ref = _journalRef(id);
+      await _firestore.runTransaction((tx) async {
+        if (!(await tx.get(ref)).exists) {
+          throw const PersonalTravelException('This entry no longer exists.');
+        }
+        tx.delete(ref);
+      });
     });
   }
 
@@ -360,6 +444,8 @@ class PersonalTravelService {
 
   String _messageFor(FirebaseException error) {
     switch (error.code) {
+      case 'not-found':
+        return 'This record no longer exists.';
       case 'permission-denied':
         return 'This personal record is not available to the current account.';
       case 'unavailable':

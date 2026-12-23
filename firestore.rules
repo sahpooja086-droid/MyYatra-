@@ -113,7 +113,7 @@ service cloud.firestore {
     function validJournalEntry(data) {
       return data.keys().hasOnly([
           'title', 'body', 'placeId', 'districtId', 'entryDate', 'createdAt',
-          'updatedAt'
+          'updatedAt', 'activities'
         ])
         && data.keys().hasAll([
           'title', 'body', 'placeId', 'districtId', 'entryDate', 'createdAt',
@@ -125,11 +125,18 @@ service cloud.firestore {
         && data.title.size() <= 120
         && data.body is string
         && data.body.size() <= 5000
+        && (data.body.trim().size() > 0 || data.districtId != '')
+        && (!('activities' in data) || (data.activities is string && data.activities.size() <= 500))
         && data.placeId is string
         && data.placeId.size() <= 160
         && data.districtId is string
         && data.districtId.size() <= 80
-        && data.entryDate is timestamp
+        && (data.districtId == '' || (data.districtId.matches('[a-z0-9-]+')
+          && isCanonicalDistrictReference(data.districtId)))
+        && (data.placeId == '' || (data.districtId != '' && data.placeId.matches('[a-z0-9-]+')
+          && getAfter(/databases/$(database)/documents/places/$(data.placeId)).data.districtId == data.districtId))
+        && data.entryDate is timestamp && data.entryDate >= timestamp.date(1900,1,1)
+        && data.entryDate <= request.time
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -621,8 +628,12 @@ service cloud.firestore {
 
     match /users/{uid}/journalEntries/{entryId} {
       allow get, list: if isOwner(uid);
-      allow create, update: if isOwner(uid)
-        && validJournalEntry(request.resource.data);
+      allow create: if isOwner(uid) && validJournalEntry(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(uid) && validJournalEntry(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
       allow delete: if isOwner(uid);
     }
 
