@@ -14,7 +14,6 @@ import '../../models/journey_dna.dart';
 import '../../models/journey_models.dart';
 import '../../models/place_model.dart';
 import '../../models/user_profile.dart';
-import '../settings/preferences_screen.dart';
 import '../../models/recommendation_filters.dart';
 import '../../services/district_visits_service.dart';
 import '../../services/insights_service.dart';
@@ -35,6 +34,7 @@ import '../journal/journal_screen.dart';
 import '../photos/photos_screen.dart';
 import '../regional/regional_progress_screen.dart';
 import '../reviews/my_reviews_screen.dart';
+import '../settings/preferences_screen.dart';
 import '../settings/settings_screen.dart';
 import '../../services/travel_interest_service.dart';
 import '../settings/travel_habits_screen.dart';
@@ -43,6 +43,7 @@ import '../visits/visits_screen.dart';
 import 'dashboard_sections.dart';
 import 'journey_dna_screen.dart';
 import 'paper_dashboard.dart';
+import 'travel_passport.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -388,15 +389,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 6:
         _push((_) => VisitsScreen(service: _personalTravel()));
       case 7:
-        _push(
-          (_) => DistrictMapScreen(
-            visitsService: FirestoreDistrictVisitsService(
-              auth: _sessionAuth,
-              firestore: _firestore,
+        if (widget.onExploreDistricts != null) {
+          widget.onExploreDistricts!();
+        } else {
+          _push(
+            (_) => DistrictMapScreen(
+              visitsService: FirestoreDistrictVisitsService(
+                auth: _sessionAuth,
+                firestore: _firestore,
+              ),
+              watchDistricts: widget.watchDistricts,
             ),
-            watchDistricts: widget.watchDistricts,
-          ),
-        );
+          );
+        }
       case 8:
         _push((_) => JournalScreen(service: _personalTravel()));
       case 9:
@@ -614,6 +619,91 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  void _editProfile() {
+    final open = widget.onOpenProfile;
+    if (open != null) {
+      open();
+    } else {
+      _message('Edit Profile');
+    }
+  }
+
+  void _openPreferences() {
+    final habits = _travelHabits();
+    _push(
+      (context) => PreferencesScreen(
+        service: habits,
+        onEdit: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => TravelHabitsScreen(service: habits),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Subscribe only while Profile is visible. The editor saves to Firestore
+  // first, and updates the Auth photo as a secondary copy.
+  late final _passportPhoto = _watchPassportPhoto();
+
+  Stream<String?>? _watchPassportPhoto() {
+    final user = _sessionAuth?.currentUser;
+    if (user == null || widget.watchProfileName == null) return null;
+    final uid = user.uid;
+    return _firestore!.doc('users/$uid').snapshots().map((doc) {
+      if (_sessionAuth?.currentUser?.uid != uid) return null;
+      final data = doc.data();
+      return data == null
+          ? null
+          : UserProfile.fromFirestore(uid, data).photoUrl;
+    });
+  }
+
+  Widget _passport(String name, AsyncSnapshot<Set<String>> visits) {
+    if (_tab != 4) return const SizedBox.shrink();
+    final count = visits.data
+        ?.where((id) => NepalDistrictDirectory.byId(id) != null)
+        .length;
+    return StreamBuilder<String?>(
+      stream: _passportPhoto,
+      builder: (context, photo) => ListenableBuilder(
+        listenable: _journeyDna,
+        builder: (context, _) => TravelPassport(
+          name: name,
+          photoUrl:
+              photo.data ??
+              (widget.watchProfileName == null
+                  ? null
+                  : _sessionAuth?.currentUser?.photoURL),
+          travelerType:
+              _journeyDna.travelerType ??
+              (_journeyDna.hasError
+                  ? 'Journey DNA unavailable'
+                  : _journeyDna.result == null
+                  ? 'Calculating Journey DNA...'
+                  : 'Add visits or preferences to reveal your traveler type.'),
+          preferencesOnly:
+              _journeyDna.result?.basis == JourneyDnaBasis.preferencesOnly,
+          progress: count != null
+              ? '$count / ${NepalDistrictDirectory.districts.length} districts visited'
+              : visits.connectionState == ConnectionState.waiting
+              ? 'Loading districts...'
+              : 'Travel history unavailable',
+          onEdit: _editProfile,
+          onHistory: () => setState(() => _tab = 2),
+          onFavourites: () => _openFeature(5),
+          onTravelerType: () => _openFeature(2),
+          onSetup: widget.onVisitedDistrictSetup,
+          onPreferences: _openPreferences,
+          onSettings: () => _push((_) => _settings()),
+          onPrivacy: () => showPrivacyPolicy(context),
+          onRefresh: widget.onRefreshAuthorization,
+          onSignOut: widget.onSignOut,
+        ),
+      ),
+    );
+  }
+
   List<Widget> _drawerActions() {
     void action(VoidCallback callback) {
       Navigator.of(context).pop();
@@ -629,8 +719,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ListTile(
         leading: const Icon(Icons.edit_outlined),
         title: const Text('Edit Profile'),
-        onTap: () =>
-            action(widget.onOpenProfile ?? () => _message('Edit Profile')),
+        onTap: () => action(_editProfile),
       ),
       ListTile(
         leading: const Icon(Icons.bar_chart),
@@ -661,12 +750,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (widget.onRefreshAuthorization case final refresh?)
         ListTile(
           leading: const Icon(Icons.refresh),
-          title: const Text('Refresh Authorization'),
+          title: const Text('Refresh authorization'),
           onTap: () => action(refresh),
         ),
       ListTile(
         leading: const Icon(Icons.logout, color: AppColors.maroon),
-        title: const Text('Sign Out'),
+        title: const Text('Sign out'),
         onTap: () => action(widget.onSignOut),
       ),
     ];
@@ -719,84 +808,67 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  late final _photo = _watchPhoto();
-
-  Stream<String?>? _watchPhoto() {
-    if (widget.watchProfileName == null) return null;
-    final uid = _sessionAuth?.currentUser?.uid;
-    if (uid == null) return null;
-    return _firestore!.doc('users/$uid').snapshots().map((doc) {
-      final data = doc.data();
-      if (data == null || _sessionAuth?.currentUser?.uid != uid) return null;
-      return UserProfile.fromFirestore(uid, data).photoUrl;
-    });
-  }
-
-  int _count(AsyncSnapshot<Set<String>> visits) =>
-      visits.data
-          ?.where((id) => NepalDistrictDirectory.byId(id) != null)
-          .length ??
-      0;
-
   Widget _home(
     String name,
     bool loadingName,
     AsyncSnapshot<Set<String>> visits,
   ) {
-    return PaperPage(
-      child: ListView(
-        key: const PageStorageKey('dashboard-home'),
-        padding: const EdgeInsets.only(bottom: 20),
-        children: [
-          PaperDashboardHeader(
-            name: name,
-            loading: loadingName,
-            onNotifications: () =>
-                _message('Notifications', 'No notifications to show.'),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                PaperJourneyCard(
-                  visits: visits,
-                  total: NepalDistrictDirectory.districts.length,
-                  count: _count(visits),
-                  onTap: () => setState(() => _tab = 2),
-                ),
-                if (visits.hasError && widget.watchVisited != null)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: _retryVisits,
-                      child: const Text('Retry'),
-                    ),
-                  ),
-                const SizedBox(height: 16),
-                ListenableBuilder(
-                  listenable: _journeyDna,
-                  builder: (context, child) => PaperTravelStyleCard(
-                    travelerType: _journeyDna.travelerType,
-                    result: _journeyDna.result,
-                    hasError: _journeyDna.hasError,
-                    onTap: () => _openFeature(2),
-                    key: const Key('dashboard-travel-style'),
+    return ListView(
+      key: const PageStorageKey('dashboard-home'),
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        PaperDashboardHeader(
+          name: name,
+          loading: loadingName,
+          onNotifications: () =>
+              _message('Notifications', 'No notifications to show.'),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PaperJourneyCard(
+                visits: visits,
+                total: NepalDistrictDirectory.districts.length,
+                count:
+                    visits.data
+                        ?.where((id) => NepalDistrictDirectory.byId(id) != null)
+                        .length ??
+                    0,
+                onTap: () => setState(() => _tab = 2),
+              ),
+              if (visits.hasError && widget.watchVisited != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _retryVisits,
+                    child: const Text('Retry'),
                   ),
                 ),
-                const SizedBox(height: 16),
-                PaperExploreSection(
-                  onBegin: _beginYatra,
-                  onRecommendations: () => _openFeature(1),
-                  onDistricts: _explore,
-                  onExplorationGaps: () => _openFeature(3),
-                  onSeeAll: _directory,
+              const SizedBox(height: 22),
+              ListenableBuilder(
+                listenable: _journeyDna,
+                builder: (context, child) => PaperTravelStyleCard(
+                  travelerType: _journeyDna.travelerType,
+                  result: _journeyDna.result,
+                  hasError: _journeyDna.hasError,
+                  onTap: () => _openFeature(2),
+                  key: const Key('dashboard-travel-style'),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 22),
+              PaperExploreSection(
+                onBegin: _beginYatra,
+                onRecommendations: () => _openFeature(1),
+                onDistricts: _explore,
+                onExplorationGaps: () => _openFeature(3),
+                onSeeAll: _directory,
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -863,47 +935,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ? null
                           : (trip) => _personalTravel()!.addTrip(trip),
                     ),
-                    ListenableBuilder(
-                      listenable: _journeyDna,
-                      builder: (context, child) => StreamBuilder<String?>(
-                        stream: _tab == 4 ? _photo : null,
-                        builder: (context, photo) => TravelPassport(
-                          name: name,
-                          photoUrl:
-                              photo.data ?? _sessionAuth?.currentUser?.photoURL,
-                          travelerType:
-                              _journeyDna.travelerType ??
-                              (_journeyDna.hasError
-                                  ? 'Journey DNA unavailable'
-                                  : _journeyDna.result == null
-                                  ? 'Calculating your Journey DNA\u2026'
-                                  : 'Add visits or preferences to reveal your traveler type.'),
-                          preferencesOnly:
-                              _journeyDna.result?.basis ==
-                              JourneyDnaBasis.preferencesOnly,
-                          progress: visits.hasData
-                              ? '${_count(visits)} / ${NepalDistrictDirectory.districts.length} districts explored'
-                              : visits.connectionState ==
-                                    ConnectionState.waiting
-                              ? 'Loading travel history\u2026'
-                              : 'Travel history unavailable',
-                          onEdit:
-                              widget.onOpenProfile ??
-                              () => _message('Edit Profile'),
-                          onHistory: () => setState(() => _tab = 2),
-                          onSaved: () => _openFeature(5),
-                          onSetup: widget.onVisitedDistrictSetup,
-                          onDna: () => _openFeature(2),
-                          onPreferences: () => _push(
-                            (_) => PreferencesScreen(service: _travelHabits()),
-                          ),
-                          onSettings: () => _push((_) => _settings()),
-                          onPrivacy: () => showPrivacyPolicy(context),
-                          onRefresh: widget.onRefreshAuthorization,
-                          onSignOut: widget.onSignOut,
-                        ),
-                      ),
-                    ),
+                    _passport(name, visits),
                     const Center(
                       child: ListTile(
                         leading: Icon(

@@ -75,7 +75,7 @@ void main() {
       expect(find.text('Namaste, Explorer!'), findsOneWidget);
 
       await _submitLogin(tester, 'traveler@myyatra.test');
-      expect(find.text('Your Travel Journey'), findsOneWidget);
+      expect(find.text('Your Nepal Story'), findsOneWidget);
       expect(find.text('Manage Districts'), findsNothing);
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
@@ -86,7 +86,7 @@ void main() {
       expect(find.text('Manage Districts'), findsNothing);
       await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
-      expect(find.text('Your Travel Journey'), findsOneWidget);
+      expect(find.text('Your Nepal Story'), findsOneWidget);
     },
   );
 

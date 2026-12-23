@@ -140,4 +140,29 @@ void main() {
     expect(find.textContaining('Could not load'), findsOneWidget);
     expect(find.text('Not set'), findsNothing);
   });
+
+  testWidgets('opens the editor and reloads the saved preferences afterward', (
+    tester,
+  ) async {
+    final service = _FakeTravelHabitsService(
+      initial: const TravelHabitsModel(
+        travelFrequency: 'Rarely',
+        travelStyle: 'Nature',
+        usualCompanions: 'Solo',
+        interests: ['Nature'],
+      ),
+    );
+    var edits = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PreferencesScreen(service: service, onEdit: () async => edits++),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit preferences'));
+    await tester.pumpAndSettle();
+    expect(edits, 1);
+    expect(service.loadCalls, 2);
+    expect(find.text('Your Travel Preferences'), findsOneWidget);
+  });
 }

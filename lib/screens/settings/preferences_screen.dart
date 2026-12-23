@@ -11,9 +11,10 @@ const String noPreferencesMessage =
 /// Read-only view of the travel preferences the user saved under
 /// `users/{uid}/travelHabits/current`.
 class PreferencesScreen extends StatefulWidget {
-  const PreferencesScreen({super.key, this.service});
+  const PreferencesScreen({super.key, this.service, this.onEdit});
 
   final TravelHabitsService? service;
+  final Future<void> Function()? onEdit;
 
   @override
   State<PreferencesScreen> createState() => _PreferencesScreenState();
@@ -54,6 +55,13 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
     }
   }
 
+  Future<void> _edit() async {
+    final edit = widget.onEdit;
+    if (edit == null) return;
+    await edit();
+    if (mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppSectionScaffold(
@@ -65,6 +73,12 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
           onPressed: _isLoading ? null : _load,
           icon: const Icon(Icons.refresh_rounded),
         ),
+        if (widget.onEdit != null)
+          IconButton(
+            tooltip: 'Edit preferences',
+            onPressed: _isLoading ? null : _edit,
+            icon: const Icon(Icons.edit_outlined),
+          ),
       ],
     );
   }

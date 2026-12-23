@@ -3,8 +3,6 @@ import 'package:flutter/material.dart';
 import '../../models/journey_dna.dart';
 import '../../widgets/myyatra_logo.dart';
 
-part 'travel_passport.dart';
-
 const dashboardPaper = Color(0xFFFCF7E8);
 const _burgundy = Color(0xFF86263B);
 const _ink = Color(0xFF491522);
@@ -40,7 +38,7 @@ class PaperDashboardHeader extends StatelessWidget {
           top: 0,
           left: 62,
           right: 0,
-          height: 120,
+          height: 149,
           child: ShaderMask(
             blendMode: BlendMode.dstIn,
             shaderCallback: (bounds) => const LinearGradient(
@@ -59,7 +57,7 @@ class PaperDashboardHeader extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          padding: const EdgeInsets.fromLTRB(18, 6, 18, 22),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -67,7 +65,7 @@ class PaperDashboardHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(
-                    width: 54,
+                    width: 86,
                     child: FittedBox(
                       child: MyYatraLogo(size: MyYatraLogoSize.medium),
                     ),
@@ -86,21 +84,21 @@ class PaperDashboardHeader extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 9),
               Text.rich(
                 TextSpan(
                   text: loading ? 'Namaste!' : 'Namaste, ',
                   children: [
                     if (!loading)
                       TextSpan(
-                        text: '${name.split(RegExp(r"\s+")).first}.',
+                        text: '$name.',
                         style: const TextStyle(color: _burgundy),
                       ),
                   ],
                 ),
                 style: const TextStyle(
                   fontFamily: 'Showcase Playfair Display',
-                  fontSize: 26,
+                  fontSize: 30,
                   color: _ink,
                   fontWeight: FontWeight.w700,
                   height: 1.15,
@@ -169,7 +167,7 @@ class PaperJourneyCard extends StatelessWidget {
             child: CustomPaint(painter: _MountainAccent()),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
             child: Row(
               children: [
                 Expanded(
@@ -177,43 +175,44 @@ class PaperJourneyCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const PaperHeading('Your Nepal Story'),
-                      const SizedBox(height: 8),
-                      if (ready)
-                        Wrap(
-                          spacing: 10,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 10,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (ready)
                             Text(
                               '$count / $total',
                               style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w600,
                                 color: _burgundy,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w600,
+                                height: 1.3,
                               ),
                             ),
-                            const Text(
-                              'Districts explored',
-                              style: TextStyle(fontSize: 13, color: _muted),
+                          Text(
+                            ready
+                                ? 'Districts Visited'
+                                : visits.hasError
+                                ? 'Travel history could not load'
+                                : visits.connectionState ==
+                                      ConnectionState.waiting
+                                ? 'Loading travel history…'
+                                : 'Travel history unavailable',
+                            style: const TextStyle(
+                              color: _muted,
+                              fontWeight: FontWeight.w600,
                             ),
-                          ],
-                        )
-                      else
-                        Text(
-                          visits.hasError
-                              ? 'Travel history could not load'
-                              : visits.connectionState ==
-                                    ConnectionState.waiting
-                              ? 'Loading travel history\u2026'
-                              : 'Travel history unavailable',
-                          style: const TextStyle(color: _muted),
-                        ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 if (ready) ...[
-                  const SizedBox(width: 12),
                   SizedBox.square(
-                    dimension: 58,
+                    dimension: 68,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -221,19 +220,19 @@ class PaperJourneyCard extends StatelessWidget {
                           value: progress,
                           color: _burgundy,
                           backgroundColor: const Color(0xFFF0DFD6),
-                          strokeWidth: 4,
+                          strokeWidth: 5,
                           semanticsLabel: 'District exploration progress',
                           semanticsValue: '${(progress * 100).round()}%',
                         ),
                         ExcludeSemantics(
                           child: Center(
                             child: Padding(
-                              padding: const EdgeInsets.all(5),
+                              padding: const EdgeInsets.all(6),
                               child: FittedBox(
                                 child: Text(
                                   '${(progress * 100).round()}%',
                                   style: const TextStyle(
-                                    fontSize: 15,
+                                    fontSize: 17,
                                     color: _burgundy,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -246,7 +245,7 @@ class PaperJourneyCard extends StatelessWidget {
                     ),
                   ),
                 ],
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 const Icon(Icons.chevron_right, color: _burgundy, size: 18),
               ],
             ),
@@ -280,6 +279,22 @@ class PaperTravelStyleCard extends StatelessWidget {
             : result == null
             ? 'Finding your travel style…'
             : 'Discover your travel style');
+    final insight = switch (result?.leadingCategory) {
+      'Nature' => 'Natural landscapes lead your travel style.',
+      'Adventure' => 'Adventure leads your travel style.',
+      'Culture' => 'Cultural experiences lead your travel style.',
+      'Historical' => 'History leads your travel style.',
+      'Food' => 'Food experiences lead your travel style.',
+      'Religious/Spiritual' => 'Spiritual experiences lead your travel style.',
+      _ when result?.basis == JourneyDnaBasis.preferencesOnly =>
+        'Your preferences span several kinds of experiences.',
+      _ when travelerType != null && result != null =>
+        'Your travel style spans several kinds of experiences.',
+      _ when travelerType != null => 'View your saved traveler personality.',
+      _ when hasError => 'Open Journey DNA to try again.',
+      _ when result == null => 'Based on your travel history and preferences.',
+      _ => 'Add visits or preferences to reveal your traveler type.',
+    };
     return _PaperCard(
       color: _burgundy,
       onTap: onTap,
@@ -288,12 +303,12 @@ class PaperTravelStyleCard extends StatelessWidget {
           const Positioned(
             right: 0,
             bottom: 0,
-            width: 110,
-            height: 44,
+            width: 108,
+            height: 48,
             child: CustomPaint(painter: _MountainAccent(route: true)),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -320,8 +335,20 @@ class PaperTravelStyleCard extends StatelessWidget {
                     fontFamily: 'Showcase Playfair Display',
                     color: _card,
                     fontWeight: FontWeight.w700,
-                    fontSize: 22,
+                    fontSize: 24,
                     height: 1.12,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.only(right: 24),
+                  child: Text(
+                    insight,
+                    style: const TextStyle(
+                      color: _card,
+                      fontSize: 13,
+                      shadows: [Shadow(color: _ink, blurRadius: 3)],
+                    ),
                   ),
                 ),
               ],
@@ -357,62 +384,65 @@ class PaperExploreSection extends StatelessWidget {
         Row(
           children: [
             const Expanded(child: PaperHeading('Your Next Adventure')),
-            TextButton(
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                textStyle: const TextStyle(
-                  fontFamily: 'Showcase Poppins',
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-              onPressed: onSeeAll,
-              child: const Text('See All'),
-            ),
+            TextButton(onPressed: onSeeAll, child: const Text('See All')),
           ],
         ),
         const SizedBox(height: 6),
-        _pair(
-          _tile(
-            'Begin a Yatra',
-            Icons.hiking_outlined,
-            _gold,
-            onBegin,
-            primary: true,
-          ),
-          _tile(
-            'For You',
-            Icons.auto_awesome_outlined,
-            _pink,
-            onRecommendations,
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _shortcut(
+                  'Begin a Yatra',
+                  Icons.hiking_outlined,
+                  _gold,
+                  onBegin,
+                  primary: true,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _shortcut(
+                  'For You',
+                  Icons.auto_awesome_outlined,
+                  _pink,
+                  onRecommendations,
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        _pair(
-          _tile('District Map', Icons.map_outlined, _lavender, onDistricts),
-          _tile(
-            'Exploration Gaps',
-            Icons.track_changes,
-            _olive,
-            onExplorationGaps,
+        const SizedBox(height: 14),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _shortcut(
+                  'District Map',
+                  Icons.map_outlined,
+                  _lavender,
+                  onDistricts,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _shortcut(
+                  'Exploration Gaps',
+                  Icons.track_changes,
+                  _olive,
+                  onExplorationGaps,
+                ),
+              ),
+            ],
           ),
         ),
       ],
     );
   }
 
-  Widget _pair(Widget left, Widget right) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: left),
-        const SizedBox(width: 12),
-        Expanded(child: right),
-      ],
-    ),
-  );
-
-  Widget _tile(
+  Widget _shortcut(
     String title,
     IconData icon,
     Color accent,
@@ -422,106 +452,35 @@ class PaperExploreSection extends StatelessWidget {
     color: primary ? const Color(0xFFFFE8B6) : _card,
     onTap: onTap,
     child: Padding(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               CircleAvatar(
-                radius: 17,
+                radius: 22,
                 backgroundColor: accent.withValues(alpha: primary ? .65 : .28),
-                child: Icon(icon, size: 20, color: _burgundy),
+                child: Icon(icon, size: 26, color: _burgundy),
               ),
               const Spacer(),
               const Icon(
                 Icons.arrow_forward_rounded,
-                size: 18,
+                size: 20,
                 color: _burgundy,
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
           Text(
             title,
             style: const TextStyle(
+              color: _ink,
               fontSize: 15,
               fontWeight: FontWeight.w600,
-              color: _ink,
-              height: 1.3,
+              height: 1.35,
             ),
           ),
-        ],
-      ),
-    ),
-  );
-}
-
-class PaperGroup extends StatelessWidget {
-  const PaperGroup({super.key, required this.children});
-  final List<Widget> children;
-  @override
-  Widget build(BuildContext context) => Material(
-    textStyle: DefaultTextStyle.of(context).style,
-    color: _card,
-    clipBehavior: Clip.antiAlias,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-      side: const BorderSide(color: Color(0x20A36F59)),
-    ),
-    child: Column(
-      children: [
-        for (final (index, child) in children.indexed) ...[
-          if (index > 0)
-            const Divider(
-              indent: 62,
-              endIndent: 16,
-              height: 1,
-              color: Color(0x20A36F59),
-            ),
-          child,
-        ],
-      ],
-    ),
-  );
-}
-
-class PaperAction extends StatelessWidget {
-  const PaperAction(
-    this.title,
-    this.icon,
-    this.onTap, {
-    super.key,
-    this.accent = _pink,
-  });
-  final String title;
-  final IconData icon;
-  final Color accent;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: accent.withValues(alpha: .28),
-            child: Icon(icon, size: 20, color: _burgundy),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: _ink,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const Icon(Icons.chevron_right, color: _burgundy, size: 20),
         ],
       ),
     ),
@@ -538,7 +497,7 @@ class PaperHeading extends StatelessWidget {
     title,
     style: const TextStyle(
       fontFamily: 'Showcase Playfair Display',
-      fontSize: 19,
+      fontSize: 20,
       color: _ink,
       fontWeight: FontWeight.w700,
       height: 1.2,
@@ -566,7 +525,11 @@ class _PaperCard extends StatelessWidget {
         boxShadow: [_shadow],
       ),
       child: Material(
-        textStyle: DefaultTextStyle.of(context).style,
+        textStyle: const TextStyle(
+          fontFamily: 'Showcase Poppins',
+          fontSize: 14,
+          color: _ink,
+        ),
         color: color,
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,

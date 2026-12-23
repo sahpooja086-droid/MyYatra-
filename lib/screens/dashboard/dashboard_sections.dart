@@ -767,7 +767,7 @@ class DashboardNavigation extends StatelessWidget {
                       child: InkWell(
                         onTap: () => onSelected(index),
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 68),
+                          constraints: const BoxConstraints(minHeight: 72),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 2,
@@ -779,7 +779,7 @@ class DashboardNavigation extends StatelessWidget {
                               children: [
                                 SizedBox(
                                   width: 48,
-                                  height: 28,
+                                  height: 32,
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
                                       color: selected == index
@@ -789,7 +789,7 @@ class DashboardNavigation extends StatelessWidget {
                                     ),
                                     child: Icon(
                                       selected == index ? item.$3 : item.$2,
-                                      size: 22,
+                                      size: 26,
                                       color: selected == index
                                           ? const Color(0xFF86263B)
                                           : const Color(0xFF624A45),
@@ -804,7 +804,7 @@ class DashboardNavigation extends StatelessWidget {
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontFamily: 'Showcase Poppins',
-                                        fontSize: 11,
+                                        fontSize: 12,
                                         height: 1.1,
                                         color: selected == index
                                             ? const Color(0xFF86263B)
