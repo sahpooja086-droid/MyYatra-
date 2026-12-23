@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/entry_requirement.dart';
-import '../theme/showcase_theme.dart';
 
 typedef EntryLoader = Future<List<Map<String, dynamic>>> Function();
 typedef EntryPlace = ({String name, EntryLoader load});
@@ -37,16 +37,16 @@ class EntryRequirements extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: ShowcaseColors.paperCream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       builder: (_) => _RequirementsSheet(
         load: load ?? () => fetch(parent),
         districtName: districtName,
         loadPlaces: loadPlaces,
       ),
     ),
-    child: const Text(
+    child: Text(
       'Tickets and permits',
-      style: TextStyle(color: ShowcaseColors.burgundy),
+      style: TextStyle(color: Theme.of(context).colorScheme.primary),
     ),
   );
 }
@@ -197,9 +197,36 @@ class _RequirementsSheetState extends State<_RequirementsSheet> {
                     Text(
                       'Last verified ${r.verified.toIso8601String().split("T").first}',
                     ),
+                    TextButton.icon(
+                      icon: const Icon(Icons.open_in_new, size: 16),
+                      label: const Text('Open official source'),
+                      onPressed: () async {
+                        try {
+                          await const MethodChannel('myyatra/entry-source')
+                              .invokeMethod<void>('open', r.source);
+                        } on Exception {
+                          if (!context.mounted) return;
+                          await showDialog<void>(
+                            context: context,
+                            builder: (dialog) => AlertDialog(
+                              title: const Text('Could not open the browser'),
+                              content: SelectableText(r.source),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dialog),
+                                  child: const Text('Close'),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                      },
+                    ),
                     SelectableText(
                       r.source,
-                      style: const TextStyle(color: ShowcaseColors.burgundy),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                     ),
                   ],
                 ],
