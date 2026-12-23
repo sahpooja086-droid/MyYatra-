@@ -4,15 +4,28 @@ import 'package:flutter/material.dart';
 import '../models/entry_requirement.dart';
 import '../theme/showcase_theme.dart';
 
+typedef EntryLoader = Future<List<Map<String, dynamic>>> Function();
+typedef EntryPlace = ({String name, EntryLoader load});
+
 /// Load only on demand, especially in multi-result planner lists.
 class EntryRequirements extends StatelessWidget {
-  const EntryRequirements({super.key, required this.parent, this.load});
+  const EntryRequirements({
+    super.key,
+    required this.parent,
+    this.load,
+    this.districtName,
+    this.loadPlaces,
+  });
   final DocumentReference<Map<String, dynamic>>? parent;
-  final Future<List<Map<String, dynamic>>> Function()? load;
-  Future<List<Map<String, dynamic>>> _fetch() async {
-    if (load != null) return load!();
+  final EntryLoader? load;
+  final String? districtName;
+  final Future<List<EntryPlace>> Function()? loadPlaces;
+
+  static Future<List<Map<String, dynamic>>> fetch(
+    DocumentReference<Map<String, dynamic>>? parent,
+  ) async {
     if (parent == null) return [];
-    final rows = await parent!
+    final rows = await parent
         .collection('entryRequirements')
         .get(const GetOptions(source: Source.server));
     return rows.docs.map((d) => d.data()).toList();
@@ -25,7 +38,11 @@ class EntryRequirements extends StatelessWidget {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: ShowcaseColors.paperCream,
-      builder: (_) => _RequirementsSheet(load: _fetch),
+      builder: (_) => _RequirementsSheet(
+        load: load ?? () => fetch(parent),
+        districtName: districtName,
+        loadPlaces: loadPlaces,
+      ),
     ),
     child: const Text(
       'Tickets and permits',
@@ -35,14 +52,84 @@ class EntryRequirements extends StatelessWidget {
 }
 
 class _RequirementsSheet extends StatefulWidget {
-  const _RequirementsSheet({required this.load});
-  final Future<List<Map<String, dynamic>>> Function() load;
+  const _RequirementsSheet({
+    required this.load,
+    this.districtName,
+    this.loadPlaces,
+  });
+  final EntryLoader load;
+  final String? districtName;
+  final Future<List<EntryPlace>> Function()? loadPlaces;
   @override
   State<_RequirementsSheet> createState() => _RequirementsSheetState();
 }
 
 class _RequirementsSheetState extends State<_RequirementsSheet> {
-  late var _rows = widget.load();
+  // Scope reads to one sheet. Index zero always represents the district.
+  Future<List<EntryPlace>>? _places;
+  bool _showPlaces = false;
+  final _reads = <int, Future<List<Map<String, dynamic>>>>{};
+  int _index = 0;
+  late EntryLoader _load = widget.load;
+
+  Widget _destination(String district) {
+    void request() => setState(() {
+      _showPlaces = true;
+      _places = null;
+    });
+    if (_showPlaces) _places ??= Future.sync(widget.loadPlaces!);
+    return FutureBuilder<List<EntryPlace>>(
+      future: _places,
+      builder: (context, snapshot) {
+        final places = snapshot.data;
+        if (places == null || places.isEmpty) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$district district',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              if (snapshot.error != null || _places == null)
+                TextButton.icon(
+                  onPressed: request,
+                  icon: const Icon(Icons.place_outlined),
+                  label: Text(
+                    snapshot.hasError
+                        ? 'Could not load places. Retry'
+                        : 'Choose a place',
+                  ),
+                )
+              else if (places == null)
+                const LinearProgressIndicator()
+              else
+                const Text('No places listed for this district.'),
+            ],
+          );
+        }
+        return DropdownButton<int>(
+          isExpanded: true,
+          itemHeight: null,
+          value: _index,
+          items: [
+            for (final (i, name) in [
+              '$district district',
+              for (final p in places) p.name,
+            ].indexed)
+              DropdownMenuItem(value: i, child: Text(name)),
+          ],
+          onChanged: (i) {
+            if (i == null || i == _index) return;
+            setState(() {
+              _index = i;
+              _load = i == 0 ? widget.load : places[i - 1].load;
+            });
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     padding: const EdgeInsets.all(22),
@@ -64,13 +151,16 @@ class _RequirementsSheetState extends State<_RequirementsSheet> {
             ),
           ],
         ),
+        if (widget.districtName != null && widget.loadPlaces != null)
+          _destination(widget.districtName!),
         FutureBuilder(
-          future: _rows,
+          key: ValueKey(_index),
+          future: _reads.putIfAbsent(_index, () => Future.sync(_load)),
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return TextButton(
                 onPressed: () => setState(() {
-                  _rows = widget.load();
+                  _reads.remove(_index);
                 }),
                 child: const Text('Could not load requirements. Retry'),
               );

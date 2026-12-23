@@ -15,6 +15,93 @@ void main() {
     'source': 'https://epermit.ntnc.org.np/',
     'verified': Timestamp.now(),
   };
+  testWidgets(
+    'planner switches scope without stale prices or duplicate reads',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(320, 540));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      var districtReads = 0, searches = 0, placeReads = 0;
+      final pending = Completer<List<Map<String, dynamic>>>();
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EntryRequirements(
+              parent: null,
+              districtName: 'Kaski',
+              load: () async {
+                districtReads++;
+                return [];
+              },
+              loadPlaces: () async {
+                if (++searches == 1) throw StateError('Offline');
+                return [
+                  (
+                    name: 'Conservation area',
+                    load: () {
+                      placeReads++;
+                      return pending.future;
+                    },
+                  ),
+                  (name: 'Museum', load: () async => <Map<String, dynamic>>[]),
+                ];
+              },
+            ),
+          ),
+        ),
+      );
+      Future<void> tap(Finder f) async {
+        await t.ensureVisible(f);
+        await t.pumpAndSettle();
+        await t.tap(f);
+        await t.pumpAndSettle();
+      }
+
+      await tap(find.text('Tickets and permits'));
+      expect(searches, 0);
+      expect(find.text('Information Unavailable'), findsNWidgets(2));
+      await tap(find.text('Choose a place'));
+      await tap(find.text('Could not load places. Retry'));
+      final picker = find.byType(DropdownButton<int>);
+      expect(placeReads, 0);
+      await tap(picker);
+      await t.tap(find.text('Conservation area').last);
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      pending.complete([
+        {
+          ...sample,
+          'kind': 'Ticket',
+          'fee': 25,
+          'currency': 'NPR',
+          'validity': 'One day',
+        },
+        {...sample, 'visitor': 'Child', 'status': 'Not Required'},
+      ]);
+      await t.pumpAndSettle();
+      expect(find.textContaining('NPR 25'), findsOneWidget);
+      expect(find.textContaining('Validity: One day'), findsOneWidget);
+      expect(find.textContaining('SAARC'), findsOneWidget);
+      expect(find.textContaining('Child'), findsOneWidget);
+      expect(find.text('Not Required'), findsOneWidget);
+      expect(find.textContaining('Last verified'), findsNWidgets(2));
+      await t.ensureVisible(find.textContaining('For unlisted'));
+      await t.pumpAndSettle();
+      await tap(picker);
+      await tap(find.text('Museum').last);
+      expect(find.textContaining('NPR'), findsNothing);
+      expect(find.text('Information Unavailable'), findsNWidgets(2));
+      await tap(picker);
+      await tap(find.text('Conservation area').last);
+      expect(find.textContaining('NPR 25'), findsOneWidget);
+      await tap(picker);
+      await tap(find.text('Kaski district').last);
+      expect(find.textContaining('NPR'), findsNothing);
+      expect([districtReads, searches, placeReads], [1, 2, 1]);
+      expect(t.takeException(), isNull);
+    },
+  );
+
   test('fees, currencies, visitors, authorities and verification dates are checked', () {
     expect(EntryRequirement.parse(sample)!.price, 'Fee unavailable');
     for (final changes in [
