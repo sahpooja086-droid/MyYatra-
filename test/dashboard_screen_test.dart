@@ -516,12 +516,18 @@ void main() {
     final gaps = shortcut('Exploration Gaps');
     expect(begin.width, closeTo(forYou.width, .1));
     expect(map.width, closeTo(gaps.width, .1));
+    expect(begin.top, equals(forYou.top));
+    expect(begin.right, lessThan(forYou.left));
+    expect(forYou.bottom, lessThan(map.top));
+    expect(map.top, equals(gaps.top));
+    expect(map.right, lessThan(gaps.left));
     expect(begin.height, closeTo(forYou.height, .1));
     expect(map.height, closeTo(gaps.height, .1));
     expect(
       tester.getCenter(find.byIcon(Icons.hiking_outlined)).dx,
       closeTo(tester.getCenter(find.byIcon(Icons.map_outlined)).dx, .1),
     );
+    await tester.ensureVisible(find.text('Exploration Gaps'));
     await tester.tap(find.text('Exploration Gaps'));
     expect(explorationGapsOpened, 1);
     expect(tester.takeException(), isNull);
@@ -588,6 +594,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    for (final item in find.byType(InkWell).evaluate()) {
+      final box = item.renderObject! as RenderBox;
+      expect(box.size.width, greaterThanOrEqualTo(48));
+      expect(box.size.height, greaterThanOrEqualTo(48));
+    }
     final labelCenters = [
       for (final label in [
         'Home',
