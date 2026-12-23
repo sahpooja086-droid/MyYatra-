@@ -1,15 +1,24 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../data/nepal_district_directory.dart';
 import '../../models/user_profile.dart';
+import '../../models/journey_record_model.dart';
+import '../../models/journey_models.dart';
+import '../../models/visit_model.dart';
 import '../../services/account_deletion_service.dart';
+import '../../services/personal_travel_service.dart';
+import '../../services/travel_habits_service.dart';
+import '../../services/travel_interest_service.dart';
 import '../../services/user_profile_service.dart';
 import '../../theme/app_theme.dart';
 import '../auth/auth_widgets.dart';
+import '../settings/settings_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -32,8 +41,8 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  static const _maroon = Color(0xFF8E2442);
-  static const _cream = Color(0xFFFFF8EF);
+  static const _maroon = Color(0xFF86263B);
+  static const _cream = Color(0xFFFCF7E8);
   static const _purple = Color(0xFFA482B7);
 
   late final UserProfileService _profiles = UserProfileService(
@@ -45,14 +54,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
     firestore: widget.firestore,
     storage: widget.storage,
   );
+  late final PersonalTravelService _travel = PersonalTravelService(
+    auth: widget.auth,
+    firestore: widget.firestore,
+    photoStorage: FirebasePhotoStorage(storage: widget.storage),
+  );
 
   UserProfile? _profile;
   Object? _loadError;
   bool _loading = true;
   bool _deleting = false;
   bool _uploadingPhoto = false;
+  bool _savingJourney = false;
   String? _photoUrl;
+  Uint8List? _selectedPhotoBytes;
+  double? _photoUploadProgress;
   late final Stream<int> _visitedCount = _watchVisitedCount();
+  late final Stream<List<VisitModel>> _visits = _watchVisits();
+  late final Stream<List<JourneyRecordModel>> _trips = _travel.watchTrips();
+  late final Stream<List<JourneyRecordModel>> _treks = _travel.watchTreks();
+  late final Stream<JourneyDnaModel?> _journeyDna = _travel.watchJourneyDna();
+
+  Stream<List<VisitModel>> _watchVisits() {
+    final uid = widget.auth.currentUser?.uid;
+    if (uid == null) return Stream<List<VisitModel>>.value(const []);
+    return widget.firestore
+        .collection('users/$uid/visits')
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map(VisitModel.fromFirestore)
+              .toList(growable: false),
+        );
+  }
 
   Stream<int> _watchVisitedCount() {
     final uid = widget.auth.currentUser?.uid;
@@ -84,40 +118,163 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _changePhoto() async {
     if (_uploadingPhoto || _deleting) return;
     try {
-      final image = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 1200,
-        maxHeight: 1200,
-        imageQuality: 88,
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        allowMultiple: false,
+        withData: true,
       );
-      if (image == null || !mounted) return;
+      if (!mounted || result == null || result.files.isEmpty) return;
+      final image = result.files.single;
+      const maxPhotoBytes = 10 * 1024 * 1024;
+      const supportedExtensions = {
+        'jpg',
+        'jpeg',
+        'png',
+        'gif',
+        'webp',
+        'heic',
+        'heif',
+        'bmp',
+      };
+      final extension = (image.extension ?? '').toLowerCase();
+      if (!supportedExtensions.contains(extension)) {
+        throw const _ProfilePhotoException(
+          'Choose a JPG, PNG, GIF, WebP, HEIC, or BMP image.',
+        );
+      }
+      if (image.size <= 0 || image.size > maxPhotoBytes) {
+        throw const _ProfilePhotoException(
+          'Choose an image smaller than 10 MB.',
+        );
+      }
+      final imageBytes = image.bytes;
+      if (imageBytes == null || imageBytes.isEmpty) {
+        throw const _ProfilePhotoException(
+          'The selected image could not be read. Try another image.',
+        );
+      }
+      if (!mounted) return;
+      setState(() {
+        _selectedPhotoBytes = imageBytes;
+        _photoUploadProgress = 0;
+      });
       final user = widget.auth.currentUser;
       if (user == null) throw StateError('Sign in to update your photo.');
       setState(() => _uploadingPhoto = true);
       final reference = widget.storage.ref(
-        'users/${user.uid}/photos/profile-${DateTime.now().millisecondsSinceEpoch}.jpg',
+        'users/${user.uid}/photos/profile-${DateTime.now().millisecondsSinceEpoch}.$extension',
       );
-      await reference.putData(
-        await image.readAsBytes(),
-        SettableMetadata(contentType: 'image/jpeg'),
+      final upload = reference.putData(
+        imageBytes,
+        SettableMetadata(contentType: _imageContentType(image.name)),
       );
+      final subscription = upload.snapshotEvents.listen((snapshot) {
+        if (mounted && snapshot.totalBytes > 0) {
+          setState(
+            () => _photoUploadProgress =
+                snapshot.bytesTransferred / snapshot.totalBytes,
+          );
+        }
+      });
+      try {
+        await upload;
+      } finally {
+        await subscription.cancel();
+      }
       final url = await reference.getDownloadURL();
-      await user.updatePhotoURL(url);
+      await _profiles.updatePhotoUrl(url);
+      try {
+        final oldProfilePhotos = await widget.storage
+            .ref('users/${user.uid}/photos')
+            .listAll();
+        for (final oldPhoto in oldProfilePhotos.items.where(
+          (item) =>
+              item.name.startsWith('profile-') &&
+              item.fullPath != reference.fullPath,
+        )) {
+          await oldPhoto.delete();
+        }
+      } on FirebaseException {
+        // Keep the saved profile photo even if legacy-file cleanup fails.
+      }
+      try {
+        await user.updatePhotoURL(url);
+      } on FirebaseAuthException {
+        // Firestore is the profile photo source of truth; Auth photoURL is a
+        // compatibility mirror and must not invalidate a successful save.
+      }
       if (!mounted) return;
-      setState(() => _photoUrl = url);
+      setState(() {
+        _photoUrl = url;
+        _selectedPhotoBytes = null;
+      });
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Profile photo updated.')));
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not update your photo. Please try again.'),
-        ),
-      );
+      setState(() => _selectedPhotoBytes = null);
+      _photoUploadProgress = null;
+      final message = _profilePhotoErrorMessage(error);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     } finally {
-      if (mounted) setState(() => _uploadingPhoto = false);
+      if (mounted) {
+        setState(() {
+          _uploadingPhoto = false;
+          _photoUploadProgress = null;
+        });
+      }
     }
+  }
+
+  String _imageContentType(String fileName) {
+    switch (fileName.split('.').last.toLowerCase()) {
+      case 'png':
+        return 'image/png';
+      case 'webp':
+        return 'image/webp';
+      case 'gif':
+        return 'image/gif';
+      case 'heic':
+      case 'heif':
+        return 'image/heic';
+      case 'bmp':
+        return 'image/bmp';
+      default:
+        return 'image/jpeg';
+    }
+  }
+
+  String _profilePhotoErrorMessage(Object error) {
+    if (error is _ProfilePhotoException) return error.message;
+    if (error is StateError) return error.message.toString();
+    if (error is! FirebaseException) {
+      return 'Could not update your photo. Please try again.';
+    }
+
+    if (error.plugin == 'firebase_storage') {
+      return switch (error.code) {
+        'unauthorized' => 'Firebase Storage denied this upload for your account. Check the Storage rules.',
+        'unauthenticated' => 'Sign in again before updating your photo.',
+        'bucket-not-found' =>
+          'The configured MyYatra Storage bucket could not be found.',
+        'retry-limit-exceeded' || 'unknown' => 'The photo upload could not reach Firebase Storage. Check your connection and try again.',
+        _ => 'Firebase Storage could not upload this photo. Please try again.',
+      };
+    }
+
+    if (error.plugin == 'cloud_firestore') {
+      return switch (error.code) {
+        'permission-denied' => 'The photo uploaded, but Firestore denied saving its URL to your profile.',
+        'unauthenticated' => 'Sign in again before updating your photo.',
+        'unavailable' || 'deadline-exceeded' => 'The photo uploaded, but Firestore could not save its URL. Check your connection and try again.',
+        _ =>
+          'The photo uploaded, but its URL could not be saved to your profile.',
+      };
+    }
+
+    return 'Could not update your photo. Please try again.';
   }
 
   Future<void> _loadProfile() async {
@@ -130,6 +287,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       setState(() {
         _profile = profile;
+        _photoUrl = profile.photoUrl ?? widget.auth.currentUser?.photoURL;
         _loading = false;
       });
     } catch (error) {
@@ -155,6 +313,178 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final message = result.recommendationPreferencesChanged
         ? 'Profile saved. Journey DNA and recommendations do not have a refresh service connected yet.'
         : 'Profile updated.';
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _createYatra() async {
+    final type = await showModalBottomSheet<JourneyRecordType>(
+      context: context,
+      backgroundColor: const Color(0xFFFCF7E8),
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.luggage_outlined),
+              title: const Text('Plan a trip'),
+              onTap: () => Navigator.pop(context, JourneyRecordType.trip),
+            ),
+            ListTile(
+              leading: const Icon(Icons.landscape_outlined),
+              title: const Text('Plan a trek'),
+              onTap: () => Navigator.pop(context, JourneyRecordType.trek),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (type == null || !mounted) return;
+    final record = await showDialog<JourneyRecordModel>(
+      context: context,
+      builder: (_) => _JourneyRecordForm(type: type),
+    );
+    if (record == null || !mounted) return;
+    await _saveJourney(record, created: true);
+  }
+
+  Future<void> _openJourney(JourneyRecordModel record) async {
+    final action = await showDialog<_JourneyDetailAction>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(record.destination),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(record.type == JourneyRecordType.trip ? 'Trip' : 'Trek'),
+              const SizedBox(height: 8),
+              Text(
+                '${_dateLabel(record.startDate)} – ${_dateLabel(record.endDate)}',
+              ),
+              Text(
+                '${record.durationDays} ${record.durationDays == 1 ? 'day' : 'days'} · ${record.status.name}',
+              ),
+              if (record.description.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(record.description),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, _JourneyDetailAction.close),
+            child: const Text('Close'),
+          ),
+          TextButton.icon(
+            onPressed: _savingJourney
+                ? null
+                : () => Navigator.pop(context, _JourneyDetailAction.delete),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Delete'),
+          ),
+          FilledButton.icon(
+            onPressed: _savingJourney
+                ? null
+                : () => Navigator.pop(context, _JourneyDetailAction.edit),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Edit'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (action == _JourneyDetailAction.edit) {
+      await _editJourney(record);
+    } else if (action == _JourneyDetailAction.delete) {
+      await _confirmDeleteJourney(record);
+    }
+  }
+
+  Future<void> _editJourney(JourneyRecordModel record) async {
+    final updated = await showDialog<JourneyRecordModel>(
+      context: context,
+      builder: (_) => _JourneyRecordForm(type: record.type, initial: record),
+    );
+    if (updated == null || !mounted) return;
+    await _saveJourney(updated);
+  }
+
+  Future<void> _confirmDeleteJourney(JourneyRecordModel record) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this journey?'),
+        content: Text(
+          '“${record.destination}” will be removed from your travel history.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep journey'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade800),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (shouldDelete != true || !mounted) return;
+    setState(() => _savingJourney = true);
+    try {
+      if (record.type == JourneyRecordType.trip) {
+        await _travel.deleteTrip(record.id);
+      } else {
+        await _travel.deleteTrek(record.id);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Journey deleted.')));
+    } catch (error) {
+      _showJourneyError(error);
+    } finally {
+      if (mounted) setState(() => _savingJourney = false);
+    }
+  }
+
+  Future<void> _saveJourney(
+    JourneyRecordModel record, {
+    bool created = false,
+  }) async {
+    setState(() => _savingJourney = true);
+    try {
+      if (record.type == JourneyRecordType.trip) {
+        if (created) {
+          await _travel.addTrip(record);
+        } else {
+          await _travel.updateTrip(record);
+        }
+      } else if (created) {
+        await _travel.addTrek(record);
+      } else {
+        await _travel.updateTrek(record);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(created ? 'Journey saved.' : 'Journey updated.'),
+        ),
+      );
+    } catch (error) {
+      _showJourneyError(error);
+    } finally {
+      if (mounted) setState(() => _savingJourney = false);
+    }
+  }
+
+  void _showJourneyError(Object error) {
+    if (!mounted) return;
+    final message = error is PersonalTravelException
+        ? error.message
+        : 'The journey could not be saved. Please try again.';
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
@@ -314,11 +644,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _cream,
-      appBar: AppBar(
-        title: const Text('Your profile'),
-        backgroundColor: _maroon,
-        foregroundColor: Colors.white,
-      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -347,53 +672,152 @@ class _ProfileScreenState extends State<ProfileScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ProfileHero(
-          profile: profile,
-          photoUrl: _photoUrl,
-          uploading: _uploadingPhoto,
-          onChangePhoto: _changePhoto,
-          onSettings: _showSettings,
+        SizedBox(
+          height: 50,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Image.asset('assets/images/myyatra_logo.png', height: 34),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: IconButton(
+                  tooltip: 'Back',
+                  onPressed: () => Navigator.maybePop(context),
+                  icon: const Icon(Icons.arrow_back, color: _maroon),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  tooltip: 'Settings',
+                  onPressed: _showSettings,
+                  icon: const Icon(Icons.settings_outlined, color: _maroon),
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 20),
-        StreamBuilder<int>(
-          stream: _visitedCount,
-          builder: (context, snapshot) {
-            final count = snapshot.data;
-            final percent = count == null
-                ? null
-                : (count * 100 / NepalDistrictDirectory.districts.length)
-                      .round();
-            return Row(
-              children: [
-                Expanded(
-                  child: _StatCard(
-                    icon: Icons.place_rounded,
-                    title: 'Visited',
-                    value: count?.toString() ?? '—',
-                    accent: _maroon,
+        StreamBuilder<JourneyDnaModel?>(
+          stream: _journeyDna,
+          builder: (context, dnaSnapshot) => _ProfileHero(
+            profile: profile,
+            photoUrl: _photoUrl,
+            photoBytes: _selectedPhotoBytes,
+            travellerLabel: _travellerType(profile, dnaSnapshot.data),
+            uploading: _uploadingPhoto,
+            uploadProgress: _photoUploadProgress,
+            onChangePhoto: _changePhoto,
+          ),
+        ),
+        const SizedBox(height: 14),
+        StreamBuilder<List<JourneyRecordModel>>(
+          stream: _trips,
+          builder: (context, tripsSnapshot) =>
+              StreamBuilder<List<JourneyRecordModel>>(
+                stream: _treks,
+                builder: (context, treksSnapshot) => StreamBuilder<int>(
+                  stream: _visitedCount,
+                  builder: (context, districtsSnapshot) => Row(
+                    children: [
+                      Expanded(
+                        child: _StatCard(
+                          icon: Icons.luggage_outlined,
+                          title: 'Total trips',
+                          value: _statValue(
+                            tripsSnapshot,
+                            (records) => records.length,
+                          ),
+                          accent: _maroon,
+                          background: const Color(0xFFF8E4E8),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _StatCard(
+                          icon: Icons.place_rounded,
+                          title: 'Districts visited',
+                          value: districtsSnapshot.hasError
+                              ? '—'
+                              : districtsSnapshot.hasData
+                              ? districtsSnapshot.data!.toString()
+                              : '…',
+                          accent: _purple,
+                          background: const Color(0xFFFFF0D2),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _StatCard(
+                          icon: Icons.landscape_outlined,
+                          title: 'Total treks',
+                          value: _statValue(
+                            treksSnapshot,
+                            (records) => records.length,
+                          ),
+                          accent: const Color(0xFF788B49),
+                          background: const Color(0xFFE8EDDC),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _StatCard(
-                    icon: Icons.explore_rounded,
-                    title: 'Explored',
-                    value: percent == null ? '—' : '$percent%',
-                    accent: _purple,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: _StatCard(
-                    icon: Icons.emoji_events_rounded,
-                    title: 'Badges',
-                    value: '—',
-                    accent: _maroon,
-                  ),
-                ),
-              ],
-            );
-          },
+              ),
+        ),
+        const SizedBox(height: 16),
+        StreamBuilder<List<JourneyRecordModel>>(
+          stream: _trips,
+          builder: (context, snapshot) => _MonthlyVisitsCard(
+            trips: snapshot.data ?? const [],
+            loading: !snapshot.hasData && !snapshot.hasError,
+            error: snapshot.hasError,
+          ),
+        ),
+        const SizedBox(height: 14),
+        StreamBuilder<List<JourneyRecordModel>>(
+          stream: _trips,
+          builder: (context, tripsSnapshot) =>
+              StreamBuilder<List<JourneyRecordModel>>(
+                stream: _treks,
+                builder: (context, treksSnapshot) =>
+                    StreamBuilder<List<VisitModel>>(
+                      stream: _visits,
+                      builder: (context, visitsSnapshot) => _RecentVisitsCard(
+                        trips: tripsSnapshot.data ?? const [],
+                        treks: treksSnapshot.data ?? const [],
+                        visits: visitsSnapshot.data ?? const [],
+                        onOpenJourney: _openJourney,
+                        loading:
+                            !tripsSnapshot.hasData ||
+                            !treksSnapshot.hasData ||
+                            !visitsSnapshot.hasData,
+                        error:
+                            tripsSnapshot.hasError ||
+                            treksSnapshot.hasError ||
+                            visitsSnapshot.hasError,
+                      ),
+                    ),
+              ),
+        ),
+        const SizedBox(height: 14),
+        _UnavailablePlanButton(
+          onPressed: _deleting || _savingJourney ? null : _createYatra,
+          isLoading: _savingJourney,
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 50,
+          child: OutlinedButton.icon(
+            onPressed: _deleting ? null : _editProfile,
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Edit profile'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _maroon,
+              side: const BorderSide(color: _maroon),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: 24),
         _sectionHeading('Account & Settings'),
@@ -483,9 +907,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        Opacity(
+          opacity: .45,
+          child: Image.asset(
+            'assets/showcase/himalayan-temple.png',
+            height: 118,
+            fit: BoxFit.contain,
+            alignment: Alignment.bottomCenter,
+            semanticLabel:
+                'Himalayan mountains, pine forest and Nepalese temple',
+          ),
+        ),
       ],
     ),
   );
+
+  String _statValue<T>(AsyncSnapshot<T> snapshot, int Function(T value) count) {
+    if (snapshot.hasError) return '—';
+    if (!snapshot.hasData) return '…';
+    return '${count(snapshot.data as T)}';
+  }
 
   Widget _sectionHeading(String title) => Padding(
     padding: const EdgeInsets.only(left: 4, bottom: 10, top: 4),
@@ -513,8 +955,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ),
   );
 
-  void _showSettings() =>
-      _showUnavailable('Settings', 'App preferences are not available yet.');
+  void _showSettings() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(
+          email: widget.auth.currentUser?.email,
+          travelHabits: FirestoreTravelHabitsService(
+            auth: widget.auth,
+            firestore: widget.firestore,
+          ),
+          travelInterests: FirestoreTravelInterestService(
+            auth: widget.auth,
+            firestore: widget.firestore,
+          ),
+        ),
+      ),
+    );
+  }
 
   void _showAbout() => showAboutDialog(
     context: context,
@@ -537,78 +994,86 @@ class _ProfileHero extends StatelessWidget {
   const _ProfileHero({
     required this.profile,
     required this.photoUrl,
+    required this.photoBytes,
+    required this.travellerLabel,
     required this.uploading,
+    required this.uploadProgress,
     required this.onChangePhoto,
-    required this.onSettings,
   });
   final UserProfile profile;
   final String? photoUrl;
+  final Uint8List? photoBytes;
+  final String travellerLabel;
   final bool uploading;
+  final double? uploadProgress;
   final VoidCallback onChangePhoto;
-  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 300,
+    height: 250,
     child: ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
+      borderRadius: BorderRadius.circular(22),
       child: Stack(
         fit: StackFit.expand,
         children: [
           const CustomPaint(painter: _MountainPainter()),
-          Positioned(
-            top: 12,
-            right: 12,
-            child: IconButton.filledTonal(
-              onPressed: onSettings,
-              icon: const Icon(Icons.settings_outlined),
-              tooltip: 'Settings',
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white.withValues(alpha: .86),
-                foregroundColor: const Color(0xFF8E2442),
-              ),
-            ),
-          ),
           Column(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               Stack(
                 alignment: Alignment.bottomRight,
                 children: [
-                  Container(
-                    width: 110,
-                    height: 110,
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                    child: ClipOval(
-                      child: photoUrl == null
-                          ? const _DefaultAvatar()
-                          : Image.network(
-                              photoUrl!,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const _DefaultAvatar(),
-                            ),
+                  GestureDetector(
+                    onTap: uploading ? null : onChangePhoto,
+                    child: Container(
+                      width: 112,
+                      height: 112,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFCF7E8),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: const Color(0xFF86263B),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: ClipOval(
+                        child: photoBytes != null
+                            ? Image.memory(
+                                photoBytes!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const _DefaultAvatar(),
+                              )
+                            : photoUrl == null
+                            ? const _DefaultAvatar()
+                            : Image.network(
+                                photoUrl!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const _DefaultAvatar(),
+                              ),
+                      ),
                     ),
                   ),
                   Material(
                     color: const Color(0xFF8E2442),
-                    shape: const CircleBorder(),
+                    shape: const CircleBorder(
+                      side: BorderSide(color: Color(0xFFFCF7E8), width: 2),
+                    ),
                     child: InkWell(
                       onTap: uploading ? null : onChangePhoto,
                       customBorder: const CircleBorder(),
                       child: Padding(
                         padding: const EdgeInsets.all(8),
                         child: uploading
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
                                   color: Colors.white,
+                                  value: uploadProgress,
                                 ),
                               )
                             : const Icon(
@@ -625,7 +1090,7 @@ class _ProfileHero extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Text(
-                  profile.fullName,
+                  _profileName(profile),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
@@ -638,15 +1103,24 @@ class _ProfileHero extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Padding(
-                padding: const EdgeInsets.only(bottom: 24),
-                child: Text(
-                  profile.email,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF684D5A),
-                    fontSize: 14,
-                  ),
+                padding: const EdgeInsets.only(bottom: 20),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.place_outlined,
+                      size: 16,
+                      color: Color(0xFF86263B),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '$travellerLabel · ${profile.location ?? 'Location not set'}',
+                      style: const TextStyle(
+                        color: Color(0xFF684D5A),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -655,6 +1129,23 @@ class _ProfileHero extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _ProfilePhotoException implements Exception {
+  const _ProfilePhotoException(this.message);
+  final String message;
+}
+
+String _profileName(UserProfile profile) => profile.fullName.trim().isNotEmpty
+    ? profile.fullName.trim()
+    : 'Name not set';
+
+String _travellerType(UserProfile profile, JourneyDnaModel? dna) {
+  final savedType = profile.travellerType?.trim();
+  if (savedType != null && savedType.isNotEmpty) return savedType;
+  final dnaType = dna?.summary.trim();
+  if (dnaType != null && dnaType.isNotEmpty) return dnaType;
+  return 'Yatri';
 }
 
 class _DefaultAvatar extends StatelessWidget {
@@ -673,42 +1164,54 @@ class _MountainPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFF3D5DE), Color(0xFFFFF8EF), Color(0xFFE9DDF0)],
-        ).createShader(rect),
-    );
+    canvas.drawRect(rect, Paint()..color = const Color(0xFFFCF7E8));
     final back = Path()
-      ..moveTo(0, size.height * .58)
-      ..lineTo(size.width * .22, size.height * .18)
-      ..lineTo(size.width * .39, size.height * .53)
-      ..lineTo(size.width * .58, size.height * .25)
-      ..lineTo(size.width * .82, size.height * .58)
-      ..lineTo(size.width, size.height * .34)
+      ..moveTo(0, size.height * .62)
+      ..lineTo(size.width * .22, size.height * .22)
+      ..lineTo(size.width * .39, size.height * .54)
+      ..lineTo(size.width * .59, size.height * .25)
+      ..lineTo(size.width * .82, size.height * .60)
+      ..lineTo(size.width, size.height * .36)
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
     canvas.drawPath(
       back,
-      Paint()..color = const Color(0xFFA482B7).withValues(alpha: .28),
+      Paint()..color = const Color(0xFFAB8BB9).withValues(alpha: .18),
     );
     final front = Path()
-      ..moveTo(0, size.height * .72)
-      ..lineTo(size.width * .27, size.height * .39)
+      ..moveTo(0, size.height * .73)
+      ..lineTo(size.width * .27, size.height * .42)
       ..lineTo(size.width * .49, size.height * .72)
-      ..lineTo(size.width * .72, size.height * .42)
-      ..lineTo(size.width, size.height * .75)
+      ..lineTo(size.width * .72, size.height * .44)
+      ..lineTo(size.width, size.height * .76)
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
     canvas.drawPath(
       front,
-      Paint()..color = const Color(0xFF8E2442).withValues(alpha: .16),
+      Paint()..color = const Color(0xFFF4B4BF).withValues(alpha: .22),
     );
+    for (final x in [0.06, 0.12, 0.88, 0.94]) {
+      final center = Offset(size.width * x, size.height * .77);
+      final tree = Path()
+        ..moveTo(center.dx, center.dy - size.height * .12)
+        ..lineTo(center.dx - size.width * .025, center.dy + size.height * .02)
+        ..lineTo(center.dx + size.width * .025, center.dy + size.height * .02)
+        ..close();
+      canvas.drawPath(
+        tree,
+        Paint()..color = const Color(0xFF788B49).withValues(alpha: .22),
+      );
+      canvas.drawRect(
+        Rect.fromCenter(
+          center: Offset(center.dx, center.dy + size.height * .035),
+          width: size.width * .008,
+          height: size.height * .07,
+        ),
+        Paint()..color = const Color(0xFF788B49).withValues(alpha: .22),
+      );
+    }
   }
 
   @override
@@ -721,24 +1224,27 @@ class _StatCard extends StatelessWidget {
     required this.title,
     required this.value,
     required this.accent,
+    required this.background,
   });
   final IconData icon;
   final String title;
   final String value;
   final Color accent;
+  final Color background;
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: background,
       borderRadius: BorderRadius.circular(20),
       boxShadow: [
         BoxShadow(
-          color: const Color(0xFF54283A).withValues(alpha: .07),
-          blurRadius: 16,
-          offset: const Offset(0, 6),
+          color: const Color(0xFF501B27).withValues(alpha: .05),
+          blurRadius: 8,
+          offset: const Offset(0, 2),
         ),
       ],
+      border: Border.all(color: const Color(0xFF86263B).withValues(alpha: .10)),
     ),
     child: Column(
       children: [
@@ -749,21 +1255,542 @@ class _StatCard extends StatelessWidget {
           style: const TextStyle(
             fontSize: 21,
             fontWeight: FontWeight.w800,
-            color: Color(0xFF392630),
+            color: Color(0xFF501B27),
           ),
         ),
         Text(
           title,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             color: Color(0xFF806F77),
-            fontSize: 11,
+            fontSize: 10,
             fontWeight: FontWeight.w600,
           ),
         ),
       ],
     ),
+  );
+}
+
+Future<JourneyRecordModel?> showTripPlannerForm(
+  BuildContext context,
+  String destination,
+) => showDialog<JourneyRecordModel>(
+  context: context,
+  builder: (_) => _JourneyRecordForm(
+    type: JourneyRecordType.trip,
+    destination: destination,
+  ),
+);
+
+class _JourneyRecordForm extends StatefulWidget {
+  const _JourneyRecordForm({
+    required this.type,
+    this.initial,
+    this.destination,
+  });
+  final String? destination;
+  final JourneyRecordType type;
+  final JourneyRecordModel? initial;
+
+  @override
+  State<_JourneyRecordForm> createState() => _JourneyRecordFormState();
+}
+
+class _JourneyRecordFormState extends State<_JourneyRecordForm> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _destination;
+  late final TextEditingController _description;
+  late DateTime _startDate;
+  late DateTime _endDate;
+  late JourneyRecordStatus _status;
+
+  @override
+  void initState() {
+    super.initState();
+    final record = widget.initial;
+    _destination = TextEditingController(
+      text: record?.destination ?? widget.destination ?? '',
+    );
+    _description = TextEditingController(text: record?.description ?? '');
+    _startDate = record?.startDate ?? DateUtils.dateOnly(DateTime.now());
+    _endDate = record?.endDate ?? _startDate;
+    _status = record?.status ?? JourneyRecordStatus.planned;
+  }
+
+  @override
+  void dispose() {
+    _destination.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate({required bool start}) async {
+    final current = start ? _startDate : _endDate;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: start ? DateTime(2000) : _startDate,
+      lastDate: DateTime(2100),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (start) {
+        _startDate = picked;
+        if (_endDate.isBefore(picked)) _endDate = picked;
+      } else {
+        _endDate = picked;
+      }
+    });
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.pop(
+      context,
+      JourneyRecordModel(
+        id: widget.initial?.id ?? '',
+        type: widget.type,
+        destination: _destination.text.trim(),
+        description: _description.text.trim(),
+        startDate: _startDate,
+        endDate: _endDate,
+        status: _status,
+        createdAt: widget.initial?.createdAt,
+        updatedAt: widget.initial?.updatedAt,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(
+      widget.initial != null
+          ? 'Edit ${widget.type == JourneyRecordType.trip ? 'trip' : 'trek'}'
+          : widget.type == JourneyRecordType.trip
+          ? 'Plan a trip'
+          : 'Plan a trek',
+    ),
+    content: SingleChildScrollView(
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _destination,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Destination'),
+              validator: (value) {
+                final text = (value ?? '').trim();
+                if (text.isEmpty) return 'Enter a destination';
+                if (text.length > 120) return 'Use 120 characters or fewer';
+                return null;
+              },
+            ),
+            TextFormField(
+              controller: _description,
+              maxLines: 2,
+              maxLength: 1000,
+              decoration: const InputDecoration(
+                labelText: 'Description (optional)',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton.icon(
+                    onPressed: () => _pickDate(start: true),
+                    icon: const Icon(Icons.calendar_today_outlined),
+                    label: Text('From ${_dateLabel(_startDate)}'),
+                  ),
+                ),
+                Expanded(
+                  child: TextButton.icon(
+                    onPressed: () => _pickDate(start: false),
+                    icon: const Icon(Icons.event_outlined),
+                    label: Text('To ${_dateLabel(_endDate)}'),
+                  ),
+                ),
+              ],
+            ),
+            DropdownButtonFormField<JourneyRecordStatus>(
+              initialValue: _status,
+              decoration: const InputDecoration(labelText: 'Journey status'),
+              items: const [
+                DropdownMenuItem(
+                  value: JourneyRecordStatus.planned,
+                  child: Text('Planned'),
+                ),
+                DropdownMenuItem(
+                  value: JourneyRecordStatus.completed,
+                  child: Text('Completed'),
+                ),
+              ],
+              onChanged: (value) => setState(() => _status = value ?? _status),
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: _save,
+        child: Text(widget.initial == null ? 'Save' : 'Save changes'),
+      ),
+    ],
+  );
+}
+
+String _dateLabel(DateTime date) => '${date.day}/${date.month}/${date.year}';
+
+class _RecentJourneyItem {
+  const _RecentJourneyItem({
+    required this.title,
+    required this.subtitle,
+    required this.date,
+    this.record,
+  });
+  final String title;
+  final String subtitle;
+  final DateTime date;
+  final JourneyRecordModel? record;
+}
+
+enum _JourneyDetailAction { close, edit, delete }
+
+class _MonthlyVisitsCard extends StatelessWidget {
+  const _MonthlyVisitsCard({
+    required this.trips,
+    required this.loading,
+    required this.error,
+  });
+  final List<JourneyRecordModel> trips;
+  final bool loading;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final months = List<DateTime>.generate(
+      6,
+      (index) => DateTime(now.year, now.month - 5 + index),
+    );
+    final counts = List<int>.generate(
+      6,
+      (index) => trips.where((trip) {
+        final date = trip.startDate;
+        return trip.status == JourneyRecordStatus.completed &&
+            date.year == months[index].year &&
+            date.month == months[index].month;
+      }).length,
+    );
+    final maxCount = counts.fold<int>(
+      0,
+      (max, value) => value > max ? value : max,
+    );
+    const labels = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return _PaperCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _CardTitle(
+            icon: Icons.bar_chart_rounded,
+            title: 'Trips per month',
+          ),
+          const SizedBox(height: 12),
+          if (loading)
+            const SizedBox(
+              height: 90,
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else if (error)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 18),
+              child: Text(
+                'Trip activity could not be loaded.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF806F77)),
+              ),
+            )
+          else if (trips
+              .where((r) => r.status == JourneyRecordStatus.completed)
+              .isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 18),
+              child: Text(
+                'Completed trip activity will appear here.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF806F77)),
+              ),
+            )
+          else
+            SizedBox(
+              height: 112,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (var i = 0; i < 6; i++)
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            '${counts[i]}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF501B27),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Container(
+                            height: maxCount == 0
+                                ? 5
+                                : 10 + (counts[i] / maxCount * 48),
+                            width: 18,
+                            decoration: BoxDecoration(
+                              color: counts[i] >= (maxCount / 2)
+                                  ? const Color(0xFF86263B)
+                                  : const Color(0xFFAB8BB9),
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(7),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            labels[months[i].month - 1],
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Color(0xFF806F77),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecentVisitsCard extends StatelessWidget {
+  const _RecentVisitsCard({
+    required this.trips,
+    required this.treks,
+    required this.visits,
+    required this.onOpenJourney,
+    required this.loading,
+    required this.error,
+  });
+  final List<JourneyRecordModel> trips;
+  final List<JourneyRecordModel> treks;
+  final List<VisitModel> visits;
+  final ValueChanged<JourneyRecordModel> onOpenJourney;
+  final bool loading;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final recent = <_RecentJourneyItem>[
+      for (final trip in trips)
+        _RecentJourneyItem(
+          title: trip.destination,
+          subtitle:
+              '${trip.type == JourneyRecordType.trip ? 'Trip' : 'Trek'} · '
+              '${trip.durationDays} ${trip.durationDays == 1 ? 'day' : 'days'} · '
+              '${trip.status.name} · ${_dateLabel(trip.startDate)}–${_dateLabel(trip.endDate)}'
+              '${trip.description.isEmpty ? '' : ' · ${trip.description}'}',
+          date: trip.startDate,
+          record: trip,
+        ),
+      for (final trek in treks)
+        _RecentJourneyItem(
+          title: trek.destination,
+          subtitle:
+              'Trek · ${trek.durationDays} '
+              '${trek.durationDays == 1 ? 'day' : 'days'} · '
+              '${trek.status.name} · ${_dateLabel(trek.startDate)}–${_dateLabel(trek.endDate)}'
+              '${trek.description.isEmpty ? '' : ' · ${trek.description}'}',
+          date: trek.startDate,
+          record: trek,
+        ),
+      for (final visit in visits)
+        _RecentJourneyItem(
+          title: visit.placeName.isNotEmpty
+              ? visit.placeName
+              : (visit.districtName ??
+                    NepalDistrictDirectory.byId(visit.districtId)?.name ??
+                    'Visited place'),
+          subtitle:
+              'Visit · ${visit.visitedAt == null ? 'date not recorded' : '${visit.visitedAt!.day}/${visit.visitedAt!.month}/${visit.visitedAt!.year}'}',
+          date: visit.visitedAt ?? visit.createdAt ?? DateTime(1900),
+        ),
+    ]..sort((a, b) => b.date.compareTo(a.date));
+    return _PaperCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _CardTitle(icon: Icons.signpost_outlined, title: 'My Yatras'),
+          const SizedBox(height: 6),
+          if (error)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Text(
+                'Your journeys could not be loaded. Check your connection and retry.',
+                style: TextStyle(color: Color(0xFF806F77)),
+              ),
+            )
+          else if (loading)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else if (recent.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Text(
+                'No trips, treks, or place visits have been recorded yet.',
+                style: TextStyle(color: Color(0xFF806F77)),
+              ),
+            )
+          else
+            for (final (index, item) in recent.take(5).indexed) ...[
+              Material(
+                color: Colors.transparent,
+                child: ListTile(
+                  dense: true,
+                  isThreeLine: true,
+                  contentPadding: EdgeInsets.zero,
+                  onTap: item.record == null
+                      ? null
+                      : () => onOpenJourney(item.record!),
+                  title: Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF501B27),
+                    ),
+                  ),
+                  subtitle: Text(
+                    item.subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  trailing: item.record == null
+                      ? null
+                      : const Icon(Icons.chevron_right, size: 20),
+                ),
+              ),
+              if (index < recent.take(5).length - 1) const Divider(height: 1),
+            ],
+          const SizedBox(height: 5),
+          const Text(
+            'Trips and treks are shown separately from individual place or district visits.',
+            style: TextStyle(fontSize: 11, color: Color(0xFF806F77)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UnavailablePlanButton extends StatelessWidget {
+  const _UnavailablePlanButton({
+    required this.onPressed,
+    this.isLoading = false,
+  });
+  final VoidCallback? onPressed;
+  final bool isLoading;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 52,
+    child: FilledButton.icon(
+      onPressed: onPressed,
+      icon: isLoading
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.add_circle_outline),
+      label: Text(isLoading ? 'Saving yatra…' : 'Plan a new yatra'),
+      style: FilledButton.styleFrom(
+        backgroundColor: const Color(0xFF86263B),
+        foregroundColor: const Color(0xFFFCF7E8),
+        disabledBackgroundColor: const Color(0xFF86263B),
+        disabledForegroundColor: const Color(0xFFFCF7E8),
+      ),
+    ),
+  );
+}
+
+class _PaperCard extends StatelessWidget {
+  const _PaperCard({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFFDF9),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0xFFE9DDC9)),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0C501B27),
+          blurRadius: 8,
+          offset: Offset(0, 2),
+        ),
+      ],
+    ),
+    child: child,
+  );
+}
+
+class _CardTitle extends StatelessWidget {
+  const _CardTitle({required this.icon, required this.title});
+  final IconData icon;
+  final String title;
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon, color: const Color(0xFF86263B), size: 20),
+      const SizedBox(width: 8),
+      Text(
+        title,
+        style: const TextStyle(
+          fontWeight: FontWeight.w800,
+          fontSize: 16,
+          color: Color(0xFF501B27),
+        ),
+      ),
+    ],
   );
 }
 
@@ -848,7 +1875,7 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  static const _maroon = Color(0xFF8E2442);
+  static const _maroon = Color(0xFF86263B);
   static const _ageRanges = [
     '13-17',
     '18-25',

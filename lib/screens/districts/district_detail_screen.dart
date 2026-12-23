@@ -6,6 +6,9 @@ import '../../theme/app_theme.dart';
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 import '../../models/place_model.dart';
+import '../../widgets/entry_requirements.dart';
+import '../../widgets/less_explored_label.dart';
+import '../../widgets/showcase_widgets.dart';
 import '../auth/auth_widgets.dart';
 
 class DistrictDetailScreen extends StatefulWidget {
@@ -32,10 +35,52 @@ class DistrictDetailScreen extends StatefulWidget {
 }
 
 class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
-  late var _district = widget.watchDistrict();
-  late var _places = widget.watchPlaces();
-  late var _visited = widget.watchVisited();
+  late Stream<DistrictModel?> _district;
+  late Stream<List<PlaceModel>> _places;
+  late Stream<Set<String>> _visited;
   bool _saving = false;
+
+  NepalDistrict? get _canonicalDistrict {
+    final canonical = NepalDistrictDirectory.byId(widget.district.id);
+    if (canonical == null ||
+        canonical.name != widget.district.name ||
+        canonical.province != widget.district.province) {
+      return null;
+    }
+    return canonical;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshStreams();
+  }
+
+  @override
+  void didUpdateWidget(covariant DistrictDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.district.id != widget.district.id ||
+        oldWidget.watchDistrict != widget.watchDistrict ||
+        oldWidget.watchPlaces != widget.watchPlaces ||
+        oldWidget.watchVisited != widget.watchVisited) {
+      _refreshStreams();
+    }
+  }
+
+  void _refreshStreams() {
+    if (_canonicalDistrict == null) return;
+    _district = _watch(widget.watchDistrict);
+    _places = _watch(widget.watchPlaces);
+    _visited = _watch(widget.watchVisited);
+  }
+
+  Stream<T> _watch<T>(Stream<T> Function() create) {
+    try {
+      return create();
+    } catch (error, stackTrace) {
+      return Stream<T>.error(error, stackTrace);
+    }
+  }
 
   Future<void> _markVisited() async {
     final save = widget.onMarkVisited;
@@ -82,16 +127,29 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final district = widget.district;
+    final district = _canonicalDistrict;
     return Scaffold(
       backgroundColor: AppColors.cream,
       appBar: AppBar(
-        title: Text(district.name),
+        title: Text(district?.name ?? 'District unavailable'),
         backgroundColor: AppColors.maroon,
         foregroundColor: Colors.white,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
+      body: district == null
+          ? const _DistrictMessage(
+              key: Key('district-detail-invalid-id'),
+              message: 'This district could not be opened.',
+            )
+          : _buildDistrictContent(district),
+    );
+  }
+
+  Widget _buildDistrictContent(NepalDistrict district) {
+    return SingleChildScrollView(
+      key: const Key('district-detail-scroll-view'),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             district.province,
@@ -105,13 +163,16 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return TextButton(
+                  key: const Key('district-visited-retry'),
                   onPressed: () =>
-                      setState(() => _visited = widget.watchVisited()),
+                      setState(() => _visited = _watch(widget.watchVisited)),
                   child: const Text('Visit status unavailable. Retry'),
                 );
               }
               if (!snapshot.hasData) {
-                return const Text('Checking visit status…');
+                return const LinearProgressIndicator(
+                  key: Key('district-visited-loading'),
+                );
               }
               if (snapshot.data!.contains(district.id)) {
                 return const Text(
@@ -141,28 +202,73 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return TextButton(
+                  key: const Key('district-info-retry'),
                   onPressed: () =>
-                      setState(() => _district = widget.watchDistrict()),
+                      setState(() => _district = _watch(widget.watchDistrict)),
                   child: const Text(
                     'District information could not be loaded. Retry',
                   ),
                 );
               }
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
+              if (!snapshot.hasData &&
+                  snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(
+                  child: CircularProgressIndicator(
+                    key: Key('district-info-loading'),
+                  ),
+                );
               }
               final item = snapshot.data;
-              final details = item?.travelDetails ?? const <String, String>{};
+              if (item == null) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _DistrictMessage(
+                      key: Key('district-info-missing'),
+                      message: 'District information is not available yet.',
+                    ),
+                    TextButton(
+                      key: const Key('district-info-missing-retry'),
+                      onPressed: () => setState(
+                        () => _district = _watch(widget.watchDistrict),
+                      ),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                );
+              }
+              if (item.id != district.id) {
+                return const _DistrictMessage(
+                  key: Key('district-info-id-mismatch'),
+                  message: 'District data does not match this page. Please try again.',
+                );
+              }
+              final details = item.travelDetails;
               final cost = details['estimatedCost'];
-              final updated = item?.estimatedCostUpdatedAt;
+              final updated = item.estimatedCostUpdatedAt;
               final hasCost = cost?.trim().isNotEmpty == true;
+              final experienceTypes = item.experienceTypes
+                  .map((type) => type.trim())
+                  .where((type) => type.isNotEmpty)
+                  .toSet()
+                  .join(' · ');
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _DistrictFact(title: 'About', value: item?.description),
+                  if (item.lessExplored == true)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: LessExploredLabel(
+                          key: ValueKey('detail-less-explored-${district.id}'),
+                        ),
+                      ),
+                    ),
+                  _DistrictFact(title: 'About', value: item.description),
                   _DistrictFact(
                     title: 'Experience types',
-                    value: item?.experienceTypes.join(' · '),
+                    value: experienceTypes,
                   ),
                   _DistrictFact(
                     title: 'Best season',
@@ -187,6 +293,7 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
                       value: details['safetyTips'],
                     ),
                   DistrictCultureDetails(details: details),
+                  EntryRequirements(parent: item.catalogRef),
                 ],
               );
             },
@@ -196,16 +303,26 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return TextButton(
+                  key: const Key('district-places-retry'),
                   onPressed: () =>
-                      setState(() => _places = widget.watchPlaces()),
+                      setState(() => _places = _watch(widget.watchPlaces)),
                   child: const Text('Places could not be loaded. Retry'),
                 );
               }
               final places = snapshot.data;
-              if (places == null) return const Text('Loading places…');
-              final selectablePlaces = places
+              if (places == null) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      key: Key('district-places-loading'),
+                    ),
+                  ),
+                );
+              }
+              final districtPlaces = places
                   .where((place) => place.districtId == district.id)
-                  .toList();
+                  .toList(growable: false);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -214,26 +331,23 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
                     style: authHeadingStyle(fontSize: 22),
                   ),
                   const SizedBox(height: 8),
-                  if (selectablePlaces.isEmpty)
-                    const Text('No places are listed for this district yet.'),
-                  if (selectablePlaces.isNotEmpty &&
+                  if (districtPlaces.isEmpty)
+                    const _DistrictMessage(
+                      key: Key('district-places-empty'),
+                      message: 'No places are listed for this district yet.',
+                    ),
+                  if (districtPlaces.isNotEmpty &&
                       widget.onRecordPlaceVisit != null) ...[
                     AuthPrimaryButton(
                       label: 'Record a place visit',
-                      onPressed: () => _recordPlaceVisit(selectablePlaces),
+                      onPressed: () => _recordPlaceVisit(districtPlaces),
                       isLoading: _saving,
                       trailingIcon: Icons.place_outlined,
                     ),
                     const SizedBox(height: 12),
                   ],
-                  for (final place in selectablePlaces)
-                    _DistrictFact(
-                      title: place.name,
-                      value: place.description,
-                      note: place.category.trim().isEmpty
-                          ? null
-                          : place.category,
-                    ),
+                  for (final place in districtPlaces)
+                    _DistrictPlaceCard(place: place),
                 ],
               );
             },
@@ -242,6 +356,70 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
       ),
     );
   }
+}
+
+class _DistrictMessage extends StatelessWidget {
+  const _DistrictMessage({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 16),
+    child: Text(message, textAlign: TextAlign.center),
+  );
+}
+
+class _DistrictPlaceCard extends StatelessWidget {
+  const _DistrictPlaceCard({required this.place});
+
+  final PlaceModel place;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(bottom: 12),
+    color: AppColors.surface,
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ShowcaseThumbnail(imageUrl: place.imageUrl, width: 76, height: 68),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  place.name.trim().isEmpty
+                      ? DistrictModel.unavailableInformation
+                      : place.name.trim(),
+                  style: const TextStyle(
+                    color: AppColors.maroon,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  place.description.trim().isEmpty
+                      ? DistrictModel.unavailableInformation
+                      : place.description.trim(),
+                ),
+                if (place.category.trim().isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    place.category.trim(),
+                    style: const TextStyle(color: AppColors.mutedText),
+                  ),
+                ],
+                EntryRequirements(parent: place.catalogRef),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _PlaceVisitDialog extends StatefulWidget {

@@ -18,6 +18,8 @@ import {
   getDocs,
   getFirestore,
   onSnapshot,
+  query,
+  where,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -184,6 +186,37 @@ test('demo Auth admin can Add/Edit/Delete; non-admin is denied; list refreshes',
     assert.equal((await getDoc(testDistrictReference)).exists(), false);
   },
 );
+
+test('signed-in traveler can plan, complete and remove private journeys and read preferences', async () => {
+  await signOut(auth);
+  const {user} = await signInWithEmailAndPassword(auth, userEmail, userPassword);
+  const owner = doc(firestore, 'users', user.uid);
+  const habits = doc(owner, 'travelHabits', 'current');
+  for (const ref of [owner, habits]) {
+    await getDoc(ref);
+  }
+  for (const kind of ['trips', 'treks']) {
+    const ref = doc(collection(owner, kind));
+    const completed = query(ref.parent, where('status', '==', 'completed'));
+    await setDoc(ref, {
+      destination: 'Kaski', description: '', status: 'planned',
+      startDate: new Date('2026-01-01'), endDate: new Date('2026-01-03'),
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    });
+    try {
+      assert.equal((await getDocs(completed)).docs.some(d => d.id === ref.id), false);
+      await updateDoc(ref, {status: 'completed', updatedAt: serverTimestamp()});
+      assert.equal((await getDocs(completed)).docs.some(d => d.id === ref.id), true);
+      await signOut(auth);
+      await signInAsAdmin();
+      await assertPermissionDenied(getDoc(ref));
+    } finally {
+      await signOut(auth);
+      await signInWithEmailAndPassword(auth, userEmail, userPassword);
+      await deleteDoc(ref);
+    }
+  }
+});
 
 async function signInAsAdmin() {
   await signInWithEmailAndPassword(auth, adminEmail, adminPassword);

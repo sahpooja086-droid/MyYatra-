@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:myyatra/screens/admin/admin_dashboard_screen.dart';
+import 'package:myyatra/models/place_model.dart';
 import 'package:myyatra/main.dart';
 import 'package:myyatra/models/district_model.dart';
 import 'package:myyatra/screens/auth/idle_timeout_gate.dart';
@@ -11,6 +13,89 @@ import 'package:myyatra/services/district_mutation_service.dart';
 import 'support/fake_district_mutation_service.dart';
 
 void main() {
+  testWidgets(
+    'admin Quick Stats shows real counts and retries a failed catalog',
+    (tester) async {
+      final districts = StreamController<List<DistrictModel>>();
+      final places = StreamController<List<PlaceModel>>();
+      addTearDown(districts.close);
+      addTearDown(places.close);
+      var placeAttempts = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminDashboardScreen(
+            onManageDistricts: () {},
+            onManagePlaces: () {},
+            onSignOut: () {},
+            watchDistricts: () => districts.stream,
+            watchPlaces: () => placeAttempts++ == 0
+                ? places.stream
+                : Stream.value(const <PlaceModel>[]),
+          ),
+        ),
+      );
+      expect(find.text('Quick Stats'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
+      expect(find.text('0'), findsNothing);
+      districts.add([_kaski()]);
+      places.addError(StateError('Offline'));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('Could not load'), findsOneWidget);
+      expect(find.text('0'), findsNothing);
+      await tester.tap(find.text('Retry places'));
+      await tester.pumpAndSettle();
+      expect(find.text('Could not load'), findsNothing);
+      expect(find.text('0'), findsOneWidget);
+    },
+  );
+
+  for (final authorized in [true, false]) {
+    testWidgets(
+      'explicit admin entry checks the claim before opening admin routes ($authorized)',
+      (tester) async {
+        final sessions = StreamController<bool>();
+        final decision = Completer<bool>();
+        addTearDown(sessions.close);
+        await tester.pumpWidget(
+          _app(
+            signedInChanges: sessions.stream,
+            checker: _FakeAuthorizationChecker(pendingResult: decision),
+          ),
+        );
+        sessions.add(false);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Administrator sign-in'));
+        await tester.pumpAndSettle();
+        expect(find.text('Sign In as Administrator'), findsOneWidget);
+        sessions.add(true);
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Authorizing Access'), findsOneWidget);
+        expect(find.text('Manage Districts'), findsNothing);
+
+        decision.complete(authorized);
+        await tester.pumpAndSettle();
+        expect(find.text('Manage Districts'), findsNothing);
+        if (authorized) {
+          expect(find.text('Access Granted'), findsOneWidget);
+          await tester.tap(find.text('Continue to Dashboard'));
+          await tester.pumpAndSettle();
+          expect(find.text('Manage Districts'), findsOneWidget);
+          sessions.add(false);
+          await tester.pumpAndSettle();
+          expect(find.text('Administrator sign-in'), findsOneWidget);
+        } else {
+          expect(find.text('Access Denied'), findsOneWidget);
+          await tester.tap(find.text('Back to App'));
+          await tester.pumpAndSettle();
+          expect(find.text('Access Denied'), findsNothing);
+          expect(find.text('Manage Districts'), findsNothing);
+        }
+      },
+    );
+  }
+
   testWidgets('shows checking state while admin claim is being resolved', (
     tester,
   ) async {
@@ -20,10 +105,12 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Checking administrator authorization…'), findsOneWidget);
+    expect(find.text('Preparing your journey...'), findsOneWidget);
+    expect(find.text('Admin Dashboard'), findsNothing);
 
     checker.pendingResult!.complete(true);
     await tester.pumpAndSettle();
+    expect(find.text('Preparing your journey...'), findsNothing);
     expect(find.text('Admin Dashboard'), findsOneWidget);
   });
 
@@ -36,8 +123,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back.'), findsOneWidget);
-    expect(find.text('Sign in to continue your Nepal story.'), findsOneWidget);
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
+    expect(find.text('Your Nepal story continues here.'), findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(2));
   });
 
@@ -58,7 +145,7 @@ void main() {
 
     authEvents.add(false);
     await tester.pumpAndSettle();
-    expect(find.text('Welcome back.'), findsOneWidget);
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
     await authEvents.close();
   });
 
@@ -82,7 +169,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Log out'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome back.'), findsOneWidget);
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
     expect(find.byKey(const Key('add-place-button')), findsNothing);
   });
 
@@ -167,7 +254,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome Back!'), findsOneWidget);
+    expect(find.text('Your Nepal Story'), findsOneWidget);
     expect(find.text('Admin Dashboard'), findsNothing);
     expect(find.text('Manage Places'), findsNothing);
     expect(find.text('Manage Districts'), findsNothing);
@@ -189,8 +276,8 @@ void main() {
       _app(signedInChanges: Stream<bool>.value(true), checker: checker),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Welcome Back!'), findsOneWidget);
-    await tester.tap(find.byTooltip('Open profile'));
+    expect(find.text('Your Nepal Story'), findsOneWidget);
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Refresh authorization'));
     await tester.tap(find.text('Refresh authorization'));
@@ -230,8 +317,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome Back!'), findsOneWidget);
-    await tester.tap(find.byTooltip('Open profile'));
+    expect(find.text('Your Nepal Story'), findsOneWidget);
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Sign out'));
     await tester.tap(find.text('Sign out'));
@@ -254,14 +341,14 @@ void main() {
     );
     authEvents.add(true);
     await tester.pumpAndSettle();
-    expect(find.text('Welcome Back!'), findsOneWidget);
+    expect(find.text('Your Nepal Story'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 31));
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back.'), findsOneWidget);
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
     expect(find.textContaining('inactive'), findsOneWidget);
-    expect(find.text('Welcome Back!'), findsNothing);
+    expect(find.text('Your Nepal Story'), findsNothing);
     await authEvents.close();
   });
 
@@ -285,7 +372,7 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back.'), findsOneWidget);
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
     expect(find.text('Manage Districts'), findsNothing);
     expect(find.text('Manage Places'), findsNothing);
     await authEvents.close();
@@ -305,13 +392,13 @@ void main() {
     authEvents.add(true);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Open profile'));
+    await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Sign out'));
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Welcome back.'), findsOneWidget);
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
     expect(find.textContaining('inactive'), findsNothing);
     await authEvents.close();
   });
@@ -342,7 +429,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('protected page'), findsNothing);
-    expect(find.text('Welcome back.'), findsOneWidget);
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
     await authEvents.close();
   });
 
@@ -377,7 +464,7 @@ void main() {
       await tester.pump(const Duration(seconds: 11));
       await tester.pumpAndSettle();
       expect(find.text('form page'), findsNothing);
-      expect(find.text('Welcome back.'), findsOneWidget);
+      expect(find.text('Namaste, Explorer!'), findsOneWidget);
       await authEvents.close();
     },
   );

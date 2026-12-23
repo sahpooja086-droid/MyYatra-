@@ -16,6 +16,7 @@ import 'data/nepal_district_directory.dart';
 import 'firebase_options.dart';
 import 'models/district_model.dart';
 import 'models/place_model.dart';
+import 'screens/admin/admin_authorization_screen.dart';
 import 'screens/admin/admin_dashboard_screen.dart';
 import 'screens/admin/district_management_screen.dart';
 import 'screens/admin/place_management_screen.dart';
@@ -33,7 +34,7 @@ import 'services/district_service.dart';
 import 'services/place_service.dart';
 import 'services/traveler_district_catalog.dart';
 import 'services/visited_district_setup_service.dart';
-import 'widgets/myyatra_logo.dart';
+import 'widgets/startup_splash.dart';
 
 const bool _enableEmulatorDistrictCrud = bool.fromEnvironment(
   'MYYATRA_ENABLE_EMULATOR_DISTRICT_CRUD',
@@ -433,6 +434,8 @@ enum _AuthGateView {
   checkingAuthorization,
   signedOut,
   administrator,
+  administratorGranted,
+  administratorDenied,
   nonAdministrator,
   error,
 }
@@ -479,7 +482,8 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  static const Color maroon = AppColors.maroon;
+  // Keep one presentation across the signed-in idle timeout wrapper.
+  final _startupKey = GlobalKey();
   static const Color cream = AppColors.cream;
 
   late final Stream<bool> _signedInChanges;
@@ -489,6 +493,9 @@ class _AuthGateState extends State<AuthGate> {
   int _requestId = 0;
   PlaceService? _placeMutations;
   bool _signedOutForInactivity = false;
+  bool _adminEntry = false;
+  bool _openVisitedSetupAfterRegistration = false;
+  bool _openingRegistrationSetup = false;
 
   @override
   void initState() {
@@ -525,6 +532,7 @@ class _AuthGateState extends State<AuthGate> {
     _hasAuthenticatedUser = isSignedIn;
     if (!isSignedIn) {
       ++_requestId;
+      if (wasAuthenticated) _adminEntry = false;
       _showAccessScreen(_AuthGateView.signedOut, closeRoutes: wasAuthenticated);
       return;
     }
@@ -549,12 +557,18 @@ class _AuthGateState extends State<AuthGate> {
           : null;
       if (!mounted || requestId != _requestId) return;
       if (!isAdministrator) {
-        _showAccessScreen(_AuthGateView.nonAdministrator);
+        _showAccessScreen(
+          _adminEntry
+              ? _AuthGateView.administratorDenied
+              : _AuthGateView.nonAdministrator,
+        );
         return;
       }
       setState(() {
         _placeMutations = placeMutations;
-        _view = _AuthGateView.administrator;
+        _view = _adminEntry
+            ? _AuthGateView.administratorGranted
+            : _AuthGateView.administrator;
       });
     } catch (_) {
       if (!mounted || requestId != _requestId) return;
@@ -604,6 +618,33 @@ class _AuthGateState extends State<AuthGate> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       Navigator.maybeOf(context)?.popUntil((route) => route.isFirst);
+      _maybeOpenVisitedSetupAfterRegistration();
+    });
+  }
+
+  void _registrationCompleted() {
+    if (widget.visitedDistrictSetup == null) return;
+    _openVisitedSetupAfterRegistration = true;
+    _maybeOpenVisitedSetupAfterRegistration();
+  }
+
+  void _maybeOpenVisitedSetupAfterRegistration() {
+    if (!_openVisitedSetupAfterRegistration || _openingRegistrationSetup) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_openVisitedSetupAfterRegistration ||
+          _openingRegistrationSetup ||
+          _view != _AuthGateView.nonAdministrator ||
+          widget.visitedDistrictSetup == null ||
+          Navigator.maybeOf(context)?.canPop() == true) {
+        return;
+      }
+      _openVisitedSetupAfterRegistration = false;
+      _openingRegistrationSetup = true;
+      _openVisitedDistrictSetup();
+      _openingRegistrationSetup = false;
     });
   }
 
@@ -616,7 +657,10 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
-    final screen = _buildScreen();
+    final screen = StartupPresentation(
+      key: _startupKey,
+      destination: _buildScreen(),
+    );
     if (!_hasAuthenticatedUser) return screen;
     return IdleTimeoutGate(
       timeout: widget.idleTimeout,
@@ -716,39 +760,80 @@ class _AuthGateState extends State<AuthGate> {
     );
   }
 
-  Widget _buildScreen() {
+  Widget? _buildScreen() {
     switch (_view) {
       case _AuthGateView.checking:
       case _AuthGateView.checkingAuthorization:
+        if (_adminEntry) {
+          return const AdminAuthorizationScreen(
+            title: 'Authorizing Access',
+            message: 'Checking your Firebase administrator role.',
+            icon: Icons.admin_panel_settings_outlined,
+            loading: true,
+          );
+        }
+        return null;
+      case _AuthGateView.signedOut:
+        if (_adminEntry) {
+          return AdminLoginScreen(
+            signIn: (email, password) async {
+              final auth = widget.firebaseAuth ?? FirebaseAuth.instance;
+              await auth.signInWithEmailAndPassword(
+                email: email,
+                password: password,
+              );
+            },
+            onBack: () => setState(() => _adminEntry = false),
+          );
+        }
         return Scaffold(
           backgroundColor: cream,
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const MyYatraLogo(size: MyYatraLogoSize.medium),
-                const SizedBox(height: 24),
-                const CircularProgressIndicator(color: maroon),
-                const SizedBox(height: 16),
-                Text(
-                  'Checking administrator authorization…',
-                  style: const TextStyle(color: maroon),
-                ),
-              ],
+          body: LoginScreen(
+            auth: widget.firebaseAuth,
+            useEmulator: _enableEmulatorDistrictCrud,
+            onRegistrationComplete: _registrationCompleted,
+            notice: _signedOutForInactivity
+                ? 'You were signed out because you were inactive. '
+                      'Please sign in again.'
+                : null,
+          ),
+          bottomNavigationBar: SafeArea(
+            top: false,
+            child: TextButton(
+              onPressed: () => setState(() => _adminEntry = true),
+              child: const Text('Administrator sign-in'),
             ),
           ),
         );
-      case _AuthGateView.signedOut:
-        return LoginScreen(
-          auth: widget.firebaseAuth,
-          useEmulator: _enableEmulatorDistrictCrud,
-          notice: _signedOutForInactivity
-              ? 'You were signed out because you were inactive. '
-                    'Please sign in again.'
-              : null,
+      case _AuthGateView.administratorGranted:
+        return AdminAuthorizationScreen(
+          title: 'Access Granted',
+          message: 'Administrator access verified.',
+          icon: Icons.verified_user_outlined,
+          granted: true,
+          actionLabel: 'Continue to Dashboard',
+          onAction: () => setState(() {
+            _adminEntry = false;
+            _view = _AuthGateView.administrator;
+          }),
+          onSignOut: _signOut,
+        );
+      case _AuthGateView.administratorDenied:
+        return AdminAuthorizationScreen(
+          title: 'Access Denied',
+          message: 'This account does not have administrator access.',
+          icon: Icons.lock_outline,
+          actionLabel: 'Back to App',
+          onAction: () {
+            _adminEntry = false;
+            _showAccessScreen(_AuthGateView.nonAdministrator);
+          },
+          onSignOut: _signOut,
         );
       case _AuthGateView.administrator:
         return AdminDashboardScreen(
+          watchDistricts: widget.districtsStreamFactory,
+          watchPlaces: widget.placesStreamFactory,
           onSignOut: _signOut,
           onRefreshAuthorization: _retryAuthorization,
           onManageDistricts: () => _openAdminScreen(
@@ -784,6 +869,7 @@ class _AuthGateState extends State<AuthGate> {
         return DashboardScreen(
           key: ValueKey(user?.uid),
           authDisplayName: user?.displayName,
+          firebaseAuth: userAuth,
           watchProfileName: catalog?.watchProfileName,
           watchVisited: catalog?.watchVisitedIds,
           watchJourneyVisits: catalog?.watchVisits,
@@ -800,6 +886,8 @@ class _AuthGateState extends State<AuthGate> {
           watchRecommendations: catalog?.recommendations,
           onSignOut: _signOut,
           onRefreshAuthorization: () => _checkAdministrator(forceRefresh: true),
+          watchVisitedDistrictSetupComplete:
+              widget.visitedDistrictSetup?.watchCompletion,
           onVisitedDistrictSetup: widget.visitedDistrictSetup == null
               ? null
               : _openVisitedDistrictSetup,
@@ -813,6 +901,16 @@ class _AuthGateState extends State<AuthGate> {
           onOpenProfile: _openProfile,
         );
       case _AuthGateView.error:
+        if (_adminEntry) {
+          return AdminAuthorizationScreen(
+            title: 'Authorization could not be checked',
+            message: 'Check your connection and try again.',
+            icon: Icons.cloud_off_outlined,
+            actionLabel: 'Retry',
+            onAction: _retryAuthorization,
+            onSignOut: _signOut,
+          );
+        }
         return _AuthorizationMessage(
           title: 'Authorization could not be checked',
           message:

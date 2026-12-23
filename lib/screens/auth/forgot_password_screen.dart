@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 
-import '../../widgets/myyatra_logo.dart';
+import 'auth_page.dart';
 import 'auth_widgets.dart';
 
 /// Signature of the function that sends the reset email.
@@ -123,26 +123,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.cream,
-      appBar: AppBar(
-        backgroundColor: AppColors.cream,
-        foregroundColor: AppColors.maroon,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        elevation: 0,
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: _emailSent ? _buildSuccess() : _buildForm(),
-            ),
-          ),
-        ),
-      ),
+    return AuthPage(
+      showBack: true,
+      heading: _emailSent ? 'Check your inbox' : 'Find Your Way Back.',
+      subtitle: _emailSent
+          ? 'If an account exists for $_sentTo, a password reset link is on its way. It can take a few minutes, and it may land in your spam folder.'
+          : 'Reset your password and continue your journey.',
+      child: _emailSent ? _buildSuccess() : _buildForm(),
     );
   }
 
@@ -153,20 +140,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Center(child: MyYatraLogo(size: MyYatraLogoSize.medium)),
-          const SizedBox(height: 28),
-          Text('Forgot your password?', style: authHeadingStyle(fontSize: 30)),
-          const SizedBox(height: 10),
-          const Text(
-            'Enter the email you use for MyYatra and we will send you a '
-            'link to reset your password.',
-            style: TextStyle(
-              color: AppColors.mutedText,
-              fontSize: 16,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 28),
           const AuthFieldLabel('Email address'),
           TextFormField(
             controller: _emailController,
@@ -176,7 +149,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             onFieldSubmitted: (_) {
               if (!_isLoading) _sendResetEmail();
             },
-            decoration: authInputDecoration(
+            decoration: authFormDecoration(
               hint: 'you@example.com',
               icon: Icons.mail_outline,
             ),
@@ -193,7 +166,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ],
           const SizedBox(height: 24),
           AuthPrimaryButton(
-            label: 'Send reset link',
+            label: 'Send Reset Link',
             trailingIcon: Icons.arrow_forward,
             isLoading: _isLoading,
             onPressed: _sendResetEmail,
@@ -203,7 +176,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             onPressed: _isLoading ? null : _goBackToLogin,
             style: TextButton.styleFrom(foregroundColor: AppColors.maroon),
             child: const Text(
-              'Back to sign in',
+              'Back to Sign In',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
           ),
@@ -232,27 +205,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 28),
-        Text(
-          'Check your inbox',
-          textAlign: TextAlign.center,
-          style: authHeadingStyle(fontSize: 30),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'If an account exists for $_sentTo, a password reset link is on '
-          'its way. It can take a few minutes, and it may land in your '
-          'spam folder.',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AppColors.mutedText,
-            fontSize: 16,
-            height: 1.4,
-          ),
-        ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 24),
         AuthPrimaryButton(
-          label: 'Back to sign in',
+          label: 'Back to Sign In',
           trailingIcon: Icons.arrow_forward,
           onPressed: _goBackToLogin,
         ),

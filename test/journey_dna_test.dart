@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:myyatra/data/nepal_district_directory.dart';
 import 'package:myyatra/models/district_model.dart';
 import 'package:myyatra/models/journey_dna.dart';
@@ -9,8 +10,9 @@ import 'package:myyatra/models/place_model.dart';
 import 'package:myyatra/models/visit_model.dart';
 import 'package:myyatra/screens/dashboard/dashboard_screen.dart';
 import 'package:myyatra/screens/dashboard/journey_dna_screen.dart';
-import 'package:myyatra/theme/app_theme.dart';
+import 'package:myyatra/widgets/showcase_widgets.dart';
 import 'package:myyatra/services/journey_dna_service.dart';
+import 'package:myyatra/services/insights_service.dart';
 
 void main() {
   const trail = PlaceModel(
@@ -136,6 +138,65 @@ void main() {
     expect(find.text('Adventure Explorer'), findsNothing);
     expect(find.text('Nature Explorer'), findsNothing);
     expect(store.saves, hasLength(1));
+  });
+
+  testWidgets('valid live DNA changes request persisted insights refresh', (
+    tester,
+  ) async {
+    final history = StreamController<List<VisitModel>>();
+    final catalog = StreamController<List<PlaceModel>>();
+    addTearDown(history.close);
+    addTearDown(catalog.close);
+    final sync = TravelProfileSync.instance;
+    final oldOverride = sync.recalculateOverride;
+    var refreshes = 0;
+    sync.recalculateOverride = () async {
+      refreshes++;
+    };
+    addTearDown(() => sync.recalculateOverride = oldOverride);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DashboardScreen(
+          onSignOut: () {},
+          watchJourneyVisits: () => history.stream,
+          watchJourneyPlaces: () => catalog.stream,
+          firebaseAuth: _TestFirebaseAuth(),
+          journeyDnaPreferences: const JourneyDnaPreferences(
+            interests: {'Food'},
+          ),
+        ),
+      ),
+    );
+    catalog.add(const []);
+    history.add([]);
+    await tester.pumpAndSettle();
+    expect(refreshes, 1);
+
+    const foodPlace = PlaceModel(
+      id: 'kaski--food',
+      name: 'Local food',
+      category: 'Food',
+      districtId: 'kaski',
+      description: '',
+    );
+    catalog.add(const [foodPlace]);
+    history.add([
+      VisitModel(
+        id: 'food-visit',
+        placeId: foodPlace.id,
+        placeName: foodPlace.name,
+        districtId: 'kaski',
+        visitedAt: DateTime.utc(2026),
+        notes: '',
+        rating: 5,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(refreshes, 2);
+
+    history.addError(StateError('temporary travel data error'));
+    await tester.pumpAndSettle();
+    expect(refreshes, 2);
   });
 
   testWidgets(
@@ -266,6 +327,7 @@ void main() {
           onSignOut: () {},
           watchJourneyVisits: () => history.stream,
           watchJourneyPlaces: () => catalog.stream,
+          watchStoredDnaScores: () => Stream.value(null),
           journeyDnaPreferences: const JourneyDnaPreferences(
             habitCategories: {'Nature'},
           ),
@@ -282,7 +344,7 @@ void main() {
     catalog.add(const [trail]);
     await tester.pumpAndSettle();
     expect(find.text('Mixed Traveler'), findsOneWidget);
-    final tile = find.text('Journey DNA');
+    final tile = find.byKey(const Key('dashboard-travel-style'));
     await tester.ensureVisible(tile);
     await tester.tap(tile);
     await tester.pumpAndSettle();
@@ -335,6 +397,103 @@ void main() {
     expect(find.text('Nature Explorer'), findsNothing);
     expect(service.result, isNull);
     expect(store.writeAttempts, 0);
+  });
+
+  testWidgets('saved Firebase score stream renders all six responsive values', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final scores = StreamController<Map<String, int>?>.broadcast();
+    final service = JourneyDnaService();
+    addTearDown(scores.close);
+    addTearDown(service.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JourneyDnaScreen(
+          service: service,
+          watchStoredScores: () => scores.stream,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    scores.add(null);
+    await tester.pumpAndSettle();
+    expect(find.text('No stored category scores yet.'), findsOneWidget);
+
+    scores.add({
+      'Nature': 6,
+      'Adventure': 6,
+      'Culture': 3,
+      'Food': 0,
+      'Historical': 2,
+      'Religious/Spiritual': 1,
+    });
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('stored-dna-scores-card')),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.text('Tied leading categories: Nature, Adventure'),
+      findsOneWidget,
+    );
+    for (final (key, label, points) in [
+      ('Nature', 'Nature', '6 points'),
+      ('Adventure', 'Adventure', '6 points'),
+      ('Culture', 'Culture', '3 points'),
+      ('Food', 'Food', '0 points'),
+      ('Historical', 'Historical', '2 points'),
+      ('Religious/Spiritual', 'Religious / Spiritual', '1 point'),
+    ]) {
+      final row = find.byKey(ValueKey('stored-dna-score-$key'));
+      expect(
+        find.descendant(of: row, matching: find.text(label)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: row, matching: find.text(points)),
+        findsOneWidget,
+      );
+    }
+    expect(tester.takeException(), isNull);
+
+    scores.add({'Nature': 4});
+    await tester.pumpAndSettle();
+    final missingFood = find.byKey(const ValueKey('stored-dna-score-Food'));
+    expect(
+      find.descendant(of: missingFood, matching: find.text('Not scored')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('saved DNA score stream reports Firestore errors', (
+    tester,
+  ) async {
+    final scores = StreamController<Map<String, int>?>.broadcast();
+    final service = JourneyDnaService();
+    addTearDown(scores.close);
+    addTearDown(service.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JourneyDnaScreen(
+          service: service,
+          watchStoredScores: () => scores.stream,
+        ),
+      ),
+    );
+    await tester.pump();
+    scores.addError(StateError('offline'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Stored category scores could not load.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('offline'), findsOneWidget);
   });
 
   for (final signOut in [false, true]) {
@@ -493,24 +652,27 @@ void main() {
     tester,
   ) async {
     final history = StreamController<List<VisitModel>>();
+    final storedScores = StreamController<Map<String, int>?>.broadcast();
     addTearDown(history.close);
+    addTearDown(storedScores.close);
     await tester.pumpWidget(
       MaterialApp(
         home: DashboardScreen(
           onSignOut: () {},
           watchJourneyVisits: () => history.stream,
           watchJourneyPlaces: () => Stream.value(const [trail]),
+          watchStoredDnaScores: () => storedScores.stream,
         ),
       ),
     );
-    final tile = find.text('Journey DNA');
+    final tile = find.byKey(const Key('dashboard-travel-style'));
     await tester.ensureVisible(tile);
     await tester.tap(tile);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Preparing your Journey DNA'), findsOneWidget);
     history.add(const []);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Journey DNA unavailable'), findsOneWidget);
     history.add([
       VisitModel.forPlace(
@@ -520,7 +682,7 @@ void main() {
         rating: 3,
       ),
     ]);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Adventure Explorer'), findsOneWidget);
     expect(find.text('2 pts'), findsOneWidget);
   });
@@ -574,6 +736,8 @@ void main() {
     store.saved.complete('Nature Explorer');
     await tester.pumpAndSettle();
     expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Journey DNA unavailable'), findsOneWidget);
+    expect(find.byType(ShowcaseCategoryIcon), findsNothing);
     expect(find.text('Journey DNA unavailable'), findsOneWidget);
     expect(find.text('Nature Explorer'), findsNothing);
     expect(store.writeAttempts, 0);
@@ -641,10 +805,25 @@ void main() {
     expect(find.text('Food Explorer'), findsOneWidget);
     expect(find.text('Based on your preferences only.'), findsOneWidget);
     final food = find.byKey(const ValueKey('journey-score-Food'));
-    final card = tester.widget<Container>(food);
-    final decoration = card.decoration! as BoxDecoration;
-    expect(decoration.color, AppColors.rose);
-    expect((decoration.border! as Border).top.color, AppColors.maroon);
+    expect(tester.widget(food), isA<Container>());
+    for (final label in [
+      'Nature',
+      'Culture',
+      'Adventure',
+      'Food',
+      'History',
+      'Spiritual',
+    ]) {
+      expect(
+        find.byKey(ValueKey('journey-score-$label')),
+        findsOneWidget,
+        reason: 'missing score card $label',
+      );
+    }
+    expect(
+      find.descendant(of: food, matching: find.text('Leading category')),
+      findsOneWidget,
+    );
     expect(
       find.descendant(of: food, matching: find.text('3 pts')),
       findsOneWidget,
@@ -688,6 +867,7 @@ void main() {
       MaterialApp(
         home: DashboardScreen(
           onSignOut: () {},
+          watchStoredDnaScores: () => Stream.value(null),
           watchVisited: () => Stream.value({'kaski'}),
           watchDistricts: () => Stream.value([
             DistrictModel(
@@ -702,7 +882,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final tile = find.text('Journey DNA');
+    final tile = find.byKey(const Key('dashboard-travel-style'));
     await tester.ensureVisible(tile);
     await tester.tap(tile);
     await tester.pumpAndSettle();
@@ -740,4 +920,20 @@ class _DnaStore implements JourneyDnaStore {
     await beforeSave?.call(writeAttempts);
     if (isCurrent()) saves.add(summary);
   }
+}
+
+class _TestFirebaseAuth implements FirebaseAuth {
+  @override
+  User? get currentUser => _TestFirebaseUser();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _TestFirebaseUser implements User {
+  @override
+  String get uid => 'journey-dna-test-user';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

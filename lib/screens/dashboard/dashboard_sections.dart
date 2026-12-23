@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
+import '../../widgets/less_explored_label.dart';
 import '../../widgets/myyatra_logo.dart';
 
 import '../../theme/app_theme.dart';
@@ -473,41 +474,51 @@ class _FeatureCard extends StatelessWidget {
   }
 }
 
-class DashboardDestinations extends StatelessWidget {
+class DashboardDestinations extends StatefulWidget {
   const DashboardDestinations({
     super.key,
     this.districts,
     this.recommendations,
     this.onSeeAll,
     this.onOpen,
+    this.browse = false,
   });
   final Stream<List<DistrictModel>>? districts;
   final Stream<Set<String>>? recommendations;
   final VoidCallback? onSeeAll;
   final ValueChanged<DistrictModel>? onOpen;
+  final bool browse;
+
+  @override
+  State<DashboardDestinations> createState() => _DashboardDestinationsState();
+}
+
+class _DashboardDestinationsState extends State<DashboardDestinations> {
+  bool _lessExploredOnly = false;
 
   @override
   Widget build(BuildContext context) {
-    final personalized = recommendations != null;
+    final personalized = widget.recommendations != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: DashboardSectionHeading(
-            title: personalized ? 'Recommended for You' : 'Discover Nepal',
-            icon: personalized ? Icons.auto_awesome : Icons.explore_outlined,
-            onSeeAll: onSeeAll,
+        if (!widget.browse)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: DashboardSectionHeading(
+              title: personalized ? 'Recommended for You' : 'Discover Nepal',
+              icon: personalized ? Icons.auto_awesome : Icons.explore_outlined,
+              onSeeAll: widget.onSeeAll,
+            ),
           ),
-        ),
         StreamBuilder<List<DistrictModel>>(
-          stream: districts,
+          stream: widget.districts,
           builder: (context, catalog) => StreamBuilder<Set<String>>(
-            stream: recommendations,
+            stream: widget.recommendations,
             builder: (context, recommended) {
               if (catalog.hasError ||
                   recommended.hasError ||
-                  districts == null) {
+                  widget.districts == null) {
                 return const ListTile(
                   title: Text('Destinations are unavailable right now.'),
                 );
@@ -524,14 +535,49 @@ class DashboardDestinations extends StatelessWidget {
               }
               final candidates = catalog.data ?? const <DistrictModel>[];
               final ids = recommended.data ?? const <String>{};
-              final cards = candidates
-                  .where(
-                    (district) =>
-                        NepalDistrictDirectory.byId(district.id) != null &&
-                        (!personalized || ids.contains(district.id)),
-                  )
-                  .take(12)
+              final matches = candidates.where(
+                (district) =>
+                    NepalDistrictDirectory.byId(district.id) != null &&
+                    (!personalized || ids.contains(district.id)) &&
+                    (!(widget.browse && _lessExploredOnly) ||
+                        district.lessExplored == true),
+              );
+              final cards = (widget.browse ? matches : matches.take(12))
                   .toList();
+              if (widget.browse) {
+                final onOpen = widget.onOpen;
+                return Padding(
+                  padding: const EdgeInsets.all(AppSpace.gutter),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SwitchListTile.adaptive(
+                        key: const Key('browse-less-explored-only'),
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Less-explored districts only'),
+                        value: _lessExploredOnly,
+                        onChanged: (value) =>
+                            setState(() => _lessExploredOnly = value),
+                      ),
+                      const SizedBox(height: AppSpace.compact),
+                      if (cards.isEmpty)
+                        const ListTile(
+                          title: Text('No destinations available yet.'),
+                        ),
+                      for (final district in cards)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpace.gap),
+                          child: _DestinationCard(
+                            district: district,
+                            onTap: onOpen == null
+                                ? null
+                                : () => onOpen(district),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              }
               if (cards.isEmpty) {
                 return ListTile(
                   title: Text(
@@ -567,9 +613,9 @@ class DashboardDestinations extends StatelessWidget {
                               width: width,
                               child: _DestinationCard(
                                 district: district,
-                                onTap: onOpen == null
+                                onTap: widget.onOpen == null
                                     ? null
-                                    : () => onOpen!(district),
+                                    : () => widget.onOpen!(district),
                               ),
                             ),
                           ),
@@ -649,6 +695,13 @@ class _DestinationCard extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+                    if (district.lessExplored == true)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: LessExploredLabel(
+                          key: ValueKey('less-explored-${district.id}'),
+                        ),
+                      ),
                     if (season.isNotEmpty &&
                         season != DistrictModel.unavailableInformation)
                       Text(
@@ -684,16 +737,15 @@ class DashboardNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     const items = [
       ('Home', Icons.home_outlined, Icons.home),
-      ('Map', Icons.location_on_outlined, Icons.location_on),
-      ('My Journey', Icons.bar_chart_outlined, Icons.bar_chart),
-      ('Trips', Icons.calendar_month_outlined, Icons.calendar_month),
+      ('Explore Places', Icons.landscape_outlined, Icons.landscape),
+      ('Plan', Icons.calendar_month_outlined, Icons.calendar_month),
+      ('Saved', Icons.bookmark_outline, Icons.bookmark),
       ('Profile', Icons.person_outline, Icons.person),
     ];
     return DecoratedBox(
       decoration: const BoxDecoration(
-        color: AppColors.surface,
+        color: Color(0xFFFCF7E8),
         borderRadius: AppShape.navigation,
-        border: Border(top: BorderSide(color: AppColors.fieldBorder)),
         boxShadow: AppShadows.standard,
       ),
       child: SafeArea(
@@ -702,67 +754,77 @@ class DashboardNavigation extends StatelessWidget {
           color: Colors.transparent,
           borderRadius: AppShape.navigation,
           clipBehavior: Clip.antiAlias,
-          child: Row(
-            children: [
-              for (final (index, item) in items.indexed)
-                Expanded(
-                  child: Semantics(
-                    selected: selected == index,
-                    button: true,
-                    child: InkWell(
-                      onTap: () => onSelected(index),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 64),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 2,
-                            vertical: 7,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: selected == index
-                                      ? AppColors.rose
-                                      : Colors.transparent,
-                                  borderRadius: AppShape.control,
-                                ),
-                                child: SizedBox(
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, item) in items.indexed)
+                  Expanded(
+                    flex: index == 1 ? 15 : 10,
+                    child: Semantics(
+                      selected: selected == index,
+                      button: true,
+                      child: InkWell(
+                        onTap: () => onSelected(index),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 72),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 2,
+                              vertical: 6,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SizedBox(
                                   width: 48,
-                                  height: 28,
-                                  child: Icon(
-                                    selected == index ? item.$3 : item.$2,
-                                    size: 22,
-                                    color: selected == index
-                                        ? AppColors.maroon
-                                        : AppColors.mutedText,
+                                  height: 32,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: selected == index
+                                          ? const Color(0xFFFBE1E3)
+                                          : Colors.transparent,
+                                      borderRadius: AppShape.control,
+                                    ),
+                                    child: Icon(
+                                      selected == index ? item.$3 : item.$2,
+                                      size: 26,
+                                      color: selected == index
+                                          ? const Color(0xFF86263B)
+                                          : const Color(0xFF624A45),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                item.$1,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: selected == index
-                                      ? AppColors.maroon
-                                      : AppColors.mutedText,
-                                  fontWeight: selected == index
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
+                                const SizedBox(height: 3),
+                                Expanded(
+                                  child: Center(
+                                    child: Text(
+                                      item.$1,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontFamily: 'Showcase Poppins',
+                                        fontSize: 12,
+                                        height: 1.1,
+                                        color: selected == index
+                                            ? const Color(0xFF86263B)
+                                            : const Color(0xFF624A45),
+                                        fontWeight: selected == index
+                                            ? FontWeight.w800
+                                            : FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

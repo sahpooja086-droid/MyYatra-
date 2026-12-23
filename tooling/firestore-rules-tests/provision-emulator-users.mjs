@@ -21,52 +21,63 @@ if (!['127.0.0.1:8080', 'localhost:8080'].includes(firestoreEmulatorHost)) {
   );
 }
 
-const requiredEnvironment = [
-  'MYYATRA_EMULATOR_ADMIN_EMAIL',
-  'MYYATRA_EMULATOR_ADMIN_PASSWORD',
-  'MYYATRA_EMULATOR_USER_EMAIL',
-  'MYYATRA_EMULATOR_USER_PASSWORD',
-];
-for (const name of requiredEnvironment) {
-  if (!process.env[name]) throw new Error(`Set ${name} for local test users.`);
-}
-
 if (getApps().length > 0) {
   throw new Error('Start this provisioning script in a fresh Node process.');
 }
 
 const app = initializeApp({ projectId: 'demo-myyatra' });
 const auth = getAuth(app);
+class SetupError extends Error {}
 
-async function ensureEmulatorUser(email, password, isAdministrator) {
-  let user;
+const accounts = [
+  { prefix: 'MYYATRA_EMULATOR_ADMIN', isAdministrator: true },
+  { prefix: 'MYYATRA_EMULATOR_USER', isAdministrator: false },
+].map((account) => ({
+  ...account,
+  email: process.env[`${account.prefix}_EMAIL`]?.trim().toLowerCase(),
+}));
+
+async function findAccount({ email }) {
   try {
-    user = await auth.getUserByEmail(email);
-    user = await auth.updateUser(user.uid, { password, disabled: false });
+    return await auth.getUserByEmail(email);
   } catch (error) {
-    if (error.code !== 'auth/user-not-found') throw error;
-    user = await auth.createUser({ email, password, emailVerified: true });
+    if (error.code === 'auth/user-not-found') return null;
+    throw error;
   }
-
-  await auth.setCustomUserClaims(
-    user.uid,
-    isAdministrator ? { admin: true } : {},
-  );
-  console.log(
-    `${isAdministrator ? 'Admin' : 'Non-admin'} test user ready in ` +
-      `demo-myyatra Auth Emulator: ${email}`,
-  );
 }
 
-await ensureEmulatorUser(
-  process.env.MYYATRA_EMULATOR_ADMIN_EMAIL,
-  process.env.MYYATRA_EMULATOR_ADMIN_PASSWORD,
-  true,
-);
-await ensureEmulatorUser(
-  process.env.MYYATRA_EMULATOR_USER_EMAIL,
-  process.env.MYYATRA_EMULATOR_USER_PASSWORD,
-  false,
-);
-
-await app.delete();
+try {
+  if (accounts.some(({email}) => !email) || accounts[0].email === accounts[1].email) {
+    throw new SetupError('Set distinct administrator and traveler emails.');
+  }
+  const existing = await Promise.all(accounts.map(findAccount));
+  for (const [index, account] of accounts.entries()) {
+    const user = existing[index];
+    if (user && (user.disabled || (user.customClaims?.admin === true) !== account.isAdministrator)) {
+      throw new SetupError(`Existing emulator account needs review: ${account.email}. No accounts were changed.`);
+    }
+    if (!user && (process.env[`${account.prefix}_PASSWORD`]?.length ?? 0) < 6) {
+      throw new SetupError(`Supply ${account.prefix}_PASSWORD for the missing account using a hidden prompt.`);
+    }
+  }
+  for (const [index, { email, prefix, isAdministrator }] of accounts.entries()) {
+    if (existing[index]) {
+      console.log(`Existing emulator user preserved: ${email}`);
+      continue;
+    }
+    const user = await auth.createUser({
+      email, password: process.env[`${prefix}_PASSWORD`], emailVerified: true,
+    });
+    if (isAdministrator) await auth.setCustomUserClaims(user.uid, { admin: true });
+    console.log(`Emulator user created: ${email}`);
+  }
+} catch (error) {
+  const code = typeof error.code === 'string' && /^auth\/[a-z-]+$/.test(error.code)
+    ? error.code
+    : null;
+  console.error(error instanceof SetupError ? error.message :
+    code ? `Auth Emulator setup failed (${code}).` : 'Could not reach or verify the local Auth Emulator.');
+  process.exitCode = 1;
+} finally {
+  await app.delete();
+}

@@ -14,11 +14,26 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    function validProfilePhotoUrl(value) {
+      return value is string
+        && value == value.trim()
+        && value.size() > 0
+        && value.size() <= 2048
+        && (value.matches('^https://[^/\\s]+(/[^\\s]*)?$')
+          || (request.auth.uid.matches('^[A-Za-z0-9_-]+$')
+            && value.matches(
+              '^http://10\\.0\\.2\\.2:9199/v0/b/demo-myyatra\\.appspot\\.com/o/users%2F'
+                + request.auth.uid
+                + '%2Fphotos%2F[A-Za-z0-9._-]+\\?alt=media&token=[A-Za-z0-9-]+$'
+            )));
+    }
+
     function validUserProfile(data) {
       return data.keys().hasOnly([
           'uid', 'fullName', 'displayName', 'email', 'policyAccepted',
           'policyVersion', 'policyAcceptedAt', 'createdAt', 'ageRange',
-          'occupation', 'travelCompanions', 'recommendationProfileUpdatedAt'
+          'occupation', 'travelCompanions', 'recommendationProfileUpdatedAt',
+          'interests', 'photoUrl'
         ])
         && data.keys().hasAll([
           'uid', 'fullName', 'email', 'policyAccepted', 'createdAt'
@@ -58,7 +73,17 @@ service cloud.firestore {
             ])
             && data.travelCompanions.toSet().size() == data.travelCompanions.size()))
         && (!('recommendationProfileUpdatedAt' in data)
-          || data.recommendationProfileUpdatedAt is timestamp);
+          || data.recommendationProfileUpdatedAt is timestamp)
+        && (!('interests' in data)
+          || (data.interests is list
+            && data.interests.size() > 0
+            && data.interests.size() <= 6
+            && data.interests.hasOnly([
+              'Nature', 'Adventure', 'Culture', 'Food', 'Historical',
+              'Religious / Spiritual'
+            ])
+            && data.interests.toSet().size() == data.interests.size()))
+        && (!('photoUrl' in data) || validProfilePhotoUrl(data.photoUrl));
     }
 
     function validVisit(data) {
@@ -149,7 +174,8 @@ service cloud.firestore {
     }
 
     function journeyTraitTypes() {
-      return ['Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography'];
+      return ['Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography',
+              'Historical', 'Religious/Spiritual'];
     }
 
     function validReview(reviewId, data) {
@@ -267,6 +293,18 @@ service cloud.firestore {
       };
     }
 
+    function isCanonicalDistrictId(districtId) {
+      return canonicalDistricts().values().hasAny([
+        {'id': districtId, 'province': 'Koshi'},
+        {'id': districtId, 'province': 'Madhesh'},
+        {'id': districtId, 'province': 'Bagmati'},
+        {'id': districtId, 'province': 'Gandaki'},
+        {'id': districtId, 'province': 'Lumbini'},
+        {'id': districtId, 'province': 'Karnali'},
+        {'id': districtId, 'province': 'Sudurpashchim'}
+      ]);
+    }
+
     // Perform the 77-entry lookup once per authorized write. Keeping identity
     // validation in this single helper avoids repeatedly evaluating the large
     // canonical map against Firestore's rules expression budget.
@@ -287,6 +325,19 @@ service cloud.firestore {
 
     function experienceCategories() {
       return ['Nature', 'Adventure', 'Culture', 'Historical', 'Food', 'Religious/Spiritual'];
+    }
+
+    function validGapExperienceCounts(data) {
+      return data is map
+        && data.size() <= 6
+        && data.keys().hasOnly(experienceCategories())
+        && (!('Nature' in data) || (data.Nature is int && data.Nature >= 0))
+        && (!('Adventure' in data) || (data.Adventure is int && data.Adventure >= 0))
+        && (!('Culture' in data) || (data.Culture is int && data.Culture >= 0))
+        && (!('Historical' in data) || (data.Historical is int && data.Historical >= 0))
+        && (!('Food' in data) || (data.Food is int && data.Food >= 0))
+        && (!('Religious/Spiritual' in data)
+          || (data['Religious/Spiritual'] is int && data['Religious/Spiritual'] >= 0));
     }
 
     function validDistrictData(data) {
@@ -401,6 +452,42 @@ service cloud.firestore {
         && canonicalPlaceId(placeId, data);
     }
 
+    function validEntryNote(data, key) {
+      return !(key in data) || (data[key] is string &&
+        data[key].trim().size() > 0 && data[key].size() <= 500);
+    }
+
+    function validRequirement(data) {
+      return data.keys().hasOnly(['kind','name','visitor','status','fee','currency',
+          'documents','validity','instructions','source','verified'])
+        && data.kind in ['Ticket','Permit']
+        && data.name is string && data.name.trim().size() > 0 && data.name.size() <= 120
+        && data.visitor in ['All','Nepali','Indian','SAARC','Chinese','Foreign',
+          'Student','Child','Foreign (non-SAARC)']
+        && data.status in ['Required','Not Required']
+        && ((!('fee' in data) && !('currency' in data)) ||
+          (data.status == 'Required' && data.fee is number && data.fee >= 0
+          && data.fee <= 999999999 && data.currency in ['NPR','USD','INR']))
+        && data.source is string && data.source.size() <= 500
+        && data.source.matches('^https://([a-z0-9-]+\\.)*(gov\\.np|ntnc\\.org\\.np)/[^\\s]*$')
+        && data.verified is timestamp && data.verified <= request.time
+        && data.verified >= timestamp.date(1900,1,1)
+        && validEntryNote(data,'documents') && validEntryNote(data,'validity')
+        && validEntryNote(data,'instructions');
+    }
+
+    match /{catalog}/{target}/entryRequirements/{requirement} {
+      function catalogPath() {
+        return catalog in ['districts','places'];
+      }
+      allow read: if catalogPath() && isSignedIn()
+        && exists(/databases/$(database)/documents/$(catalog)/$(target));
+      allow create, update: if catalogPath() && isAdmin()
+        && existsAfter(/databases/$(database)/documents/$(catalog)/$(target))
+        && validRequirement(request.resource.data);
+      allow delete: if catalogPath() && isAdmin();
+    }
+
     match /districts/{districtId} {
       // District documents contain public travel information only. Firestore
       // rules cannot redact individual fields from a returned document.
@@ -494,6 +581,31 @@ service cloud.firestore {
         && request.resource.data.completedAt == request.time;
     }
 
+    function validJourneyRecord(data) {
+      let fields = ['destination', 'description', 'startDate', 'endDate',
+                    'status', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && data.destination is string && data.destination.trim().size() > 0
+        && data.destination == data.destination.trim()
+        && data.destination.size() <= 120
+        && data.description is string && data.description.size() <= 1000
+        && data.startDate is timestamp && data.endDate is timestamp
+        && data.startDate <= data.endDate
+        && data.status in ['planned', 'completed']
+        && data.createdAt is timestamp && data.updatedAt == request.time;
+    }
+
+    match /users/{uid}/{kind}/{recordId} {
+      function ownsJourney() {
+        return kind in ['trips', 'treks'] && isOwner(uid);
+      }
+      allow get, list, delete: if ownsJourney();
+      allow create: if ownsJourney() && validJourneyRecord(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if ownsJourney() && validJourneyRecord(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+
     match /users/{uid}/visits/{visitId} {
       allow get, list: if isOwner(uid);
       allow create: if isOwner(uid)
@@ -539,7 +651,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'traits', 'dnaSummary', 'dnaScores', 'gapVisited', 'gapTarget',
           'gapUnvisited', 'gapMissingTypes', 'gapCoverage', 'recommendations',
-          'updatedAt'
+          'updatedAt', 'gapExperienceCounts', 'gapRecordedVisits',
+          'gapLowVisitThreshold'
         ])
         && request.resource.data.keys().hasAll([
           'traits', 'dnaSummary', 'dnaScores', 'gapVisited', 'gapTarget',
@@ -548,9 +661,7 @@ service cloud.firestore {
         ])
         && request.resource.data.traits is list
         && request.resource.data.traits.size() <= 6
-        && request.resource.data.traits.hasOnly([
-          'Nature', 'Adventure', 'Culture', 'History', 'Food', 'Photography'
-        ])
+        && request.resource.data.traits.hasOnly(journeyTraitTypes())
         && request.resource.data.dnaSummary is string
         && request.resource.data.dnaSummary.size() <= 1000
         && request.resource.data.dnaScores is map
@@ -565,6 +676,14 @@ service cloud.firestore {
         && request.resource.data.gapCoverage is int
         && request.resource.data.gapCoverage >= 0
         && request.resource.data.gapCoverage <= 100
+        && (!('gapExperienceCounts' in request.resource.data)
+          || validGapExperienceCounts(request.resource.data.gapExperienceCounts))
+        && (!('gapRecordedVisits' in request.resource.data)
+          || (request.resource.data.gapRecordedVisits is int
+            && request.resource.data.gapRecordedVisits >= 0))
+        && (!('gapLowVisitThreshold' in request.resource.data)
+          || (request.resource.data.gapLowVisitThreshold is int
+            && request.resource.data.gapLowVisitThreshold >= 0))
         && request.resource.data.recommendations is list
         && request.resource.data.recommendations.size() <= 20
         && request.resource.data.updatedAt is timestamp;
@@ -576,11 +695,22 @@ service cloud.firestore {
       allow create, update: if isOwner(uid)
         && request.resource.data.keys().hasOnly([
           'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt',
-          'interests', 'budget', 'distance', 'season'
+          'interests', 'budget', 'distance', 'season', 'budgetMinimumNpr',
+          'budgetMaximumNpr', 'startingDistrictId'
         ])
         && request.resource.data.keys().hasAll([
           'travelFrequency', 'travelStyle', 'usualCompanions', 'updatedAt'
         ])
+        && (!('startingDistrictId' in request.resource.data)
+          || (request.resource.data.startingDistrictId is string
+            && request.resource.data.startingDistrictId.size() <= 64
+            && request.resource.data.startingDistrictId.matches('^[a-z]+(-[a-z]+)*$')))
+        && (!('budgetMinimumNpr' in request.resource.data)
+          || (request.resource.data.budgetMinimumNpr is int && request.resource.data.budgetMinimumNpr >= 0))
+        && (!('budgetMaximumNpr' in request.resource.data)
+          || (request.resource.data.budgetMaximumNpr is int && request.resource.data.budgetMaximumNpr >= 0))
+        && (!request.resource.data.keys().hasAll(['budgetMinimumNpr', 'budgetMaximumNpr'])
+          || request.resource.data.budgetMinimumNpr <= request.resource.data.budgetMaximumNpr)
         && request.resource.data.travelFrequency in [
           'Frequently', 'Occasionally', 'Rarely'
         ]
@@ -594,8 +724,8 @@ service cloud.firestore {
           || (request.resource.data.interests is list
             && request.resource.data.interests.size() <= 6
             && request.resource.data.interests.hasOnly([
-              'Nature', 'Adventure', 'Culture', 'History', 'Food',
-              'Photography'
+              'Nature', 'Adventure', 'Culture', 'Food', 'Historical',
+              'Religious / Spiritual', 'History', 'Photography'
             ])
             && request.resource.data.interests.toSet().size()
               == request.resource.data.interests.size()))
@@ -611,6 +741,21 @@ service cloud.firestore {
           || request.resource.data.season in [
             'Spring', 'Summer', 'Autumn', 'Winter'
           ])
+        && (!('budgetMinimumNpr' in request.resource.data)
+          || (request.resource.data.budgetMinimumNpr is int
+            && request.resource.data.budgetMinimumNpr >= 0
+            && request.resource.data.budgetMinimumNpr <= 100000000))
+        && (!('budgetMaximumNpr' in request.resource.data)
+          || (request.resource.data.budgetMaximumNpr is int
+            && request.resource.data.budgetMaximumNpr >= 0
+            && request.resource.data.budgetMaximumNpr <= 100000000))
+        && (!('budgetMinimumNpr' in request.resource.data)
+          || !('budgetMaximumNpr' in request.resource.data)
+          || request.resource.data.budgetMinimumNpr
+            <= request.resource.data.budgetMaximumNpr)
+        && (!('startingDistrictId' in request.resource.data)
+          || (request.resource.data.startingDistrictId is string
+            && isCanonicalDistrictId(request.resource.data.startingDistrictId)))
         && request.resource.data.updatedAt is timestamp;
       allow delete: if false;
     }

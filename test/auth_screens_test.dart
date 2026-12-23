@@ -4,9 +4,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myyatra/main.dart';
+import 'package:myyatra/screens/admin/admin_authorization_screen.dart';
 import 'package:myyatra/screens/auth/forgot_password_screen.dart';
 import 'package:myyatra/screens/auth/login_screen.dart';
 import 'package:myyatra/screens/auth/register_screen.dart';
+import 'package:myyatra/widgets/myyatra_logo.dart';
 
 void main() {
   test('cloud opt-in requires Android debug and rejects emulator flags', () {
@@ -70,12 +72,12 @@ void main() {
       expect(find.text('Admin Dashboard'), findsOneWidget);
       await tester.tap(find.byTooltip('Log out'));
       await tester.pumpAndSettle();
-      expect(find.text('Welcome back.'), findsOneWidget);
+      expect(find.text('Namaste, Explorer!'), findsOneWidget);
 
       await _submitLogin(tester, 'traveler@myyatra.test');
-      expect(find.text('Welcome Back!'), findsOneWidget);
+      expect(find.text('Your Nepal Story'), findsOneWidget);
       expect(find.text('Manage Districts'), findsNothing);
-      await tester.tap(find.byTooltip('Open profile'));
+      await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Refresh authorization'));
       await tester.tap(find.text('Refresh authorization'));
@@ -84,7 +86,7 @@ void main() {
       expect(find.text('Manage Districts'), findsNothing);
       await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
-      expect(find.text('Welcome Back!'), findsOneWidget);
+      expect(find.text('Your Nepal Story'), findsOneWidget);
     },
   );
 
@@ -120,6 +122,161 @@ void main() {
     });
   }
 
+  testWidgets('all signed-out views retain the complete original logo', (
+    tester,
+  ) async {
+    void expectLogo() {
+      final logo = find.byType(MyYatraLogo);
+      final image = tester.widget<Image>(
+        find.descendant(of: logo, matching: find.byType(Image)),
+      );
+      expect(
+        (image.image as AssetImage).assetName,
+        'assets/images/myyatra_logo.png',
+      );
+      expect(image.fit, BoxFit.contain);
+      expect(image.color, isNull);
+      expect(
+        find.ancestor(of: logo, matching: find.byType(ClipOval)),
+        findsNothing,
+      );
+    }
+
+    for (final screen in [
+      const LoginScreen(),
+      const RegisterScreen(),
+      AdminLoginScreen(signIn: (_, _) async {}, onBack: () {}),
+      ForgotPasswordScreen(
+        initialEmail: 'test@example.test',
+        sendPasswordResetEmail: (_) async {},
+      ),
+    ]) {
+      await tester.pumpWidget(MaterialApp(home: screen));
+      await tester.pumpAndSettle();
+      expectLogo();
+    }
+    final send = find.text('Send Reset Link');
+    await tester.ensureVisible(send);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Check your inbox'), findsOneWidget);
+    expectLogo();
+  });
+
+  for (final size in [
+    const Size(320, 568),
+    const Size(390, 844),
+    const Size(430, 932),
+    const Size(1024, 1366),
+  ]) {
+    testWidgets('auth forms scroll above the keyboard at $size', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      for (final (screen, action) in <(Widget, String)>[
+        (const LoginScreen(), 'Continue My Yatra'),
+        (const RegisterScreen(), 'Create My Account'),
+        (const ForgotPasswordScreen(), 'Send Reset Link'),
+        (
+          AdminLoginScreen(signIn: (_, _) async {}, onBack: () {}),
+          'Sign In as Administrator',
+        ),
+      ]) {
+        tester.view.resetViewInsets();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery.withClampedTextScaling(
+              minScaleFactor: 1.6,
+              maxScaleFactor: 1.6,
+              child: screen,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final last = find.byType(TextFormField).last;
+        await tester.ensureVisible(last);
+        await tester.showKeyboard(last);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(last);
+        await tester.pumpAndSettle();
+        expect(last.hitTestable(), findsOneWidget);
+        final submit = find.text(action);
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+        expect(submit.hitTestable(), findsOneWidget);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        expect(tester.state<FormFieldState<String>>(last).hasError, isTrue);
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
+
+  testWidgets('registration validates confirmation and returns to login', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+    Future<void> tap(String text) async {
+      final target = find.text(text);
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Join MyYatra');
+    final fields = find.byType(TextFormField);
+    expect(fields, findsNWidgets(4));
+    await tester.enterText(fields.at(2), 'password1');
+    await tester.enterText(fields.last, 'password2');
+    await tap('Create My Account');
+    expect(find.text('Passwords do not match'), findsOneWidget);
+    await tap('Privacy Policy & Terms');
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tap('Close');
+    await tap('Sign in');
+    expect(find.text('Namaste, Explorer!'), findsOneWidget);
+  });
+
+  testWidgets(
+    'admin submission disables duplicate taps and recovers from network errors',
+    (tester) async {
+      final pending = Completer<void>();
+      var calls = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminLoginScreen(
+            signIn: (_, _) {
+              calls++;
+              return pending.future;
+            },
+            onBack: () {},
+          ),
+        ),
+      );
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.first, 'admin@example.test');
+      await tester.enterText(fields.last, 'test input');
+      final button = find.byType(ElevatedButton);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(tester.widget<ElevatedButton>(button).onPressed, isNull);
+      pending.completeError(
+        FirebaseAuthException(code: 'network-request-failed'),
+      );
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+      expect(find.text('Check your connection and try again.'), findsOneWidget);
+      expect(tester.widget<ElevatedButton>(button).onPressed, isNotNull);
+    },
+  );
+
   group('LoginScreen', () {
     testWidgets('password is hidden by default and the eye icon toggles it', (
       tester,
@@ -151,8 +308,8 @@ void main() {
     testWidgets('shows validation messages for empty fields', (tester) async {
       await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
 
-      await tester.ensureVisible(find.text('Sign in'));
-      await tester.tap(find.text('Sign in'));
+      await tester.ensureVisible(find.text('Continue My Yatra'));
+      await tester.tap(find.text('Continue My Yatra'));
       await tester.pump();
 
       final fields = find.byType(TextFormField);
@@ -175,23 +332,42 @@ void main() {
       await tester.tap(find.text('Forgot password?'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Forgot your password?'), findsOneWidget);
-      expect(find.text('Send reset link'), findsOneWidget);
+      expect(find.text('Find Your Way Back.'), findsOneWidget);
+      expect(find.text('Send Reset Link'), findsOneWidget);
     });
 
-    testWidgets('Register here link opens the registration screen', (
+    testWidgets('Join MyYatra link opens the registration screen', (
       tester,
     ) async {
-      await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+      final auth = _RecordingAuth();
+      var registrationCompleted = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LoginScreen(
+            auth: auth,
+            useEmulator: true,
+            onRegistrationComplete: () => registrationCompleted = true,
+          ),
+        ),
+      );
 
-      expect(find.text('Register here'), findsOneWidget);
-      await tester.ensureVisible(find.text('Register here'));
-      await tester.tap(find.text('Register here'));
+      expect(find.text('Join MyYatra'), findsOneWidget);
+      await tester.ensureVisible(find.text('Join MyYatra'));
+      await tester.tap(find.text('Join MyYatra'));
       await tester.pumpAndSettle();
 
       expect(find.byType(RegisterScreen), findsOneWidget);
       expect(
-        find.text('Create your account and explore Nepal'),
+        tester.widget<RegisterScreen>(find.byType(RegisterScreen)).auth,
+        same(auth),
+      );
+      final registerScreen = tester.widget<RegisterScreen>(
+        find.byType(RegisterScreen),
+      );
+      registerScreen.onRegistrationComplete?.call();
+      expect(registrationCompleted, isTrue);
+      expect(
+        find.text('Every great journey begins with a single step.'),
         findsOneWidget,
       );
     });
@@ -206,16 +382,16 @@ void main() {
         ' user@example.com ',
       );
       await tester.enterText(find.byType(TextFormField).last, 'test input');
-      await tester.ensureVisible(find.text('Sign in'));
-      await tester.tap(find.text('Sign in'));
+      await tester.ensureVisible(find.text('Continue My Yatra'));
+      await tester.tap(find.text('Continue My Yatra'));
       await tester.pumpAndSettle();
       expect(auth.signedInEmail, 'user@example.com');
 
       await tester.ensureVisible(find.text('Forgot password?'));
       await tester.tap(find.text('Forgot password?'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Send reset link'));
-      await tester.tap(find.text('Send reset link'));
+      await tester.ensureVisible(find.text('Send Reset Link'));
+      await tester.tap(find.text('Send Reset Link'));
       await tester.pumpAndSettle();
       expect(auth.resetEmail, 'user@example.com');
       expect(find.text('Check your inbox'), findsOneWidget);
@@ -251,8 +427,8 @@ void main() {
       );
 
       await tester.enterText(find.byType(TextFormField), 'not-an-email');
-      await tester.ensureVisible(find.text('Send reset link'));
-      await tester.tap(find.text('Send reset link'));
+      await tester.ensureVisible(find.text('Send Reset Link'));
+      await tester.tap(find.text('Send Reset Link'));
       await tester.pump();
 
       expect(find.text('Enter a valid email address'), findsOneWidget);
@@ -272,8 +448,8 @@ void main() {
       );
 
       await tester.enterText(find.byType(TextFormField), '  user@example.com ');
-      await tester.ensureVisible(find.text('Send reset link'));
-      await tester.tap(find.text('Send reset link'));
+      await tester.ensureVisible(find.text('Send Reset Link'));
+      await tester.tap(find.text('Send Reset Link'));
       await tester.pumpAndSettle();
 
       expect(sentTo, ['user@example.com']);
@@ -295,8 +471,8 @@ void main() {
         ),
       );
 
-      await tester.ensureVisible(find.text('Send reset link'));
-      await tester.tap(find.text('Send reset link'));
+      await tester.ensureVisible(find.text('Send Reset Link'));
+      await tester.tap(find.text('Send Reset Link'));
       await tester.pumpAndSettle();
 
       expect(
@@ -320,8 +496,8 @@ void main() {
         ),
       );
 
-      await tester.ensureVisible(find.text('Send reset link'));
-      await tester.tap(find.text('Send reset link'));
+      await tester.ensureVisible(find.text('Send Reset Link'));
+      await tester.tap(find.text('Send Reset Link'));
       await tester.pumpAndSettle();
 
       expect(
@@ -340,8 +516,8 @@ void main() {
         ),
       );
 
-      await tester.ensureVisible(find.text('Send reset link'));
-      await tester.tap(find.text('Send reset link'));
+      await tester.ensureVisible(find.text('Send Reset Link'));
+      await tester.tap(find.text('Send Reset Link'));
       await tester.pumpAndSettle();
       expect(find.text('Check your inbox'), findsOneWidget);
 
@@ -349,7 +525,7 @@ void main() {
       await tester.tap(find.text('Use a different email'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Send reset link'), findsOneWidget);
+      expect(find.text('Send Reset Link'), findsOneWidget);
       expect(find.text('Check your inbox'), findsNothing);
     });
   });
@@ -386,7 +562,7 @@ Future<void> _submitLogin(WidgetTester tester, String email) async {
   await tester.enterText(fields.first, email);
   await tester.ensureVisible(fields.last);
   await tester.enterText(fields.last, 'test input');
-  final submit = find.text('Sign in');
+  final submit = find.text('Continue My Yatra');
   await tester.ensureVisible(submit);
   await tester.tap(submit);
   await tester.pumpAndSettle();

@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 
 import '../data/data_use_inputs.dart';
 import '../models/district_model.dart';
@@ -10,7 +14,8 @@ import '../models/place_model.dart';
 import '../models/travel_habits_model.dart';
 import '../models/visit_model.dart';
 import 'personal_travel_service.dart';
-import 'travel_habits_service.dart';
+import 'saved_travel_preferences.dart';
+import '../models/journey_dna.dart';
 
 /// Everything derived from the user's own data, together in one snapshot.
 class TravelInsights {
@@ -31,6 +36,13 @@ class TravelInsights {
 
   /// When this snapshot was last calculated and saved.
   final DateTime? updatedAt;
+
+  static bool shouldReplaceScores(
+    Map<String, int> existing,
+    Map<String, int> calculated,
+  ) =>
+      calculated.values.any((score) => score > 0) ||
+      !existing.values.any((score) => score > 0);
 
   /// The same snapshot read back from Firestore.
   factory TravelInsights.fromMap(Map<String, dynamic>? data) {
@@ -60,6 +72,13 @@ class TravelInsights {
         coveragePercent: values['gapCoverage'] is int
             ? values['gapCoverage'] as int
             : 0,
+        experienceVisitCounts: _optionalScoreMap(values['gapExperienceCounts']),
+        recordedVisits: values['gapRecordedVisits'] is int
+            ? values['gapRecordedVisits'] as int
+            : null,
+        lowVisitThreshold: values['gapLowVisitThreshold'] is int
+            ? values['gapLowVisitThreshold'] as int
+            : 2,
       ),
       recommendations: [
         for (final raw
@@ -81,11 +100,7 @@ class TravelInsights {
                   : null,
             ),
       ],
-      dnaScores: {
-        if (values['dnaScores'] is Map)
-          for (final entry in (values['dnaScores'] as Map).entries)
-            if (entry.value is int) entry.key.toString(): entry.value as int,
-      },
+      dnaScores: _scoreMap(values['dnaScores']),
       updatedAt: updatedAt,
     );
   }
@@ -100,6 +115,11 @@ class TravelInsights {
       'gapUnvisited': gapAnalysis.unvisitedDistricts,
       'gapMissingTypes': gapAnalysis.missingExperienceTypes,
       'gapCoverage': gapAnalysis.coveragePercent,
+      if (gapAnalysis.experienceVisitCounts != null)
+        'gapExperienceCounts': gapAnalysis.experienceVisitCounts,
+      if (gapAnalysis.recordedVisits != null)
+        'gapRecordedVisits': gapAnalysis.recordedVisits,
+      'gapLowVisitThreshold': gapAnalysis.lowVisitThreshold,
       'recommendations': [
         for (final idea in recommendations)
           {
@@ -118,25 +138,75 @@ class TravelInsights {
     if (value is! List) return const [];
     return value.whereType<String>().toList(growable: false);
   }
+
+  static Map<String, int> _scoreMap(Object? raw) {
+    if (raw is! Map) return const {};
+    final scores = <String, int>{};
+    for (final entry in raw.entries) {
+      if (entry.value is! int) continue;
+      final key = entry.key.toString();
+      final normalized = key.trim().toLowerCase();
+      if (normalized == 'historical' || normalized == 'religious/spiritual') {
+        continue;
+      }
+      scores[_canonicalScoreCategory(key)] = entry.value as int;
+    }
+    for (final entry in raw.entries) {
+      if (entry.value is! int) continue;
+      final key = entry.key.toString();
+      if (key.trim().toLowerCase() == 'historical' ||
+          key.trim().toLowerCase() == 'religious/spiritual') {
+        scores[_canonicalScoreCategory(key)] = entry.value as int;
+      }
+    }
+    return Map.unmodifiable(scores);
+  }
+
+  static Map<String, int>? _optionalScoreMap(Object? raw) =>
+      raw is Map ? _scoreMap(raw) : null;
+
+  static String _canonicalScoreCategory(String category) =>
+      switch (category.trim().toLowerCase()) {
+        'history' || 'historical' => 'Historical',
+        'spiritual' ||
+        'religious / spiritual' ||
+        'religious/spiritual' => 'Religious/Spiritual',
+        _ => category,
+      };
 }
 
 /// Builds Journey DNA, gap analysis, and recommendations from private user
 /// records plus public district/place information.
 class TravelInsightsService {
-  TravelInsightsService({
+  static const _queryTimeout = Duration(seconds: 20);
+  factory TravelInsightsService({
     PersonalTravelService? personal,
     FirebaseFirestore? firestore,
     FirebaseAuth? auth,
-    TravelHabitsService? habits,
-  }) : _personal = personal ?? PersonalTravelService(),
-       _firestore = firestore ?? FirebaseFirestore.instance,
-       _auth = auth ?? FirebaseAuth.instance,
-       _habits = habits ?? FirestoreTravelHabitsService();
+  }) {
+    final session =
+        auth ??
+        (firestore == null
+            ? FirebaseAuth.instance
+            : FirebaseAuth.instanceFor(app: firestore.app));
+    final db = firestore ?? FirebaseFirestore.instanceFor(app: session.app);
+    if (session.app.name != db.app.name ||
+        session.app.options.projectId != db.app.options.projectId) {
+      throw ArgumentError(
+        'Insights require the same Firebase app for Auth and Firestore.',
+      );
+    }
+    return TravelInsightsService._(
+      personal ?? PersonalTravelService(auth: session, firestore: db),
+      db,
+      session,
+    );
+  }
 
+  TravelInsightsService._(this._personal, this._firestore, this._auth);
   final PersonalTravelService _personal;
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
-  final TravelHabitsService _habits;
 
   String get _uid {
     final uid = _auth.currentUser?.uid;
@@ -149,20 +219,79 @@ class TravelInsightsService {
   DocumentReference<Map<String, dynamic>> get _snapshotDocument =>
       _firestore.doc('users/$_uid/insights/current');
 
+  Future<T> _readStage<T>(String stage, Future<T> Function() read) async {
+    debugPrint('Journey insights: loading $stage');
+    try {
+      final value = await read().timeout(
+        _queryTimeout,
+        onTimeout: () => throw TimeoutException(
+          'Journey insights $stage timed out. Please retry.',
+          _queryTimeout,
+        ),
+      );
+      debugPrint('Journey insights: loaded $stage');
+      return value;
+    } on Object catch (error, stackTrace) {
+      final detail = error is FirebaseException
+          ? 'Firebase error code ${error.code}'
+          : error is TimeoutException
+          ? 'request timed out'
+          : error.runtimeType.toString();
+      debugPrint('Journey insights: $stage failed ($detail)');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
   /// Reads the last saved snapshot straight from the server so a reopened page
   /// never shows cached or outdated results.
   Future<TravelInsights?> loadSaved() async {
-    final snapshot = await _snapshotDocument.get(
-      const GetOptions(source: Source.server),
+    final snapshot = await _readStage(
+      'saved snapshot',
+      () => _snapshotDocument.get(const GetOptions(source: Source.server)),
     );
     if (!snapshot.exists) return null;
     return TravelInsights.fromMap(snapshot.data());
   }
 
+  /// Streams the persisted owner snapshot so the insights view follows
+  /// Firestore updates without substituting a locally computed result.
+  Stream<TravelInsights?> watchSaved() {
+    try {
+      return _snapshotDocument
+          .snapshots()
+          .map((snapshot) {
+            if (!snapshot.exists) {
+              debugPrint('Journey insights: saved snapshot is absent');
+              return null;
+            }
+            return TravelInsights.fromMap(snapshot.data());
+          })
+          .transform(
+            StreamTransformer<TravelInsights?, TravelInsights?>.fromHandlers(
+              handleError: (error, stackTrace, sink) {
+                final detail = error is FirebaseException
+                    ? 'Firebase error code ${error.code}'
+                    : error.runtimeType.toString();
+                debugPrint('Journey insights: saved stream failed ($detail)');
+                debugPrintStack(stackTrace: stackTrace);
+                sink.addError(error, stackTrace);
+              },
+            ),
+          );
+    } on Object catch (error, stackTrace) {
+      return Stream<TravelInsights?>.error(error, stackTrace);
+    }
+  }
+
   /// Rebuilds DNA and gaps from the latest saved user data and persists the
   /// result with a fresh timestamp.
   Future<TravelInsights> recalculate() async {
+    final owner = _uid;
     final insights = await build();
+    if (owner != _uid) {
+      throw const PersonalTravelException('The signed-in user changed.');
+    }
     final saved = TravelInsights(
       dna: insights.dna,
       gapAnalysis: insights.gapAnalysis,
@@ -170,22 +299,54 @@ class TravelInsightsService {
       dnaScores: insights.dnaScores,
       updatedAt: DateTime.now(),
     );
-    await _snapshotDocument.set(saved.toFirestore());
+    if (!saved.dnaScores.values.any((score) => score > 0)) {
+      final existingSnapshot = await _readStage(
+        'existing saved snapshot',
+        () => _snapshotDocument.get(const GetOptions(source: Source.server)),
+      );
+      if (existingSnapshot.exists) {
+        final existing = TravelInsights.fromMap(existingSnapshot.data());
+        if (!TravelInsights.shouldReplaceScores(
+          existing.dnaScores,
+          saved.dnaScores,
+        )) {
+          return existing;
+        }
+      }
+    }
+    await _readStage(
+      'saving calculated insights',
+      () => _snapshotDocument.set(saved.toFirestore()),
+    );
     return saved;
   }
 
   Future<TravelInsights> build({bool saveDna = false}) async {
-    TravelHabitsModel? preferences;
-    try {
-      preferences = await _habits.load();
-    } catch (_) {
-      // Preferences are optional; the rest of the insight inputs still work.
-    }
-    final visits = await _personal.getVisitsOnce();
-    final journal = await _personal.getJournalEntriesOnce();
-    final photos = await _personal.getPhotosOnce();
-    final districtsSnapshot = await _firestore.collection('districts').get();
-    final placesSnapshot = await _firestore.collection('places').get();
+    final owner = _uid;
+    final preferences = await _readStage(
+      'travel preferences',
+      () => FirestoreSavedTravelPreferences(_auth, owner).watch().first,
+    );
+    final visits = await _readStage('private visits', _personal.getVisitsOnce);
+    debugPrint('Journey insights: private visits returned ${visits.length}');
+    final journal = await _readStage(
+      'private journal entries',
+      _personal.getJournalEntriesOnce,
+    );
+    final photos = await _readStage('private photos', _personal.getPhotosOnce);
+    final districtsSnapshot = await _readStage(
+      'public districts catalog',
+      () => _firestore.collection('districts').get(),
+    );
+    final placesSnapshot = await _readStage(
+      'public places catalog',
+      () => _firestore.collection('places').get(),
+    );
+    debugPrint(
+      'Journey insights: public catalogs returned '
+      '${districtsSnapshot.docs.length} districts and '
+      '${placesSnapshot.docs.length} places',
+    );
     final districts = districtsSnapshot.docs
         .map(DistrictModel.fromFirestore)
         .toList(growable: false);
@@ -193,13 +354,17 @@ class TravelInsightsService {
         .map(PlaceModel.fromFirestore)
         .toList(growable: false);
 
+    if (owner != _uid) {
+      throw const PersonalTravelException('The signed-in user changed.');
+    }
     final insights = compute(
       visits: visits,
       journal: journal,
       photos: photos,
       districts: districts,
       places: places,
-      preferences: preferences,
+      resolvedPreferences: preferences.journeyDna,
+      calculatedAt: DateTime.now(),
     );
     if (saveDna) {
       await _personal.saveJourneyDna(insights.dna);
@@ -215,50 +380,45 @@ class TravelInsightsService {
     required List<DistrictModel> districts,
     required List<PlaceModel> places,
     TravelHabitsModel? preferences,
+    JourneyDnaPreferences? resolvedPreferences,
+    DateTime? calculatedAt,
+    int lowExperienceVisitThreshold = 2,
   }) {
     final districtById = {
       for (final district in districts) district.id: district,
     };
-    final scores = {for (final type in journeyExperienceTypes) type: 0};
-
-    if (preferences != null) {
-      for (final interest in preferences.interests) {
-        if (scores.containsKey(interest)) {
-          scores[interest] = scores[interest]! + 3;
-        }
-      }
-      final style = _styleToCategory[preferences.travelStyle];
-      if (style != null && scores.containsKey(style)) {
-        scores[style] = scores[style]! + 2;
-      }
-    }
+    final resolved =
+        resolvedPreferences ??
+        SavedTravelPreferences.fromMap(preferences?.toFirestore()).journeyDna;
+    final scores = JourneyDna.score(
+      preferences: resolved,
+      visits: visits,
+      districts: districts,
+      places: places,
+    ).scores;
+    // Preserve journal, rating and photo evidence for suggestions separately
+    // so the DNA chart uses exactly the dashboard's six scoring categories.
+    final suggestionScores = {...scores, 'Photography': 0};
 
     void addKeywordScores(String text, int weight) {
       final lower = text.toLowerCase();
       for (final entry in _keywords.entries) {
         for (final keyword in entry.value) {
           if (lower.contains(keyword)) {
-            scores[entry.key] = scores[entry.key]! + weight;
+            suggestionScores[entry.key] = suggestionScores[entry.key]! + weight;
           }
         }
       }
     }
 
-    final visitedDistrictIds = <String>{};
+    final visitedDistrictIds = {...resolved.completedDistrictIds};
     for (final visit in visits) {
       if (visit.districtId.isNotEmpty) visitedDistrictIds.add(visit.districtId);
       final district = districtById[visit.districtId];
-      if (district != null) {
-        for (final type in district.experienceTypes) {
-          if (scores.containsKey(type)) {
-            scores[type] = scores[type]! + 3;
-          }
-        }
-      }
       if ((visit.rating ?? 0) >= 4) {
         for (final type in district?.experienceTypes ?? const <String>[]) {
-          if (scores.containsKey(type)) {
-            scores[type] = scores[type]! + 1;
+          if (suggestionScores.containsKey(type)) {
+            suggestionScores[type] = suggestionScores[type]! + 1;
           }
         }
       }
@@ -320,10 +480,22 @@ class TravelInsightsService {
       unvisitedDistricts: unvisitedDistricts,
       missingExperienceTypes: missingExperienceTypes,
       coveragePercent: coveragePercent,
+      experienceVisitCounts: _experienceVisitCounts(visits, places),
+      recordedVisits: visits.map((visit) => visit.id).toSet().length,
+      lowVisitThreshold: lowExperienceVisitThreshold < 0
+          ? 0
+          : lowExperienceVisitThreshold,
     );
 
+    final suggestionTraits =
+        suggestionScores.keys
+            .where((key) => suggestionScores[key]! > 0)
+            .toList()
+          ..sort(
+            (a, b) => suggestionScores[b]!.compareTo(suggestionScores[a]!),
+          );
     final recommendations = _recommendations(
-      traits: traits,
+      traits: suggestionTraits.take(3).toList(),
       missingExperienceTypes: missingExperienceTypes,
       unvisited: sortedDistricts
           .where((district) => !visitedDistrictIds.contains(district.id))
@@ -336,7 +508,48 @@ class TravelInsightsService {
       gapAnalysis: gap,
       recommendations: recommendations,
       dnaScores: Map<String, int>.unmodifiable(scores),
+      updatedAt: calculatedAt,
     );
+  }
+
+  static Map<String, int> _experienceVisitCounts(
+    List<VisitModel> visits,
+    List<PlaceModel> places,
+  ) {
+    final placeById = {for (final place in places) place.id: place};
+    final visitsById = <String, Set<String>>{};
+    for (final visit in visits) {
+      final categories = <String>{};
+      final place = placeById[visit.placeId];
+      if (place != null) {
+        final category = _canonicalExperienceCategory(place.category);
+        if (category != null) categories.add(category);
+      }
+      for (final activity in visit.activityTypes) {
+        final category = _canonicalExperienceCategory(activity);
+        if (category != null) categories.add(category);
+      }
+      visitsById.putIfAbsent(visit.id, () => <String>{}).addAll(categories);
+    }
+    return Map.unmodifiable({
+      for (final category in journeyExperienceTypes)
+        category: visitsById.values
+            .where((types) => types.contains(category))
+            .length,
+    });
+  }
+
+  static String? _canonicalExperienceCategory(String value) {
+    final normalized = value.trim().toLowerCase().replaceAll(' ', '');
+    return switch (normalized) {
+      'nature' => 'Nature',
+      'adventure' => 'Adventure',
+      'culture' || 'cultural' => 'Culture',
+      'food' => 'Food',
+      'history' || 'historical' => 'Historical',
+      'spiritual' || 'religious/spiritual' => 'Religious/Spiritual',
+      _ => null,
+    };
   }
 
   static String _summaryFor(
@@ -346,6 +559,9 @@ class TravelInsightsService {
     int photoCount,
   ) {
     if (visitCount == 0 && journalCount == 0 && photoCount == 0) {
+      if (traits.isNotEmpty) {
+        return 'Your current preferences and completed journeys point to ${_joinTraits(traits)}.';
+      }
       return 'Add a visit, journal entry, or photo to start forming your '
           'Journey DNA.';
     }
@@ -406,13 +622,6 @@ class TravelInsightsService {
     return results.take(5).toList(growable: false);
   }
 
-  static const Map<String, String> _styleToCategory = {
-    'Adventure': 'Adventure',
-    'Cultural': 'Culture',
-    'Historical': 'History',
-    'Nature': 'Nature',
-  };
-
   static const Map<String, List<String>> _keywords = {
     'Nature': [
       'mountain',
@@ -456,7 +665,7 @@ class TravelInsightsService {
       'music',
       'ritual',
     ],
-    'History': [
+    'Historical': [
       'fort',
       'palace',
       'durbar',
@@ -502,13 +711,18 @@ class TravelProfileSync {
 
   /// Test hook: replaces the Firestore-backed recalculation.
   Future<void> Function()? recalculateOverride;
+  FirebaseAuth? session;
 
   Future<void>? _running;
   bool _again = false;
   Future<void> _settled = Future<void>.value();
+  FirebaseAuth? _requestedAuth;
+  FirebaseFirestore? _requestedFirestore;
 
   /// Requests a recalculation without blocking the caller.
-  void request() {
+  void request({FirebaseAuth? auth, FirebaseFirestore? firestore}) {
+    _requestedAuth = auth ?? _requestedAuth;
+    _requestedFirestore = firestore ?? _requestedFirestore;
     if (_running != null) {
       _again = true;
       return;
@@ -526,13 +740,63 @@ class TravelProfileSync {
   /// Awaits any running recalculation so a page can show fresh results.
   Future<void> settled() => _running ?? _settled;
 
+  /// Recalculates and propagates failures when the caller needs a confirmed
+  /// refresh before reporting a preference save as complete.
+  Future<TravelInsights?> refreshNow({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+  }) async {
+    while (_running != null) {
+      await _running;
+    }
+    return _recalculate(auth: auth, firestore: firestore);
+  }
+
+  Future<TravelInsights?> _recalculate({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+  }) async {
+    final override = recalculateOverride;
+    if (override != null) {
+      await override();
+      return null;
+    } else if (auth == null && firestore == null) {
+      return TravelInsightsService().recalculate();
+    } else {
+      final activeAuth = auth ?? FirebaseAuth.instance;
+      final activeFirestore =
+          firestore ?? FirebaseFirestore.instanceFor(app: activeAuth.app);
+      return TravelInsightsService(
+        auth: activeAuth,
+        firestore: activeFirestore,
+        personal: PersonalTravelService(
+          auth: activeAuth,
+          firestore: activeFirestore,
+          photoStorage: FirebasePhotoStorage(
+            storage: FirebaseStorage.instanceFor(app: activeAuth.app),
+          ),
+        ),
+      ).recalculate();
+    }
+  }
+
   Future<void> _run() async {
+    final auth = _requestedAuth;
+    final firestore = _requestedFirestore;
+    _requestedAuth = null;
+    _requestedFirestore = null;
     try {
       final override = recalculateOverride;
       if (override != null) {
         await override();
       } else {
-        await TravelInsightsService().recalculate();
+        final activeAuth = auth ?? session;
+        if (activeAuth?.currentUser != null) {
+          await TravelInsightsService(
+            auth: activeAuth,
+            firestore: firestore,
+          ).recalculate();
+        }
       }
     } catch (_) {
       // Background refresh is best-effort; the next visit retries.
