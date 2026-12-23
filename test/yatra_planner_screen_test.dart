@@ -37,6 +37,14 @@ void main() {
       await tester.ensureVisible(find.text('Find My Yatra'));
       await tester.tap(find.text('Find My Yatra'));
       await tester.pumpAndSettle();
+      final requirements = find.text('Tickets and permits');
+      await tester.ensureVisible(requirements);
+      await tester.pumpAndSettle();
+      await tester.tap(requirements);
+      await tester.pumpAndSettle();
+      expect(find.text('Information Unavailable'), findsNWidgets(2));
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
       final button = find.byTooltip('Plan trip to Kaski');
       await tester.ensureVisible(button);
       await tester.pumpAndSettle();
@@ -53,6 +61,52 @@ void main() {
       expect(saved.single.status, JourneyRecordStatus.planned);
     },
   );
+
+  testWidgets('ticket access scrolls on small screens without opening a trip', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            textScaler: TextScaler.linear(1.3),
+          ),
+          child: YatraPlannerScreen(
+            watchRanked: () => Stream.value([
+              for (final name in [
+                'Kaski',
+                'Nawalparasi (Bardaghat Susta East)',
+              ])
+                RankedRecommendation(
+                  district: district(name, ['Nature'], 'Spring'),
+                ),
+            ]),
+            onOpenDistrict: (_) => fail('Unexpected district navigation'),
+            saveTrip: (_) async => fail('Unexpected trip save'),
+          ),
+        ),
+      ),
+    );
+    for (final action in [
+      find.text('Find My Yatra'),
+      find.text('Tickets and permits').last,
+    ]) {
+      await tester.scrollUntilVisible(
+        action,
+        140,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Information Unavailable'), findsNWidgets(2));
+    expect(find.textContaining('Free'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'trip experience and supported catalog season filter results locally',

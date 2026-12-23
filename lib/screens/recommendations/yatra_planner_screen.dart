@@ -1,12 +1,15 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 import '../../models/journey_record_model.dart';
+import '../../models/place_model.dart';
 import '../profile/profile_screen.dart' show showTripPlannerForm;
 import '../../models/recommendation_filters.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/showcase_theme.dart';
+import '../../widgets/entry_requirements.dart';
 import '../../widgets/less_explored_label.dart';
 
 /// Trip-specific selections remain local to this route and never save to profile.
@@ -133,6 +136,7 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: _experience,
+            isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Experience preference',
             ),
@@ -155,6 +159,7 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
           const SizedBox(height: 12),
           DropdownButtonFormField<RecommendationSeason>(
             initialValue: _season,
+            isExpanded: true,
             decoration: const InputDecoration(labelText: 'Preferred season'),
             items: RecommendationSeason.values
                 .map(
@@ -234,6 +239,7 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
                                   ),
                                 ),
                               Text(item.reasons.join(' ')),
+                              _tickets(item.district),
                             ],
                           ),
                           onTap: widget.onOpenDistrict == null
@@ -249,6 +255,43 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
         ],
       ),
     ),
+  );
+}
+
+Widget _tickets(DistrictModel district) {
+  final ref = district.catalogRef;
+  if (ref == null || ref.path != 'districts/${district.id}') {
+    return const EntryRequirements(parent: null);
+  }
+  return EntryRequirements(
+    parent: ref,
+    districtName: district.name,
+    loadPlaces: () async {
+      // A single server read avoids treating an empty offline cache as a
+      // district with no places. Only the chosen place loads its requirements.
+      final result = await ref.firestore
+          .collection('places')
+          .where('districtId', isEqualTo: district.id)
+          .get(const GetOptions(source: Source.server));
+      final places =
+          result.docs
+              .map(PlaceModel.fromFirestore)
+              .where(
+                (p) =>
+                    p.districtId == district.id &&
+                    p.catalogRef?.path == 'places/${p.id}' &&
+                    p.name.trim().isNotEmpty,
+              )
+              .toList()
+            ..sort((a, b) => a.name.compareTo(b.name));
+      return [
+        for (final place in places)
+          (
+            name: place.name,
+            load: () => EntryRequirements.fetch(place.catalogRef),
+          ),
+      ];
+    },
   );
 }
 
