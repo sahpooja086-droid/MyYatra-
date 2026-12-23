@@ -3,16 +3,12 @@ import 'package:flutter/material.dart';
 import 'paper_dashboard.dart' show dashboardPaper, PaperHeading;
 
 const _wine = Color(0xFF86263B);
-const _ink = Color(0xFF491522);
+
 const _gold = Color(0xFFF8BE48);
 const _pink = Color(0xFFF4B4BF);
 const _lavender = Color(0xFFAB8BB9);
 const _olive = Color(0xFF788B49);
-const _body = TextStyle(
-  fontFamily: 'Showcase Poppins',
-  fontSize: 14,
-  color: _ink,
-);
+const _body = TextStyle(fontFamily: 'Showcase Poppins', fontSize: 14);
 const _radius = BorderRadius.all(Radius.circular(20));
 
 class TravelPassport extends StatelessWidget {
@@ -57,13 +53,13 @@ class TravelPassport extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'My Travel Passport',
                 style: TextStyle(
                   fontFamily: 'Showcase Playfair Display',
                   fontSize: 27,
                   fontWeight: FontWeight.bold,
-                  color: _ink,
+                  color: Theme.of(context).colorScheme.onSurface,
                   height: 1.25,
                 ),
               ),
@@ -72,7 +68,7 @@ class TravelPassport extends StatelessWidget {
               const SizedBox(height: 20),
               const PaperHeading('My Travels'),
               const SizedBox(height: 10),
-              _group([
+              _group(context, [
                 _row('Travel History', Icons.route_outlined, _gold, onHistory),
                 _row('Favourites', Icons.favorite_border, _pink, onFavourites),
                 _row(
@@ -98,7 +94,7 @@ class TravelPassport extends StatelessWidget {
               const SizedBox(height: 20),
               const PaperHeading('Account & Settings'),
               const SizedBox(height: 10),
-              _group([
+              _group(context, [
                 _row(
                   'Settings',
                   Icons.settings_outlined,
@@ -310,8 +306,8 @@ class TravelPassport extends StatelessWidget {
     );
   }
 
-  Widget _group(List<Widget> rows) => Material(
-    color: const Color(0xFFFFFBF5),
+  Widget _group(BuildContext context, List<Widget> rows) => Material(
+    color: Theme.of(context).colorScheme.surface,
     clipBehavior: Clip.antiAlias,
     shape: const RoundedRectangleBorder(
       borderRadius: _radius,

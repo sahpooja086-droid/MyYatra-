@@ -46,7 +46,7 @@ class _ProvinceDetailsScreenState extends State<ProvinceDetailsScreen> {
                     FilledButton(
                       onPressed: _retry,
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF8E2442),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                       ),
                       child: const Text('Retry'),
                     ),
@@ -162,7 +162,7 @@ class _ProvinceBody extends StatelessWidget {
           for (final district in unvisited)
             Card(
               margin: const EdgeInsets.only(bottom: 8),
-              color: const Color(0xFFFFFDF9),
+              color: Theme.of(context).colorScheme.surface,
               child: ListTile(
                 key: ValueKey('unvisited-${district.id}'),
                 leading: const Icon(
@@ -190,7 +190,7 @@ class _ProvinceBody extends StatelessWidget {
           for (final district in visited)
             Card(
               margin: const EdgeInsets.only(bottom: 8),
-              color: const Color(0xFFFFFDF9),
+              color: Theme.of(context).colorScheme.surface,
               child: ListTile(
                 key: ValueKey('visited-${district.id}'),
                 leading: const Icon(

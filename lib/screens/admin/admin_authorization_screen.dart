@@ -33,8 +33,8 @@ class AdminAuthorizationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ShowcaseTheme(
     child: Scaffold(
-      backgroundColor: AppColors.cream,
-      appBar: adminAppBar('Admin Authorization'),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: adminAppBar(context, 'Admin Authorization'),
       body: AdminPaper(
         child: Center(
           child: SingleChildScrollView(
@@ -58,7 +58,7 @@ class AdminAuthorizationScreen extends StatelessWidget {
                     liveRegion: true,
                     child: Text(
                       title,
-                      style: adminHeading(29),
+                      style: adminHeading(context, 29),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -66,12 +66,12 @@ class AdminAuthorizationScreen extends StatelessWidget {
                   Text(message, textAlign: TextAlign.center),
                   if (granted) ...[
                     const SizedBox(height: AppSpace.section),
-                    const ShowcaseCard(
+                    ShowcaseCard(
                       padding: EdgeInsets.zero,
                       child: ListTile(
                         leading: Icon(
                           Icons.verified_user_outlined,
-                          color: AppColors.maroon,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                         title: Text('Role: Administrator'),
                         subtitle: Text('District and place management'),

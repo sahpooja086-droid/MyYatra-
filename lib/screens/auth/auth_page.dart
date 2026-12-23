@@ -27,7 +27,7 @@ class AuthPage extends StatelessWidget {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     return ShowcaseTheme(
       child: Scaffold(
-        backgroundColor: ShowcaseColors.paperCream,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: showBack
             ? AppBar(scrolledUnderElevation: 0, elevation: 0)
             : null,
@@ -105,19 +105,22 @@ class _AuthHeader extends StatelessWidget {
       const MyYatraLogo(size: MyYatraLogoSize.medium),
       if (tagline) ...[
         const SizedBox(height: 8),
-        const Text(
+        Text(
           MyYatraLogo.tagline,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: ShowcaseColors.burgundy,
+            color: Theme.of(context).colorScheme.primary,
           ),
         ),
       ],
       SizedBox(height: dense ? 16 : 28),
       if (administrator) ...[
-        const Icon(Icons.shield_outlined, color: ShowcaseColors.burgundy),
+        Icon(
+          Icons.shield_outlined,
+          color: Theme.of(context).colorScheme.primary,
+        ),
         const SizedBox(height: 10),
       ],
       Semantics(
@@ -143,8 +146,8 @@ class _AuthHeader extends StatelessWidget {
       Text(
         subtitle,
         textAlign: TextAlign.center,
-        style: const TextStyle(
-          color: ShowcaseColors.muted,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
           fontSize: 14,
           height: 1.5,
         ),
@@ -223,7 +226,7 @@ InputDecoration authFormDecoration({
   labelText: label,
   hintText: hint,
   errorMaxLines: 5,
-  prefixIcon: Icon(icon, color: ShowcaseColors.burgundy),
+  prefixIcon: Icon(icon),
   suffixIcon: suffixIcon,
 );
 
@@ -246,7 +249,10 @@ class AuthSwitchLink extends StatelessWidget {
     children: [
       Text(
         prompt,
-        style: const TextStyle(color: ShowcaseColors.muted, fontSize: 14),
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontSize: 14,
+        ),
       ),
       TextButton(
         onPressed: onPressed,

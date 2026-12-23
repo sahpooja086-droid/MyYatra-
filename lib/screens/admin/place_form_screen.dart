@@ -29,9 +29,6 @@ class PlaceFormScreen extends StatefulWidget {
 }
 
 class _PlaceFormScreenState extends State<PlaceFormScreen> {
-  static const Color maroon = AppColors.maroon;
-  static const Color cream = AppColors.cream;
-
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   String? _category;
@@ -130,21 +127,26 @@ class _PlaceFormScreenState extends State<PlaceFormScreen> {
       canPop: !_saving,
       child: ShowcaseTheme(
         child: Scaffold(
-          backgroundColor: cream,
-          appBar: adminAppBar(widget.isEditing ? 'Edit Place' : 'Add Place'),
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          appBar: adminAppBar(
+            context,
+            widget.isEditing ? 'Edit Place' : 'Add Place',
+          ),
           body: AdminPaper(
             child: Form(
               key: _formKey,
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  Text('Place details', style: adminHeading(21)),
+                  Text('Place details', style: adminHeading(context, 21)),
                   const SizedBox(height: 8),
                   Text(
                     isLive
                         ? 'Changes are saved to Firestore.'
                         : 'Preview only: place data is not saved to Firestore.',
-                    style: const TextStyle(color: maroon),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
                   if (widget.isEditing && !selectedDistrictExists) ...[
                     const SizedBox(height: 12),

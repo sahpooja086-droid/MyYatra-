@@ -14,9 +14,12 @@ Future<void> showPrivacyPolicy(BuildContext context) async {
   await showDialog(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text(
+      title: Text(
         'Privacy Policy & Terms',
-        style: TextStyle(color: maroon, fontWeight: FontWeight.bold),
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.primary,
+          fontWeight: FontWeight.bold,
+        ),
       ),
       content: const SingleChildScrollView(
         child: Text(
@@ -33,7 +36,10 @@ Future<void> showPrivacyPolicy(BuildContext context) async {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Close', style: TextStyle(color: maroon)),
+          child: Text(
+            'Close',
+            style: TextStyle(color: Theme.of(context).colorScheme.primary),
+          ),
         ),
       ],
     ),
@@ -210,7 +216,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   obscureText
                       ? Icons.visibility_outlined
                       : Icons.visibility_off_outlined,
-                  color: AppColors.mutedText,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
                 onPressed: toggleVisibility,
               )
@@ -314,7 +320,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               children: [
                 Checkbox(
                   value: _policyAccepted,
-                  activeColor: maroon,
+                  activeColor: Theme.of(context).colorScheme.primary,
                   semanticLabel: 'Accept Privacy Policy & Terms',
                   onChanged: (value) =>
                       setState(() => _policyAccepted = value ?? false),

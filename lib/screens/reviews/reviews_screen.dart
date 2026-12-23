@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../models/review_model.dart';
 import '../../services/review_service.dart';
-import '../auth/auth_widgets.dart';
 import '../common/app_ui.dart';
 import 'review_tile.dart';
 
@@ -42,9 +41,8 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -63,9 +61,13 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: const Color(0xFFDCCBE6)),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.public, color: AuthPalette.maroon, size: 20),
+                Icon(
+                  Icons.public,
+                  color: Theme.of(context).colorScheme.primary,
+                  size: 20,
+                ),
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -145,10 +147,10 @@ class _ReviewFormDialogState extends State<_ReviewFormDialog> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    Navigator.pop(
-      context,
-      (rating: _rating, text: _textController.text.trim()),
-    );
+    Navigator.pop(context, (
+      rating: _rating,
+      text: _textController.text.trim(),
+    ));
   }
 
   @override
@@ -173,7 +175,7 @@ class _ReviewFormDialogState extends State<_ReviewFormDialog> {
                       onPressed: () => setState(() => _rating = i),
                       icon: Icon(
                         i <= _rating ? Icons.star : Icons.star_border,
-                        color: AuthPalette.maroon,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                 ],

@@ -43,7 +43,6 @@ class PlaceManagementScreen extends StatefulWidget {
 
 class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
   static const Color maroon = AppColors.maroon;
-  static const Color cream = AppColors.cream;
   static const String allDistrictsLabel = 'All Districts';
 
   late Stream<List<DistrictModel>> _districtsStream;
@@ -250,10 +249,10 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
           final district = _districtFor(place.districtId, districts);
           return Card(
             shape: adminCardShape,
-            color: AppColors.surface,
+            color: Theme.of(context).colorScheme.surface,
             child: ListTile(
               leading: AdminThumbnail(imageUrl: place.imageUrl),
-              title: Text(place.name, style: adminHeading(17)),
+              title: Text(place.name, style: adminHeading(context, 17)),
               subtitle: Text(
                 district == null
                     ? 'District unavailable'
@@ -269,7 +268,10 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
                     onPressed: _deleting
                         ? null
                         : () => _openForm(place: place, districts: districts),
-                    icon: const Icon(Icons.edit, color: maroon),
+                    icon: Icon(
+                      Icons.edit,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
                   IconButton(
                     key: Key('delete-place-${place.id}'),
@@ -277,7 +279,10 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
                         ? 'Preview delete place'
                         : 'Delete place',
                     onPressed: _deleting ? null : () => _confirmDelete(place),
-                    icon: const Icon(Icons.delete_outline, color: maroon),
+                    icon: Icon(
+                      Icons.delete_outline,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
                 ],
               ),
@@ -297,12 +302,12 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
       stream: _placesStream,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const SliverFillRemaining(
+          return SliverFillRemaining(
             hasScrollBody: false,
             child: Center(
               child: CircularProgressIndicator(
                 key: Key('place-list-loading'),
-                color: maroon,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
           );
@@ -361,9 +366,13 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
           );
         }
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const SliverFillRemaining(
+          return SliverFillRemaining(
             hasScrollBody: false,
-            child: Center(child: CircularProgressIndicator(color: maroon)),
+            child: Center(
+              child: CircularProgressIndicator(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
           );
         }
         _loadedDistricts = snapshot.data ?? const [];
@@ -382,11 +391,14 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
                   key: const Key('place-district-filter'),
                   isExpanded: true,
                   initialValue: _selectedDistrictId,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Filter by district',
-                    prefixIcon: Icon(Icons.map, color: maroon),
+                    prefixIcon: Icon(
+                      Icons.map,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                     filled: true,
-                    fillColor: AppColors.surface,
+                    fillColor: Theme.of(context).colorScheme.surface,
                   ),
                   items: [
                     const DropdownMenuItem(
@@ -425,8 +437,8 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
   @override
   Widget build(BuildContext context) {
     if (!widget.isAdministrator) {
-      return const Scaffold(
-        backgroundColor: cream,
+      return Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: Center(
           child: Text(
             'Administrator authorization is required to manage places.',
@@ -438,8 +450,9 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
 
     return ShowcaseTheme(
       child: Scaffold(
-        backgroundColor: cream,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: adminAppBar(
+          context,
           'Manage Places',
           actions: [
             IconButton(
@@ -466,7 +479,10 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
                               : _mutations == null
                               ? 'Live Firestore list. Add, Edit, and Delete are previews.'
                               : 'Place changes are saved to Firestore.',
-                          style: const TextStyle(color: maroon, fontSize: 12),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     ),
@@ -476,11 +492,14 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
                         key: const Key('place-search-field'),
                         controller: _searchController,
                         onChanged: (_) => setState(() {}),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'Search places',
-                          prefixIcon: Icon(Icons.search, color: maroon),
+                          prefixIcon: Icon(
+                            Icons.search,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                           filled: true,
-                          fillColor: AppColors.surface,
+                          fillColor: Theme.of(context).colorScheme.surface,
                         ),
                       ),
                     ),
@@ -502,16 +521,22 @@ class _PlaceManagementScreenState extends State<PlaceManagementScreen> {
                               child: ChoiceChip(
                                 label: Text(category ?? 'All'),
                                 selected: _selectedCategory == category,
-                                selectedColor: AppColors.maroon,
+                                selectedColor: Theme.of(context)
+                                    .colorScheme
+                                    .primary,
                                 labelStyle: TextStyle(
                                   color: _selectedCategory == category
-                                      ? AppColors.surface
-                                      : AppColors.maroon,
+                                      ? Theme.of(context).colorScheme.surface
+                                      : Theme.of(context).colorScheme.primary,
                                 ),
-                                side: const BorderSide(
-                                  color: AppColors.fieldBorder,
+                                side: BorderSide(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant,
                                 ),
-                                backgroundColor: AppColors.surface,
+                                backgroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .surface,
                                 onSelected: (_) => setState(
                                   () => _selectedCategory = category,
                                 ),

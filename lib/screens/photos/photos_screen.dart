@@ -100,8 +100,8 @@ class _PhotosScreenState extends State<PhotosScreen> {
     return AppSectionScaffold(
       title: 'My photos',
       floatingActionButton: FloatingActionButton(
-        backgroundColor: AuthPalette.maroon,
-        foregroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         onPressed: _addPhoto,
         tooltip: 'Add photo',
         child: const Icon(Icons.add_a_photo_outlined),
@@ -138,7 +138,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
               final photo = photos[index];
               return Card(
                 clipBehavior: Clip.antiAlias,
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.surface,
                 child: InkWell(
                   onTap: () => _delete(photo),
                   child: Column(
@@ -183,9 +183,11 @@ class _PhotosScreenState extends State<PhotosScreen> {
                             ),
                             Text(
                               formatDate(photo.capturedAt),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: AuthPalette.mutedText,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -296,9 +298,9 @@ class _PhotoFormDialogState extends State<_PhotoFormDialog> {
               if (_picked != null)
                 Text(
                   _picked!.fileName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AuthPalette.mutedText,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               TextFormField(

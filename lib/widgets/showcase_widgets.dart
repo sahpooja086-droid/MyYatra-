@@ -15,7 +15,16 @@ class ShowcasePaper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(gradient: gradient),
+    decoration: BoxDecoration(
+      gradient: Theme.of(context).brightness == Brightness.dark
+          ? LinearGradient(
+              colors: [
+                Theme.of(context).scaffoldBackgroundColor,
+                Theme.of(context).colorScheme.surface,
+              ],
+            )
+          : gradient,
+    ),
     child: child,
   );
 }
@@ -35,13 +44,13 @@ class ShowcaseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     margin: EdgeInsets.zero,
-    color: ShowcaseColors.surface,
+    color: Theme.of(context).colorScheme.surface,
     surfaceTintColor: Colors.transparent,
     elevation: 1,
     shadowColor: const Color(0x1540202A),
-    shape: const RoundedRectangleBorder(
+    shape: RoundedRectangleBorder(
       borderRadius: AppShape.card,
-      side: BorderSide(color: ShowcaseColors.border),
+      side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
     ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -66,8 +75,8 @@ class ShowcaseButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FilledButton(
     style: FilledButton.styleFrom(
-      backgroundColor: ShowcaseColors.burgundy,
-      foregroundColor: ShowcaseColors.surface,
+      backgroundColor: Theme.of(context).colorScheme.primary,
+      foregroundColor: Theme.of(context).colorScheme.onPrimary,
       minimumSize: const Size(64, 48),
       shape: const RoundedRectangleBorder(borderRadius: AppShape.control),
     ),
@@ -92,14 +101,14 @@ class ShowcaseFilterChip extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     this.category,
-    this.selectedColor = ShowcaseColors.burgundy,
+    this.selectedColor,
   });
 
   final String label;
   final bool selected;
   final ValueChanged<bool>? onSelected;
   final ShowcaseCategory? category;
-  final Color selectedColor;
+  final Color? selectedColor;
 
   @override
   Widget build(BuildContext context) => FilterChip(
@@ -109,16 +118,24 @@ class ShowcaseFilterChip extends StatelessWidget {
         : ShowcaseCategoryIcon(
             category: category!,
             size: 20,
-            foregroundColor: selected ? ShowcaseColors.surface : null,
+            foregroundColor: selected
+                ? Theme.of(context).colorScheme.onPrimary
+                : null,
           ),
     selected: selected,
     showCheckmark: false,
-    selectedColor: selectedColor,
-    backgroundColor: ShowcaseColors.surface,
+    selectedColor: selectedColor ?? Theme.of(context).colorScheme.primary,
+    backgroundColor: Theme.of(context).colorScheme.surface,
     labelStyle: TextStyle(
-      color: selected ? ShowcaseColors.surface : ShowcaseColors.burgundy,
+      color: selected
+          ? Theme.of(context).colorScheme.onPrimary
+          : Theme.of(context).colorScheme.primary,
     ),
-    side: BorderSide(color: selected ? selectedColor : ShowcaseColors.border),
+    side: BorderSide(
+      color: selected
+          ? selectedColor ?? Theme.of(context).colorScheme.primary
+          : Theme.of(context).colorScheme.outlineVariant,
+    ),
     shape: const RoundedRectangleBorder(borderRadius: AppShape.control),
     onSelected: onSelected,
   );
@@ -192,7 +209,7 @@ class ShowcaseCategoryIcon extends StatelessWidget {
         child: Icon(
           category.icon,
           size: size * .55,
-          color: foregroundColor ?? ShowcaseColors.burgundy,
+          color: foregroundColor ?? Theme.of(context).colorScheme.primary,
         ),
       ),
     ),
@@ -234,7 +251,7 @@ class ShowcaseThumbnail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fallback = ColoredBox(
-      color: ShowcaseColors.paperCream,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: Image.asset(
         ShowcaseHimalayanArtwork.asset,
         fit: BoxFit.cover,

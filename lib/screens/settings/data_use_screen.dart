@@ -15,18 +15,18 @@ class DataUseScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AuthPalette.cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: AuthPalette.maroon,
-        foregroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         title: const Text('How your data is used'),
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
-            const Card(
-              color: Colors.white,
+            Card(
+              color: Theme.of(context).colorScheme.surface,
               child: Padding(
                 padding: EdgeInsets.all(16),
                 child: Text(
@@ -39,29 +39,26 @@ class DataUseScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
-            const Text(
+            Text(
               'Inputs used',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
-                color: AuthPalette.ink,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 10),
             for (final input in dataUseInputs) ...[
-              _InputCard(
-                input: input,
-                purposeLabels: _purposeLabels,
-              ),
+              _InputCard(input: input, purposeLabels: _purposeLabels),
               const SizedBox(height: 10),
             ],
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Derived results',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
-                color: AuthPalette.ink,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 10),
@@ -103,7 +100,7 @@ class _InputCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -114,10 +111,10 @@ class _InputCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     input.title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: AuthPalette.ink,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ),
@@ -144,10 +141,10 @@ class _InputCard extends StatelessWidget {
                     ),
                     child: Text(
                       purposeLabels[purpose] ?? '',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AuthPalette.maroon,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   ),
@@ -170,9 +167,7 @@ class _VisibilityChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: isPrivate
-            ? const Color(0xFFEAF4EC)
-            : const Color(0xFFFFF3D6),
+        color: isPrivate ? const Color(0xFFEAF4EC) : const Color(0xFFFFF3D6),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -181,7 +176,9 @@ class _VisibilityChip extends StatelessWidget {
           Icon(
             isPrivate ? Icons.lock_outline : Icons.public,
             size: 13,
-            color: isPrivate ? const Color(0xFF2E6B3A) : const Color(0xFF8A5A00),
+            color: isPrivate
+                ? const Color(0xFF2E6B3A)
+                : const Color(0xFF8A5A00),
           ),
           const SizedBox(width: 4),
           Text(
@@ -209,13 +206,10 @@ class _DerivedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: ListTile(
         leading: const Icon(Icons.auto_awesome, color: AuthPalette.purple),
-        title: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(body),
       ),
     );

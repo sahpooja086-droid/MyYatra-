@@ -369,7 +369,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final districts = widget.watchDistricts?.call();
     _push(
       (_) => Scaffold(
-        backgroundColor: dashboardPaper,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(title: const Text('Explore Places')),
         body: SafeArea(
           child: SingleChildScrollView(
@@ -688,7 +688,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 for (final (index, feature) in _features.indexed)
                   ListTile(
-                    leading: Icon(feature.$3, color: AppColors.maroon),
+                    leading: Icon(
+                      feature.$3,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                     title: Text(feature.$1),
                     subtitle: Text(feature.$2),
                     trailing: const Icon(Icons.chevron_right),
@@ -840,7 +843,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           onTap: () => action(refresh),
         ),
       ListTile(
-        leading: const Icon(Icons.logout, color: AppColors.maroon),
+        leading: Icon(
+          Icons.logout,
+          color: Theme.of(context).colorScheme.primary,
+        ),
         title: const Text('Sign out'),
         onTap: () => action(widget.onSignOut),
       ),
@@ -868,9 +874,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         for (final district in NepalDistrictDirectory.districts)
           if (ids.contains(district.id))
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.check_circle_outline,
-                color: AppColors.maroon,
+                color: Theme.of(context).colorScheme.primary,
               ),
               title: Text(district.name),
               subtitle: Text(district.province),
@@ -978,9 +984,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               if (!didPop && _tab > 1) setState(() => _tab = 0);
             },
             child: Scaffold(
-              backgroundColor: dashboardPaper,
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
               drawer: Drawer(
-                backgroundColor: dashboardPaper,
+                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                 child: SafeArea(
                   child: ListView(
                     children: [
@@ -1022,11 +1028,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           : (trip) => _personalTravel()!.addTrip(trip),
                     ),
                     _passport(name, visits),
-                    const Center(
+                    Center(
                       child: ListTile(
                         leading: Icon(
                           Icons.bookmark_outline,
-                          color: AppColors.maroon,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                         title: Text('Saved Places'),
                         subtitle: Text('Saved places are not available yet.'),

@@ -42,7 +42,6 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   static const _maroon = Color(0xFF86263B);
-  static const _cream = Color(0xFFFCF7E8);
   static const _purple = Color(0xFFA482B7);
 
   late final UserProfileService _profiles = UserProfileService(
@@ -320,7 +319,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _createYatra() async {
     final type = await showModalBottomSheet<JourneyRecordType>(
       context: context,
-      backgroundColor: const Color(0xFFFCF7E8),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       builder: (context) => SafeArea(
         child: Wrap(
           children: [
@@ -643,7 +642,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -652,8 +651,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Expanded(
                   child: _loading
-                      ? const Center(
-                          child: CircularProgressIndicator(color: _maroon),
+                      ? Center(
+                          child: CircularProgressIndicator(
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                         )
                       : _loadError != null
                       ? _ProfileLoadError(onRetry: _loadProfile)
@@ -683,7 +684,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: IconButton(
                   tooltip: 'Back',
                   onPressed: () => Navigator.maybePop(context),
-                  icon: const Icon(Icons.arrow_back, color: _maroon),
+                  icon: Icon(
+                    Icons.arrow_back,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
               ),
               Align(
@@ -691,7 +695,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: IconButton(
                   tooltip: 'Settings',
                   onPressed: _showSettings,
-                  icon: const Icon(Icons.settings_outlined, color: _maroon),
+                  icon: Icon(
+                    Icons.settings_outlined,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
               ),
             ],
@@ -727,7 +734,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             tripsSnapshot,
                             (records) => records.length,
                           ),
-                          accent: _maroon,
+                          accent: Theme.of(context).colorScheme.primary,
                           background: const Color(0xFFF8E4E8),
                         ),
                       ),
@@ -811,8 +818,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: const Icon(Icons.edit_outlined),
             label: const Text('Edit profile'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: _maroon,
-              side: const BorderSide(color: _maroon),
+              foregroundColor: Theme.of(context).colorScheme.primary,
+              side: BorderSide(color: Theme.of(context).colorScheme.primary),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(18),
               ),
@@ -933,8 +940,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     padding: const EdgeInsets.only(left: 4, bottom: 10, top: 4),
     child: Text(
       title,
-      style: const TextStyle(
-        color: _maroon,
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.primary,
         fontSize: 19,
         fontWeight: FontWeight.w800,
       ),
@@ -977,9 +984,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     context: context,
     applicationName: 'MyYatra',
     applicationVersion: '1.0.0',
-    applicationIcon: const Icon(
+    applicationIcon: Icon(
       Icons.landscape_rounded,
-      color: _maroon,
+      color: Theme.of(context).colorScheme.primary,
       size: 36,
     ),
     children: const [
@@ -1016,7 +1023,11 @@ class _ProfileHero extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const CustomPaint(painter: _MountainPainter()),
+          CustomPaint(
+            painter: _MountainPainter(
+              Theme.of(context).scaffoldBackgroundColor,
+            ),
+          ),
           Column(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -1030,10 +1041,10 @@ class _ProfileHero extends StatelessWidget {
                       height: 112,
                       padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFCF7E8),
+                        color: Theme.of(context).scaffoldBackgroundColor,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: const Color(0xFF86263B),
+                          color: Theme.of(context).colorScheme.primary,
                           width: 1.5,
                         ),
                       ),
@@ -1057,9 +1068,12 @@ class _ProfileHero extends StatelessWidget {
                     ),
                   ),
                   Material(
-                    color: const Color(0xFF8E2442),
-                    shape: const CircleBorder(
-                      side: BorderSide(color: Color(0xFFFCF7E8), width: 2),
+                    color: Theme.of(context).colorScheme.primary,
+                    shape: CircleBorder(
+                      side: BorderSide(
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                        width: 2,
+                      ),
                     ),
                     child: InkWell(
                       onTap: uploading ? null : onChangePhoto,
@@ -1072,13 +1086,13 @@ class _ProfileHero extends StatelessWidget {
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: Theme.of(context).colorScheme.surface,
                                   value: uploadProgress,
                                 ),
                               )
-                            : const Icon(
+                            : Icon(
                                 Icons.camera_alt_outlined,
-                                color: Colors.white,
+                                color: Theme.of(context).colorScheme.surface,
                                 size: 18,
                               ),
                       ),
@@ -1094,8 +1108,8 @@ class _ProfileHero extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xFF54283A),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontSize: 25,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1107,16 +1121,16 @@ class _ProfileHero extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.place_outlined,
                       size: 16,
-                      color: Color(0xFF86263B),
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       '$travellerLabel · ${profile.location ?? 'Location not set'}',
-                      style: const TextStyle(
-                        color: Color(0xFF684D5A),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 13,
                       ),
                     ),
@@ -1160,11 +1174,12 @@ class _DefaultAvatar extends StatelessWidget {
 }
 
 class _MountainPainter extends CustomPainter {
-  const _MountainPainter();
+  const _MountainPainter(this.background);
+  final Color background;
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    canvas.drawRect(rect, Paint()..color = const Color(0xFFFCF7E8));
+    canvas.drawRect(rect, Paint()..color = background);
     final back = Path()
       ..moveTo(0, size.height * .62)
       ..lineTo(size.width * .22, size.height * .22)
@@ -1215,7 +1230,8 @@ class _MountainPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _MountainPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _MountainPainter oldDelegate) =>
+      oldDelegate.background != background;
 }
 
 class _StatCard extends StatelessWidget {
@@ -1235,16 +1251,20 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
     decoration: BoxDecoration(
-      color: background,
+      color: Theme.of(context).brightness == Brightness.dark
+          ? Theme.of(context).colorScheme.surface
+          : background,
       borderRadius: BorderRadius.circular(20),
       boxShadow: [
         BoxShadow(
-          color: const Color(0xFF501B27).withValues(alpha: .05),
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .05),
           blurRadius: 8,
           offset: const Offset(0, 2),
         ),
       ],
-      border: Border.all(color: const Color(0xFF86263B).withValues(alpha: .10)),
+      border: Border.all(
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: .10),
+      ),
     ),
     child: Column(
       children: [
@@ -1252,18 +1272,18 @@ class _StatCard extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 21,
             fontWeight: FontWeight.w800,
-            color: Color(0xFF501B27),
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
         Text(
           title,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Color(0xFF806F77),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontSize: 10,
             fontWeight: FontWeight.w600,
           ),
@@ -1524,23 +1544,27 @@ class _MonthlyVisitsCard extends StatelessWidget {
               child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
             )
           else if (error)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 18),
               child: Text(
                 'Trip activity could not be loaded.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF806F77)),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             )
           else if (trips
               .where((r) => r.status == JourneyRecordStatus.completed)
               .isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 18),
               child: Text(
                 'Completed trip activity will appear here.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF806F77)),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             )
           else
@@ -1556,9 +1580,9 @@ class _MonthlyVisitsCard extends StatelessWidget {
                         children: [
                           Text(
                             '${counts[i]}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: Color(0xFF501B27),
+                              color: Theme.of(context).colorScheme.onSurface,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -1570,7 +1594,7 @@ class _MonthlyVisitsCard extends StatelessWidget {
                             width: 18,
                             decoration: BoxDecoration(
                               color: counts[i] >= (maxCount / 2)
-                                  ? const Color(0xFF86263B)
+                                  ? Theme.of(context).colorScheme.primary
                                   : const Color(0xFFAB8BB9),
                               borderRadius: const BorderRadius.vertical(
                                 top: Radius.circular(7),
@@ -1580,9 +1604,11 @@ class _MonthlyVisitsCard extends StatelessWidget {
                           const SizedBox(height: 5),
                           Text(
                             labels[months[i].month - 1],
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10,
-                              color: Color(0xFF806F77),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -1657,11 +1683,13 @@ class _RecentVisitsCard extends StatelessWidget {
           const _CardTitle(icon: Icons.signpost_outlined, title: 'My Yatras'),
           const SizedBox(height: 6),
           if (error)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 14),
               child: Text(
                 'Your journeys could not be loaded. Check your connection and retry.',
-                style: TextStyle(color: Color(0xFF806F77)),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             )
           else if (loading)
@@ -1670,11 +1698,13 @@ class _RecentVisitsCard extends StatelessWidget {
               child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
             )
           else if (recent.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 14),
               child: Text(
                 'No trips, treks, or place visits have been recorded yet.',
-                style: TextStyle(color: Color(0xFF806F77)),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             )
           else
@@ -1692,9 +1722,9 @@ class _RecentVisitsCard extends StatelessWidget {
                     item.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF501B27),
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   subtitle: Text(
@@ -1711,9 +1741,12 @@ class _RecentVisitsCard extends StatelessWidget {
               if (index < recent.take(5).length - 1) const Divider(height: 1),
             ],
           const SizedBox(height: 5),
-          const Text(
+          Text(
             'Trips and treks are shown separately from individual place or district visits.',
-            style: TextStyle(fontSize: 11, color: Color(0xFF806F77)),
+            style: TextStyle(
+              fontSize: 11,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -1742,10 +1775,10 @@ class _UnavailablePlanButton extends StatelessWidget {
           : const Icon(Icons.add_circle_outline),
       label: Text(isLoading ? 'Saving yatra…' : 'Plan a new yatra'),
       style: FilledButton.styleFrom(
-        backgroundColor: const Color(0xFF86263B),
-        foregroundColor: const Color(0xFFFCF7E8),
-        disabledBackgroundColor: const Color(0xFF86263B),
-        disabledForegroundColor: const Color(0xFFFCF7E8),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).scaffoldBackgroundColor,
+        disabledBackgroundColor: Theme.of(context).colorScheme.primary,
+        disabledForegroundColor: Theme.of(context).scaffoldBackgroundColor,
       ),
     ),
   );
@@ -1758,7 +1791,7 @@ class _PaperCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: const Color(0xFFFFFDF9),
+      color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(20),
       border: Border.all(color: const Color(0xFFE9DDC9)),
       boxShadow: const [
@@ -1780,14 +1813,14 @@ class _CardTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Icon(icon, color: const Color(0xFF86263B), size: 20),
+      Icon(icon, color: Theme.of(context).colorScheme.primary, size: 20),
       const SizedBox(width: 8),
       Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontWeight: FontWeight.w800,
           fontSize: 16,
-          color: Color(0xFF501B27),
+          color: Theme.of(context).colorScheme.onSurface,
         ),
       ),
     ],
@@ -1811,15 +1844,16 @@ class _ProfileMenuCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = destructive
         ? const Color(0xFFB3261E)
-        : const Color(0xFF8E2442);
+        : Theme.of(context).colorScheme.primary;
     return Container(
       margin: const EdgeInsets.only(bottom: 9),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF54283A).withValues(alpha: .045),
+            color: Theme.of(context).colorScheme.onSurface
+                .withValues(alpha: .045),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -1843,13 +1877,18 @@ class _ProfileMenuCard extends StatelessWidget {
           title,
           style: TextStyle(
             fontWeight: FontWeight.w700,
-            color: destructive ? color : const Color(0xFF362A30),
+            color: destructive
+                ? color
+                : Theme.of(context).colorScheme.onSurface,
             fontSize: 14,
           ),
         ),
         subtitle: Text(
           subtitle,
-          style: const TextStyle(color: Color(0xFF887B81), fontSize: 12),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 12,
+          ),
         ),
         trailing: Icon(
           Icons.chevron_right_rounded,
@@ -1966,7 +2005,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Edit Profile'),
         backgroundColor: _maroon,
@@ -1983,10 +2022,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
+                    Text(
                       'Update your traveler profile',
                       style: TextStyle(
-                        color: AppColors.mutedText,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 15,
                       ),
                     ),
@@ -2043,8 +2082,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                     }
                                     _companionError = false;
                                   }),
-                            selectedColor: const Color(0xFFF1E0E4),
-                            checkmarkColor: _maroon,
+                            selectedColor: Theme.of(context)
+                                .colorScheme
+                                .primaryContainer,
+                            checkmarkColor: Theme.of(context)
+                                .colorScheme
+                                .primary,
                           ),
                       ],
                     ),
@@ -2125,10 +2168,12 @@ class _ProfileLoadError extends StatelessWidget {
             color: _ProfileScreenState._purple,
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Your profile could not be loaded. Check your connection and retry.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.mutedText),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 12),
           TextButton(onPressed: onRetry, child: const Text('Retry')),

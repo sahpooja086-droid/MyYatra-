@@ -140,7 +140,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: AppColors.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       showDragHandle: true,
       builder: (_) => _FilterSheet(initial: _filters, saved: _saved),
     );
@@ -159,12 +159,12 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
       builder: (context, preferences) {
         final ready = preferences.connectionState == ConnectionState.done;
         return Scaffold(
-          backgroundColor: AppColors.cream,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           appBar: AppBar(
             title: const Text('Recommendations'),
-            titleTextStyle: _heading(22),
-            backgroundColor: AppColors.cream,
-            foregroundColor: AppColors.maroon,
+            titleTextStyle: _heading(context, 22),
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            foregroundColor: Theme.of(context).colorScheme.primary,
             actions: [
               IconButton(
                 tooltip: 'Filter recommendations',
@@ -178,8 +178,8 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                AppColors.cream,
-                ShowcaseColors.paperGradient.colors.last,
+                Theme.of(context).scaffoldBackgroundColor,
+                Theme.of(context).colorScheme.surface,
               ],
             ),
             child: SafeArea(
@@ -247,7 +247,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                   selected ? category?.catalogKey : null,
                 );
               }),
-              selectedColor: AppColors.maroon,
+              selectedColor: Theme.of(context).colorScheme.primary,
             ),
           ),
       ],
@@ -374,7 +374,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(district.name, style: _heading(19)),
+                              Text(district.name, style: _heading(context, 19)),
                               Text(district.province),
                               if (district.lessExplored == true)
                                 Padding(
@@ -388,24 +388,28 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                               if (labels.isNotEmpty)
                                 Text(
                                   labels.join(' · '),
-                                  style: const TextStyle(
-                                    color: AppColors.mutedText,
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                                   ),
                                 ),
                               for (final reason in item.reasons)
                                 Text(
                                   reason,
-                                  style: const TextStyle(
-                                    color: AppColors.mutedText,
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                                   ),
                                 ),
                             ],
                           ),
                         ),
                         if (detail != null)
-                          const Icon(
+                          Icon(
                             Icons.chevron_right,
-                            color: AppColors.maroon,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                       ],
                     ),
@@ -425,8 +429,9 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
       );
 }
 
-TextStyle _heading(double size) =>
-    ShowcaseTheme.heading(size: size).copyWith(color: AppColors.maroon);
+TextStyle _heading(BuildContext context, double size) =>
+    ShowcaseTheme.heading(size: size)
+        .copyWith(color: Theme.of(context).colorScheme.primary);
 
 class _SetupRequired extends StatelessWidget {
   const _SetupRequired({this.onFinishSetup});
@@ -437,9 +442,13 @@ class _SetupRequired extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Icon(Icons.pin_drop_outlined, color: AppColors.maroon, size: 32),
+      Icon(
+        Icons.pin_drop_outlined,
+        color: Theme.of(context).colorScheme.primary,
+        size: 32,
+      ),
       const SizedBox(height: AppSpace.compact),
-      Text('Finish your setup first', style: _heading(20)),
+      Text('Finish your setup first', style: _heading(context, 20)),
       const SizedBox(height: AppSpace.compact),
       const Text(
         'Complete the visited districts setup before opening personalized recommendations.',
@@ -538,9 +547,9 @@ class _FilterSheetState extends State<_FilterSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Filter recommendations', style: _heading(24)),
+                Text('Filter recommendations', style: _heading(context, 24)),
                 const SizedBox(height: AppSpace.gutter),
-                Text('Budget (NPR)', style: _heading(17)),
+                Text('Budget (NPR)', style: _heading(context, 17)),
                 const Text(
                   'Budget filtering uses only catalog cost ranges; destinations without a usable range cannot match.',
                 ),
@@ -571,7 +580,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   },
                 ),
                 const SizedBox(height: AppSpace.gutter),
-                Text('Distance', style: _heading(17)),
+                Text('Distance', style: _heading(context, 17)),
                 const Text(
                   'Distance filtering requires verified distance data for the selected starting district.',
                 ),
@@ -620,7 +629,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                     ),
                   ),
                 const SizedBox(height: AppSpace.gutter),
-                Text('Season', style: _heading(17)),
+                Text('Season', style: _heading(context, 17)),
                 _choices(
                   selected: _draft.season,
                   options: RecommendationSeason.values,
@@ -691,7 +700,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               ? anyLabel
               : '${option.name[0].toUpperCase()}${option.name.substring(1)}',
           selected: selected == option,
-          selectedColor: AppColors.maroon,
+          selectedColor: Theme.of(context).colorScheme.primary,
           onSelected: (_) => onSelect(option),
         ),
     ],

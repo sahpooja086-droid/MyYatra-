@@ -34,19 +34,19 @@ class _StartupPresentationState extends State<StartupPresentation> {
     // Later token refreshes must hide protected content without replaying launch.
     if (screen == null) {
       return Scaffold(
-        backgroundColor: ShowcaseColors.paperCream,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: Center(
           child: still
               ? const Text('Checking administrator authorization…')
-              : const CircularProgressIndicator(
+              : CircularProgressIndicator(
                   semanticsLabel: 'Checking administrator authorization',
-                  color: ShowcaseColors.burgundy,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
         ),
       );
     }
     return ColoredBox(
-      color: ShowcaseColors.paperCream,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: still ? 1.0 : .5, end: 1.0),
         duration: still ? Duration.zero : const Duration(milliseconds: 180),
@@ -68,11 +68,11 @@ class StartupSplash extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(
         statusBarColor: Colors.transparent,
-        systemNavigationBarColor: ShowcaseColors.paperCream,
+        systemNavigationBarColor: Theme.of(context).scaffoldBackgroundColor,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: ShowcaseColors.paperCream,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, bounds) {
@@ -103,24 +103,30 @@ class StartupSplash extends StatelessWidget {
                                 SizedBox.square(
                                   dimension: 20,
                                   child: still
-                                      ? const Icon(
+                                      ? Icon(
                                           Icons.hourglass_empty_rounded,
                                           size: 20,
-                                          color: ShowcaseColors.burgundy,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
                                         )
-                                      : const CircularProgressIndicator(
+                                      : CircularProgressIndicator(
                                           strokeWidth: 2,
-                                          color: ShowcaseColors.burgundy,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
                                         ),
                                 ),
                                 const SizedBox(height: 12),
-                                const Text(
+                                Text(
                                   'Preparing your journey...',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontFamily: 'Showcase Poppins',
                                     fontSize: 13,
-                                    color: ShowcaseColors.burgundy,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
                                   ),
                                 ),
                               ],
@@ -175,18 +181,18 @@ class _Brand extends StatelessWidget {
               child: Transform.scale(scale: .95 + .05 * logo, child: mark),
             ),
             const SizedBox(height: 20),
-            const SizedBox(
+            SizedBox(
               width: 46,
               child: Divider(
                 height: 2,
                 thickness: 1.5,
-                color: ShowcaseColors.burgundy,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
             const SizedBox(height: 18),
             Opacity(
               opacity: copy,
-              child: const Column(
+              child: Column(
                 children: [
                   Text(
                     MyYatraLogo.tagline,
@@ -195,7 +201,7 @@ class _Brand extends StatelessWidget {
                       fontFamily: 'Showcase Poppins',
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
-                      color: ShowcaseColors.burgundy,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                   SizedBox(height: 8),
@@ -205,7 +211,7 @@ class _Brand extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: 'Showcase Poppins',
                       fontSize: 15,
-                      color: ShowcaseColors.muted,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -299,12 +305,12 @@ class _Valley extends StatelessWidget {
               fit: BoxFit.contain,
               filterQuality: FilterQuality.high,
             ),
-            const Align(
+            Align(
               alignment: Alignment(-.48, .88),
               child: Icon(
                 Icons.hiking_rounded,
                 size: 24,
-                color: ShowcaseColors.burgundy,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
           ],

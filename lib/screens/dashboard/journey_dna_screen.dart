@@ -64,7 +64,7 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(title: const Text('Journey DNA')),
       body: SafeArea(
         child: ListenableBuilder(
@@ -87,11 +87,11 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
         description: _dna.travelerType == null
             ? 'Loading your travel history.'
             : 'Last saved result. Loading your travel history.',
-        leading: const SizedBox.square(
+        leading: SizedBox.square(
           dimension: 22,
           child: CircularProgressIndicator(
             strokeWidth: 2,
-            color: AppColors.maroon,
+            color: Theme.of(context).colorScheme.primary,
           ),
         ),
       ),
@@ -139,7 +139,10 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
         _SummaryCard(
           title: dna.travelerType ?? 'Journey DNA unavailable',
           description: explanation,
-          leading: const Icon(Icons.biotech_outlined, color: AppColors.maroon),
+          leading: Icon(
+            Icons.biotech_outlined,
+            color: Theme.of(context).colorScheme.primary,
+          ),
         ),
         const SizedBox(height: AppSpace.compact),
         _UpdatedLabel(updatedAt: _dna.lastUpdatedAt),
@@ -216,12 +219,14 @@ class _StoredScoreChart extends StatelessWidget {
           );
         }
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Card(
-            color: AppColors.surface,
+          return Card(
+            color: Theme.of(context).colorScheme.surface,
             child: Padding(
               padding: EdgeInsets.all(AppSpace.gutter),
               child: Center(
-                child: CircularProgressIndicator(color: AppColors.maroon),
+                child: CircularProgressIndicator(
+                  color: Theme.of(context).colorScheme.primary,
+                ),
               ),
             ),
           );
@@ -239,7 +244,7 @@ class _StoredScoreChart extends StatelessWidget {
               ];
         return Card(
           key: const ValueKey('stored-dna-scores-card'),
-          color: AppColors.surface,
+          color: Theme.of(context).colorScheme.surface,
           child: Padding(
             padding: const EdgeInsets.all(AppSpace.gutter),
             child: Column(
@@ -247,9 +252,12 @@ class _StoredScoreChart extends StatelessWidget {
               children: [
                 Text('Saved DNA scores', style: authHeadingStyle(fontSize: 20)),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Points are saved scores. Bars show each score relative to the highest saved category.',
-                  style: TextStyle(color: AppColors.mutedText, fontSize: 13),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
                 ),
                 const SizedBox(height: AppSpace.compact),
                 if (highestCategories.length == 1)
@@ -310,7 +318,9 @@ class _StoredScoreBar extends StatelessWidget {
                 child: Text(
                   label,
                   style: TextStyle(
-                    color: isLeading ? AppColors.maroon : AppColors.ink,
+                    color: isLeading
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurface,
                     fontWeight: isLeading ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
@@ -321,7 +331,9 @@ class _StoredScoreBar extends StatelessWidget {
                     ? 'Not scored'
                     : '$value ${value == 1 ? 'point' : 'points'}',
                 style: TextStyle(
-                  color: isLeading ? AppColors.maroon : AppColors.mutedText,
+                  color: isLeading
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -331,8 +343,10 @@ class _StoredScoreBar extends StatelessWidget {
           LinearProgressIndicator(
             value: value == null || maximum <= 0 ? 0 : value / maximum,
             minHeight: 8,
-            color: isLeading ? AppColors.maroon : AppColors.purple,
-            backgroundColor: AppColors.rose,
+            color: isLeading
+                ? Theme.of(context).colorScheme.primary
+                : AppColors.purple,
+            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
             borderRadius: BorderRadius.circular(6),
           ),
         ],
@@ -349,7 +363,7 @@ class _StoredScoreMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    color: AppColors.surface,
+    color: Theme.of(context).colorScheme.surface,
     child: Padding(
       padding: const EdgeInsets.all(AppSpace.gutter),
       child: Text(detail == null ? message : '$message\n$detail'),
@@ -365,12 +379,19 @@ class _UpdatedLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      const Icon(Icons.schedule, size: 16, color: AppColors.mutedText),
+      Icon(
+        Icons.schedule,
+        size: 16,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
       const SizedBox(width: 6),
       Expanded(
         child: Text(
           lastUpdatedLabel(updatedAt),
-          style: const TextStyle(color: AppColors.mutedText, fontSize: 13),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 13,
+          ),
         ),
       ),
     ],
@@ -394,8 +415,8 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(AppSpace.section),
     decoration: BoxDecoration(
-      color: AppColors.rose,
-      border: Border.all(color: AppColors.fieldBorder),
+      color: Theme.of(context).colorScheme.primaryContainer,
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       borderRadius: AppShape.card,
     ),
     child: Column(
@@ -407,7 +428,12 @@ class _SummaryCard extends StatelessWidget {
         ],
         Text(title, style: authHeadingStyle(fontSize: 30)),
         const SizedBox(height: AppSpace.compact),
-        Text(description, style: const TextStyle(color: AppColors.mutedText)),
+        Text(
+          description,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
         ?action,
       ],
     ),
@@ -430,9 +456,13 @@ class _ScoreCard extends StatelessWidget {
     key: ValueKey('journey-score-$label'),
     padding: const EdgeInsets.all(AppSpace.gutter),
     decoration: BoxDecoration(
-      color: dominant ? AppColors.rose : AppColors.surface,
+      color: dominant
+          ? Theme.of(context).colorScheme.primaryContainer
+          : Theme.of(context).colorScheme.surface,
       border: Border.all(
-        color: dominant ? AppColors.maroon : AppColors.fieldBorder,
+        color: dominant
+            ? Theme.of(context).colorScheme.primary
+            : Theme.of(context).colorScheme.outlineVariant,
         width: dominant ? 2 : 1,
       ),
       borderRadius: AppShape.card,
@@ -445,13 +475,20 @@ class _ScoreCard extends StatelessWidget {
         Text(
           '$points ${points == 1 ? 'pt' : 'pts'}',
           style: TextStyle(
-            color: dominant ? AppColors.maroon : AppColors.mutedText,
+            color: dominant
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w700,
           ),
         ),
         if (dominant) ...[
           const SizedBox(height: AppSpace.compact),
-          const Text('Leading category', style: AppType.caption),
+          Text(
+            'Leading category',
+            style: AppType.caption.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
         ],
       ],
     ),

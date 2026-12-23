@@ -130,11 +130,11 @@ class _PreferencesBody extends StatelessWidget {
                     style: authHeadingStyle(fontSize: 28),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'These are the preferences you saved for your MyYatra '
                     'recommendations.',
                     style: TextStyle(
-                      color: AuthPalette.mutedText,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 15,
                       height: 1.4,
                     ),
@@ -209,11 +209,11 @@ class _PreferenceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: AuthPalette.fieldBorder),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -229,14 +229,18 @@ class _PreferenceCard extends StatelessWidget {
                     color: const Color(0xFFF4EDF8),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(icon, color: AuthPalette.maroon, size: 22),
+                  child: Icon(
+                    icon,
+                    color: Theme.of(context).colorScheme.primary,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     title,
-                    style: const TextStyle(
-                      color: AuthPalette.ink,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                     ),
@@ -295,8 +299,8 @@ class _DetailRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(
-                color: AuthPalette.mutedText,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
@@ -308,7 +312,9 @@ class _DetailRow extends StatelessWidget {
               hasValue ? value : 'Not set',
               textAlign: TextAlign.right,
               style: TextStyle(
-                color: hasValue ? AuthPalette.ink : AuthPalette.mutedText,
+                color: hasValue
+                    ? Theme.of(context).colorScheme.onSurface
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
                 fontSize: 15,
                 fontWeight: hasValue ? FontWeight.w700 : FontWeight.w500,
                 fontStyle: hasValue ? FontStyle.normal : FontStyle.italic,
@@ -334,8 +340,8 @@ class _ValueText extends StatelessWidget {
     }
     return Text(
       text,
-      style: const TextStyle(
-        color: AuthPalette.ink,
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.onSurface,
         fontSize: 16,
         fontWeight: FontWeight.w700,
       ),
@@ -348,10 +354,10 @@ class _NotSetText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Text(
+    return Text(
       'Not set',
       style: TextStyle(
-        color: AuthPalette.mutedText,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
         fontSize: 15,
         fontStyle: FontStyle.italic,
       ),

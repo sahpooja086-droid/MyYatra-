@@ -97,10 +97,10 @@ class _TravelInterestSelectionScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: AppColors.maroon,
-        foregroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         title: const Text('Travel interests'),
       ),
       body: SafeArea(
@@ -140,9 +140,13 @@ class _TravelInterestSelectionScreenState
         style: authHeadingStyle(fontSize: 28),
       ),
       const SizedBox(height: 8),
-      const Text(
+      Text(
         'Select all the experiences that interest you. You can change them anytime.',
-        style: TextStyle(color: AppColors.mutedText, fontSize: 15, height: 1.4),
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontSize: 15,
+          height: 1.4,
+        ),
       ),
       const SizedBox(height: 24),
       Wrap(
@@ -165,17 +169,17 @@ class _TravelInterestSelectionScreenState
                       _validationError = null;
                       _saveError = null;
                     }),
-              selectedColor: AppColors.rose,
-              checkmarkColor: AppColors.maroon,
+              selectedColor: Theme.of(context).colorScheme.primaryContainer,
+              checkmarkColor: Theme.of(context).colorScheme.primary,
               side: BorderSide(
                 color: _selected.contains(interest)
-                    ? AppColors.maroon
-                    : AppColors.fieldBorder,
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.outlineVariant,
               ),
               labelStyle: TextStyle(
                 color: _selected.contains(interest)
                     ? AppColors.deepMaroon
-                    : AppColors.ink,
+                    : Theme.of(context).colorScheme.onSurface,
                 fontWeight: _selected.contains(interest)
                     ? FontWeight.w600
                     : FontWeight.w400,
@@ -186,8 +190,8 @@ class _TravelInterestSelectionScreenState
       const SizedBox(height: 18),
       Text(
         '${_selected.length} selected',
-        style: const TextStyle(
-          color: AppColors.maroon,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.primary,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -227,15 +231,23 @@ class _MessageBanner extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isError ? AppColors.errorFill : AppColors.lavender,
+        color: isError
+            ? AppColors.errorFill
+            : Theme.of(context).colorScheme.secondaryContainer,
         border: Border.all(
-          color: isError ? AppColors.errorBorder : AppColors.fieldBorder,
+          color: isError
+              ? AppColors.errorBorder
+              : Theme.of(context).colorScheme.outlineVariant,
         ),
         borderRadius: AppShape.control,
       ),
       child: Text(
         message,
-        style: TextStyle(color: isError ? AppColors.errorText : AppColors.ink),
+        style: TextStyle(
+          color: isError
+              ? AppColors.errorText
+              : Theme.of(context).colorScheme.onSurface,
+        ),
       ),
     ),
   );

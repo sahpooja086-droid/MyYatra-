@@ -7,7 +7,6 @@ import '../../models/journey_record_model.dart';
 import '../../models/place_model.dart';
 import '../profile/profile_screen.dart' show showTripPlannerForm;
 import '../../models/recommendation_filters.dart';
-import '../../theme/app_theme.dart';
 import '../../theme/showcase_theme.dart';
 import '../../widgets/entry_requirements.dart';
 import '../../widgets/less_explored_label.dart';
@@ -96,7 +95,7 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.cream,
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
     appBar: AppBar(
       leading: widget.onBack == null
           ? null
@@ -110,7 +109,7 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
           Text(
             'Plan your next journey',
             style: ShowcaseTheme.heading(size: 26)
-                .copyWith(color: AppColors.maroon),
+                .copyWith(color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
@@ -218,9 +217,11 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
                               ? null
                               : IconButton(
                                   tooltip: 'Plan trip to ${item.district.name}',
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.add_circle_outline,
-                                    color: AppColors.maroon,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
                                   ),
                                   onPressed: _saving
                                       ? null

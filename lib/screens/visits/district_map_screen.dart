@@ -241,10 +241,10 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AuthPalette.cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: AuthPalette.maroon,
-        foregroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         title: const Text('District map'),
         actions: [
           Builder(
@@ -390,13 +390,13 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
       }
       sections.add(const Divider());
       sections.add(
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(16, 14, 16, 6),
           child: Text(
             'All districts',
             style: TextStyle(
               fontWeight: FontWeight.w700,
-              color: AuthPalette.maroon,
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
         ),
@@ -421,9 +421,9 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
             child: Text(
               province,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: AuthPalette.maroon,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
           ),
@@ -505,16 +505,16 @@ class _MapHeader extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             '$visitedCount of $total districts visited',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: AuthPalette.ink,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 8),
@@ -600,7 +600,7 @@ class _SelectedDistrictCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isVisited = visit != null;
     return Card(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       elevation: 4,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
@@ -613,10 +613,10 @@ class _SelectedDistrictCard extends StatelessWidget {
                 children: [
                   Text(
                     district.name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
-                      color: AuthPalette.ink,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -624,9 +624,9 @@ class _SelectedDistrictCard extends StatelessWidget {
                     isVisited
                         ? 'Visited on ${formatDate(visit!.visitedAt)}'
                         : '${district.province} Province · Not visited',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AuthPalette.mutedText,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                   if (isLessExplored)
@@ -649,8 +649,8 @@ class _SelectedDistrictCard extends StatelessWidget {
                 : ElevatedButton(
                     onPressed: onEdit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AuthPalette.maroon,
-                      foregroundColor: Colors.white,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     ),
                     child: Text(isVisited ? 'Update' : 'Mark visited'),
                   ),

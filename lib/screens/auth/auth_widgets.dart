@@ -7,11 +7,11 @@ import '../../theme/app_theme.dart';
 /// These are the soft supporting shades used for text, borders and error
 /// messages across the signed-in experience.
 class AuthPalette {
-  static const Color maroon = Color(0xFF8E2442);
-  static const Color cream = Color(0xFFFFF9E9);
+  static const Color maroon = Color(0xFF86263B);
+  static const Color cream = Color(0xFFFCF7E8);
   static const Color purple = Color(0xFFA482B7);
 
-  static const Color ink = Color(0xFF2B2024);
+  static const Color ink = Color(0xFF513B32);
   static const Color mutedText = Color(0xFF6F6468);
   static const Color fieldBorder = Color(0xFFE6D9D2);
   static const Color logoBackground = Color(0xFFFFEFCF);
@@ -37,7 +37,6 @@ TextStyle authHeadingStyle({double fontSize = 34}) {
     fontFamily: 'serif',
     fontSize: fontSize,
     fontWeight: FontWeight.w700,
-    color: AppColors.ink,
     height: 1.15,
   );
 }
@@ -50,8 +49,7 @@ InputDecoration authInputDecoration({
 }) {
   return InputDecoration(
     hintText: hint,
-    hintStyle: const TextStyle(color: AppColors.mutedText),
-    prefixIcon: Icon(icon, color: AppColors.purple),
+    prefixIcon: Icon(icon),
     suffixIcon: suffixIcon,
   );
 }
@@ -68,8 +66,8 @@ class AuthFieldLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         text,
-        style: const TextStyle(
-          color: AppColors.ink,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurface,
           fontSize: 15,
           fontWeight: FontWeight.w600,
         ),
@@ -134,9 +132,11 @@ class AuthInfoBanner extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: AppColors.lavender,
+          color: Theme.of(context).colorScheme.secondaryContainer,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.fieldBorder),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,8 +146,8 @@ class AuthInfoBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 message,
-                style: const TextStyle(
-                  color: AppColors.ink,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontSize: 14,
                   height: 1.3,
                 ),
@@ -186,6 +186,9 @@ class AuthPrimaryButton extends StatelessWidget {
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: AppTheme.primaryButton.copyWith(
+          foregroundColor: WidgetStatePropertyAll(
+            Theme.of(context).colorScheme.onPrimary,
+          ),
           backgroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.disabled)
                 ? AppColors.disabledButton

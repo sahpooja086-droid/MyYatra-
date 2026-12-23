@@ -247,9 +247,12 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
           style: authHeadingStyle(fontSize: 28),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Tell us how you like to travel so your recommendations fit you.',
-          style: TextStyle(color: AuthPalette.mutedText, fontSize: 15),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 15,
+          ),
         ),
         const SizedBox(height: 18),
         _MultiChoiceSection(
@@ -298,18 +301,18 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
         const SizedBox(height: 14),
         Card(
           key: const ValueKey('budget-range-section'),
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Budget range (NPR)',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: AuthPalette.ink,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -373,18 +376,18 @@ class _TravelHabitsScreenState extends State<TravelHabitsScreen> {
         const SizedBox(height: 14),
         Card(
           key: const ValueKey('starting-district-section'),
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Starting district',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: AuthPalette.ink,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -450,7 +453,7 @@ class _HabitSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -458,10 +461,10 @@ class _HabitSection extends StatelessWidget {
           children: [
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: AuthPalette.ink,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 12),
@@ -474,11 +477,11 @@ class _HabitSection extends StatelessWidget {
                     label: Text(option),
                     selected: selected == option,
                     onSelected: (_) => onSelected(option),
-                    selectedColor: AuthPalette.maroon,
+                    selectedColor: Theme.of(context).colorScheme.primary,
                     labelStyle: TextStyle(
                       color: selected == option
-                          ? Colors.white
-                          : AuthPalette.ink,
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : Theme.of(context).colorScheme.onSurface,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -508,7 +511,7 @@ class _MultiChoiceSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -516,10 +519,10 @@ class _MultiChoiceSection extends StatelessWidget {
           children: [
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: AuthPalette.ink,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 12),
@@ -532,11 +535,11 @@ class _MultiChoiceSection extends StatelessWidget {
                     label: Text(option),
                     selected: selected.contains(option),
                     onSelected: (_) => onToggled(option),
-                    selectedColor: AuthPalette.maroon,
+                    selectedColor: Theme.of(context).colorScheme.primary,
                     labelStyle: TextStyle(
                       color: selected.contains(option)
-                          ? Colors.white
-                          : AuthPalette.ink,
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : Theme.of(context).colorScheme.onSurface,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

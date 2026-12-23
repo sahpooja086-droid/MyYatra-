@@ -68,7 +68,7 @@ class _VisitedDistrictsScreenState extends State<VisitedDistrictsScreen> {
         .toList(growable: false);
 
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Row(
           children: [
@@ -77,8 +77,8 @@ class _VisitedDistrictsScreenState extends State<VisitedDistrictsScreen> {
             Flexible(child: Text('Set up MyYatra')),
           ],
         ),
-        backgroundColor: AppColors.maroon,
-        foregroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
       ),
       body: Center(
         child: ConstrainedBox(
@@ -96,9 +96,11 @@ class _VisitedDistrictsScreenState extends State<VisitedDistrictsScreen> {
                       style: authHeadingStyle(fontSize: 30),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Select the districts you remember visiting.',
-                      style: TextStyle(color: AppColors.mutedText),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     TextField(
@@ -121,8 +123,8 @@ class _VisitedDistrictsScreenState extends State<VisitedDistrictsScreen> {
                       liveRegion: true,
                       child: Text(
                         '${_selectedIds.length} of ${_districts.length} selected',
-                        style: const TextStyle(
-                          color: AppColors.maroon,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -147,7 +149,7 @@ class _VisitedDistrictsScreenState extends State<VisitedDistrictsScreen> {
                       return CheckboxListTile(
                         key: ValueKey(district.id),
                         value: _selectedIds.contains(district.id),
-                        activeColor: AppColors.maroon,
+                        activeColor: Theme.of(context).colorScheme.primary,
                         controlAffinity: ListTileControlAffinity.leading,
                         title: Text(district.name),
                         subtitle: Text(district.province),
@@ -191,7 +193,7 @@ class _VisitedDistrictsScreenState extends State<VisitedDistrictsScreen> {
                     TextButton(
                       onPressed: _saving ? null : () => _submit(widget.onSkip),
                       style: TextButton.styleFrom(
-                        foregroundColor: AppColors.maroon,
+                        foregroundColor: Theme.of(context).colorScheme.primary,
                       ),
                       child: const Text('Skip'),
                     ),

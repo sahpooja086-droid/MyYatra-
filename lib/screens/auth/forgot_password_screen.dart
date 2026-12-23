@@ -174,7 +174,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           const SizedBox(height: 8),
           TextButton(
             onPressed: _isLoading ? null : _goBackToLogin,
-            style: TextButton.styleFrom(foregroundColor: AppColors.maroon),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.primary,
+            ),
             child: const Text(
               'Back to Sign In',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
@@ -198,9 +200,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               color: AppColors.logoBackground,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.mark_email_read_outlined,
-              color: AppColors.maroon,
+              color: Theme.of(context).colorScheme.primary,
               size: 42,
             ),
           ),
@@ -214,7 +216,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         const SizedBox(height: 8),
         TextButton(
           onPressed: _tryDifferentEmail,
-          style: TextButton.styleFrom(foregroundColor: AppColors.maroon),
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.primary,
+          ),
           child: const Text(
             'Use a different email',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),

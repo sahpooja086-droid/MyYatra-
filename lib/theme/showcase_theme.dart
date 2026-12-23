@@ -39,6 +39,25 @@ class ShowcaseTheme extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = Theme.of(context);
+    if (base.brightness == Brightness.dark) {
+      final text = base.textTheme.apply(fontFamily: 'Showcase Poppins');
+      TextStyle title(double size) =>
+          heading(size: size).copyWith(color: base.colorScheme.primary);
+      return Theme(
+        data: base.copyWith(
+          textTheme: text.copyWith(
+            headlineSmall: title(26),
+            titleLarge: title(22),
+            titleMedium: title(17),
+          ),
+          appBarTheme: base.appBarTheme.copyWith(
+            titleTextStyle: title(22),
+            centerTitle: true,
+          ),
+        ),
+        child: child,
+      );
+    }
     final scheme = base.colorScheme.copyWith(
       primary: ShowcaseColors.burgundy,
       onPrimary: ShowcaseColors.surface,

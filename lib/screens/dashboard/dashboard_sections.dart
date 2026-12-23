@@ -73,9 +73,9 @@ class DashboardHero extends StatelessWidget {
                 alignment: Alignment.center,
                 children: [
                   const SizedBox(height: 70, width: double.infinity),
-                  const DecoratedBox(
+                  DecoratedBox(
                     decoration: BoxDecoration(
-                      color: AppColors.cream,
+                      color: Theme.of(context).scaffoldBackgroundColor,
                       borderRadius: AppShape.control,
                       boxShadow: AppShadows.subtle,
                     ),
@@ -187,8 +187,12 @@ class _HeroAction extends StatelessWidget {
       iconSize: 21,
       style: IconButton.styleFrom(
         minimumSize: const Size.square(48),
-        backgroundColor: prominent ? AppColors.maroon : AppColors.surface,
-        foregroundColor: prominent ? AppColors.surface : AppColors.maroon,
+        backgroundColor: prominent
+            ? AppColors.maroon
+            : Theme.of(context).colorScheme.surface,
+        foregroundColor: prominent
+            ? AppColors.surface
+            : Theme.of(context).colorScheme.primary,
       ),
       onPressed: onPressed,
       icon: Icon(icon),
@@ -233,7 +237,7 @@ class TravelStatisticsCard extends StatelessWidget {
         boxShadow: AppShadows.floating,
       ),
       child: Material(
-        color: AppColors.surface,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: AppShape.floating,
         clipBehavior: Clip.antiAlias,
         child: visits.hasError
@@ -260,19 +264,21 @@ class TravelStatisticsCard extends StatelessWidget {
                   child: Column(
                     children: [
                       if (visits.connectionState == ConnectionState.waiting)
-                        const LinearProgressIndicator(
+                        LinearProgressIndicator(
                           semanticsLabel: 'Loading travel statistics',
-                          color: AppColors.maroon,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       IntrinsicHeight(
                         child: Row(
                           children: [
                             for (final (index, stat) in stats.indexed) ...[
                               if (index > 0)
-                                const VerticalDivider(
+                                VerticalDivider(
                                   width: 1,
                                   thickness: 1,
-                                  color: AppColors.fieldBorder,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant,
                                   indent: 8,
                                   endIndent: 8,
                                 ),
@@ -286,24 +292,32 @@ class TravelStatisticsCard extends StatelessWidget {
                                     children: [
                                       Icon(
                                         stat.$1,
-                                        color: AppColors.maroon,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
                                         size: 20,
                                       ),
                                       Text(
                                         showValues ? stat.$2 : 'â€“',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 23,
                                           fontFeatures: [
                                             FontFeature.tabularFigures(),
                                           ],
-                                          color: AppColors.ink,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
                                           fontWeight: FontWeight.w800,
                                         ),
                                       ),
                                       Text(
                                         stat.$3,
                                         textAlign: TextAlign.center,
-                                        style: AppType.caption,
+                                        style: AppType.caption.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -312,9 +326,9 @@ class TravelStatisticsCard extends StatelessWidget {
                             ],
                             if (onTap != null &&
                                 MediaQuery.sizeOf(context).width >= 365)
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right,
-                                color: AppColors.maroon,
+                                color: Theme.of(context).colorScheme.primary,
                                 size: 18,
                               ),
                           ],
@@ -345,19 +359,26 @@ class DashboardSectionHeading extends StatelessWidget {
     return Row(
       children: [
         if (icon case final symbol?) ...[
-          Icon(symbol, color: AppColors.maroon, size: 21),
+          Icon(symbol, color: Theme.of(context).colorScheme.primary, size: 21),
           const SizedBox(width: 7),
         ],
         Expanded(
           child: Semantics(
             header: true,
-            child: Text(title, style: AppType.section),
+            child: Text(
+              title,
+              style: AppType.section.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
           ),
         ),
         if (onSeeAll case final open?)
           TextButton(
             onPressed: open,
-            style: TextButton.styleFrom(foregroundColor: AppColors.maroon),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.primary,
+            ),
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [Text('See All'), Icon(Icons.chevron_right, size: 18)],
@@ -432,7 +453,9 @@ class _FeatureCard extends StatelessWidget {
         boxShadow: AppShadows.subtle,
       ),
       child: Material(
-        color: feature.$4,
+        color: Theme.of(context).brightness == Brightness.dark
+            ? Theme.of(context).colorScheme.surface
+            : feature.$4,
         borderRadius: AppShape.card,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -450,20 +473,29 @@ class _FeatureCard extends StatelessWidget {
                   ),
                   child: SizedBox.square(
                     dimension: 36,
-                    child: Icon(feature.$3, color: AppColors.maroon, size: 22),
+                    child: Icon(
+                      feature.$3,
+                      color: Theme.of(context).colorScheme.primary,
+                      size: 22,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   feature.$1,
                   textAlign: TextAlign.center,
-                  style: AppType.cardTitle.copyWith(letterSpacing: -.25),
+                  style: AppType.cardTitle.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    letterSpacing: -.25,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   feature.$2,
                   textAlign: TextAlign.center,
-                  style: AppType.caption,
+                  style: AppType.caption.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -525,11 +557,11 @@ class _DashboardDestinationsState extends State<DashboardDestinations> {
               }
               if (catalog.connectionState == ConnectionState.waiting ||
                   recommended.connectionState == ConnectionState.waiting) {
-                return const Padding(
+                return Padding(
                   padding: EdgeInsets.all(16),
                   child: LinearProgressIndicator(
                     semanticsLabel: 'Loading destinations',
-                    color: AppColors.maroon,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 );
               }
@@ -658,7 +690,7 @@ class _DestinationCard extends StatelessWidget {
         boxShadow: AppShadows.standard,
       ),
       child: Material(
-        color: AppColors.surface,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: AppShape.card,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -671,7 +703,11 @@ class _DestinationCard extends StatelessWidget {
                 width: double.infinity,
                 child: ColoredBox(
                   color: tint,
-                  child: Icon(icon, color: AppColors.maroon, size: 30),
+                  child: Icon(
+                    icon,
+                    color: Theme.of(context).colorScheme.primary,
+                    size: 30,
+                  ),
                 ),
               ),
               Padding(
@@ -681,16 +717,16 @@ class _DestinationCard extends StatelessWidget {
                   children: [
                     Text(
                       district.name,
-                      style: const TextStyle(
-                        color: AppColors.ink,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     if (category != null)
                       Text(
                         category,
-                        style: const TextStyle(
-                          color: AppColors.maroon,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -708,8 +744,8 @@ class _DestinationCard extends StatelessWidget {
                         season,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.mutedText,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 11,
                         ),
                       ),
@@ -743,8 +779,8 @@ class DashboardNavigation extends StatelessWidget {
       ('Profile', Icons.person_outline, Icons.person),
     ];
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Color(0xFFFCF7E8),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
         borderRadius: AppShape.navigation,
         boxShadow: AppShadows.standard,
       ),
@@ -791,7 +827,9 @@ class DashboardNavigation extends StatelessWidget {
                                       selected == index ? item.$3 : item.$2,
                                       size: 26,
                                       color: selected == index
-                                          ? const Color(0xFF86263B)
+                                          ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
                                           : const Color(0xFF624A45),
                                     ),
                                   ),
@@ -807,7 +845,9 @@ class DashboardNavigation extends StatelessWidget {
                                         fontSize: 12,
                                         height: 1.1,
                                         color: selected == index
-                                            ? const Color(0xFF86263B)
+                                            ? Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
                                             : const Color(0xFF624A45),
                                         fontWeight: selected == index
                                             ? FontWeight.w800

@@ -130,10 +130,10 @@ class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
       length: 3,
       initialIndex: widget.initialIndex,
       child: Scaffold(
-        backgroundColor: AuthPalette.cream,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
-          backgroundColor: AuthPalette.maroon,
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
           title: const Text('Journey insights'),
           actions: [
             IconButton(
@@ -257,18 +257,18 @@ class _DnaTab extends StatelessWidget {
         const _PrivacyNote(),
         const SizedBox(height: 12),
         Card(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Your Journey DNA',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: AuthPalette.ink,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -291,17 +291,17 @@ class _DnaTab extends StatelessWidget {
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.schedule,
                       size: 16,
-                      color: AuthPalette.mutedText,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         lastUpdatedLabel(updatedAt),
-                        style: const TextStyle(
-                          color: AuthPalette.mutedText,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 13,
                         ),
                       ),
@@ -314,17 +314,17 @@ class _DnaTab extends StatelessWidget {
         ),
         ...[
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'DNA chart',
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
-              color: AuthPalette.ink,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 10),
           Card(
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.surface,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -343,11 +343,14 @@ class _DnaTab extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'Your scores use interests, habits, visited districts, completed '
           'journeys and activities. Journal entries and photo captions also '
           'help suggest where to go next.',
-          style: TextStyle(color: AuthPalette.mutedText, height: 1.4),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            height: 1.4,
+          ),
         ),
       ],
     );
@@ -380,9 +383,9 @@ class _ScoreBar extends StatelessWidget {
                 value == null
                     ? 'Not scored'
                     : '$value ${value == 1 ? 'point' : 'points'}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: AuthPalette.maroon,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
             ],
@@ -394,7 +397,7 @@ class _ScoreBar extends StatelessWidget {
               value: fraction,
               minHeight: 8,
               backgroundColor: const Color(0xFFF0E4E8),
-              color: AuthPalette.maroon,
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
         ],
@@ -423,7 +426,7 @@ class _GapTab extends StatelessWidget {
         const _PrivacyNote(),
         const SizedBox(height: 12),
         Card(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -431,10 +434,10 @@ class _GapTab extends StatelessWidget {
               children: [
                 Text(
                   '$coverage% district coverage',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: AuthPalette.ink,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -444,7 +447,7 @@ class _GapTab extends StatelessWidget {
                     value: coverage / 100,
                     minHeight: 12,
                     backgroundColor: const Color(0xFFF0E4E8),
-                    color: AuthPalette.maroon,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -455,17 +458,17 @@ class _GapTab extends StatelessWidget {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.schedule,
                       size: 16,
-                      color: AuthPalette.mutedText,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         lastUpdatedLabel(updatedAt),
-                        style: const TextStyle(
-                          color: AuthPalette.mutedText,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 13,
                         ),
                       ),
@@ -495,18 +498,18 @@ class _GapTab extends StatelessWidget {
         const SizedBox(height: 12),
         if (gaps.recordedVisits == 0) ...[
           Card(
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.surface,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Add visited districts first',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: AuthPalette.ink,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -526,8 +529,8 @@ class _GapTab extends StatelessWidget {
             ),
           ),
         ] else if (gaps.experienceVisitCounts == null) ...[
-          const Card(
-            color: Colors.white,
+          Card(
+            color: Theme.of(context).colorScheme.surface,
             child: Padding(
               padding: EdgeInsets.all(16),
               child: Text(
@@ -556,7 +559,10 @@ class _GapTab extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             gaps.unvisitedDistricts.join(', '),
-            style: const TextStyle(color: AuthPalette.mutedText, height: 1.4),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              height: 1.4,
+            ),
           ),
         ],
       ],
@@ -573,18 +579,18 @@ class _ExperienceCategoryGapChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final maximum = counts.values.fold<int>(0, (a, b) => a > b ? a : b);
     return Card(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Explored vs unexplored experiences',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: AuthPalette.ink,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 8),
@@ -641,7 +647,9 @@ class _ExperienceVisitBar extends StatelessWidget {
             value: maximum == 0 ? 0 : count / maximum,
             minHeight: 8,
             backgroundColor: const Color(0xFFF0E4E8),
-            color: count == 0 ? AuthPalette.mutedText : AuthPalette.maroon,
+            color: count == 0
+                ? Theme.of(context).colorScheme.onSurfaceVariant
+                : Theme.of(context).colorScheme.primary,
           ),
         ),
       ],
@@ -662,18 +670,18 @@ class _ExperienceGapsCard extends StatelessWidget {
         if ((counts[category] ?? 0) <= threshold) category,
     ];
     return Card(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Your Experience Gaps',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: AuthPalette.ink,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 8),
@@ -685,9 +693,9 @@ class _ExperienceGapsCard extends StatelessWidget {
               for (final category in gaps)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.lightbulb_outline,
-                    color: AuthPalette.maroon,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                   title: Text(
                     category == 'Religious/Spiritual'
@@ -728,7 +736,7 @@ class _IdeasTab extends StatelessWidget {
       itemBuilder: (context, index) {
         final idea = recommendations[index];
         return Card(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           child: ListTile(
             leading: const Icon(Icons.explore, color: AuthPalette.purple),
             title: Text(
@@ -756,9 +764,13 @@ class _PrivacyNote extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFDCCBE6)),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(Icons.lock_outline, color: AuthPalette.maroon, size: 20),
+          Icon(
+            Icons.lock_outline,
+            color: Theme.of(context).colorScheme.primary,
+            size: 20,
+          ),
           SizedBox(width: 10),
           Expanded(
             child: Text(

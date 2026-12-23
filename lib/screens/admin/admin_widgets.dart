@@ -4,14 +4,19 @@ import '../../theme/app_theme.dart';
 import '../../theme/showcase_theme.dart';
 import '../../widgets/showcase_widgets.dart';
 
-TextStyle adminHeading(double size) =>
-    ShowcaseTheme.heading(size: size).copyWith(color: AppColors.maroon);
+TextStyle adminHeading(BuildContext context, double size) =>
+    ShowcaseTheme.heading(size: size)
+        .copyWith(color: Theme.of(context).colorScheme.primary);
 
-AppBar adminAppBar(String title, {List<Widget>? actions}) => AppBar(
-  title: Text(title, style: adminHeading(22)),
+AppBar adminAppBar(
+  BuildContext context,
+  String title, {
+  List<Widget>? actions,
+}) => AppBar(
+  title: Text(title, style: adminHeading(context, 22)),
   centerTitle: true,
-  backgroundColor: AppColors.cream,
-  foregroundColor: AppColors.maroon,
+  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+  foregroundColor: Theme.of(context).colorScheme.primary,
   actions: actions,
 );
 
@@ -29,7 +34,10 @@ class AdminPaper extends StatelessWidget {
     gradient: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [AppColors.cream, ShowcaseColors.paperGradient.colors.last],
+      colors: [
+        Theme.of(context).scaffoldBackgroundColor,
+        Theme.of(context).colorScheme.surface,
+      ],
     ),
     child: SafeArea(
       child: Center(
