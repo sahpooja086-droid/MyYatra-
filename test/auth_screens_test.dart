@@ -604,6 +604,8 @@ class _ClaimUser extends Fake implements User {
   String get uid => email;
   @override
   String? get displayName => null;
+  @override
+  String? get photoURL => null;
 
   bool refreshed = false;
 

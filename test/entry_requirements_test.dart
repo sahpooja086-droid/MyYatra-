@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myyatra/models/entry_requirement.dart';
 import 'package:myyatra/widgets/entry_requirements.dart';
@@ -162,6 +163,21 @@ void main() {
       expect(find.text('Not Required'), findsOneWidget);
       expect(find.textContaining('Outdated'), findsOneWidget);
       expect(find.textContaining('USD'), findsNothing);
+      const channel = MethodChannel('myyatra/entry-source');
+      final messenger = t.binding.defaultBinaryMessenger;
+      MethodCall? opened;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        opened = call;
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final link = find.text('Open official source').first;
+      await t.ensureVisible(link);
+      await t.pumpAndSettle();
+      await t.tap(link);
+      await t.pumpAndSettle();
+      expect(opened?.method, 'open');
+      expect(opened?.arguments, sample['source']);
     },
   );
 }
