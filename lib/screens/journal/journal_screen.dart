@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../models/journal_entry_model.dart';
 import '../../services/insights_service.dart';
 import '../../services/personal_travel_service.dart';
-import '../auth/auth_widgets.dart';
 import '../common/app_ui.dart';
+import 'journal_editor.dart';
 
 class JournalScreen extends StatefulWidget {
   const JournalScreen({super.key, this.service});
@@ -19,31 +19,69 @@ class _JournalScreenState extends State<JournalScreen> {
   late final PersonalTravelService _service =
       widget.service ?? PersonalTravelService();
 
+  late var _entries = _service.watchJournalEntries();
+  bool _deleting = false;
+
   Future<void> _openForm([JournalEntryModel? existing]) async {
-    final entry = await showDialog<JournalEntryModel>(
-      context: context,
-      builder: (_) => _JournalFormDialog(existing: existing),
+    if (_deleting) return;
+    final saved = await Navigator.push<JournalEntryModel>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => JournalEditor(service: _service, existing: existing),
+      ),
     );
-    if (entry == null) return;
-    try {
-      if (existing == null) {
-        await _service.addJournalEntry(entry);
-      } else {
-        await _service.updateJournalEntry(entry);
-      }
+    if (saved != null && mounted) {
       TravelProfileSync.instance.request();
-    } catch (error) {
-      _show(error);
+      final message = existing == null ? 'Entry saved' : 'Changes saved';
+      final district = saved.districtId;
+      if (district.isEmpty) {
+        _show(message);
+        return;
+      }
+      try {
+        final visited = await _service.hasJournalVisit(district);
+        if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            action: visited
+                ? null
+                : SnackBarAction(
+                    label: 'Mark visited',
+                    onPressed: () async {
+                      try {
+                        await _service.markJournalDistrictVisited(district);
+                        _show('District marked visited');
+                      } catch (_) {
+                        _show(
+                          'Could not mark the district visited. Your journal is saved.',
+                        );
+                      }
+                    },
+                  ),
+          ),
+        );
+      } catch (_) {
+        _show('$message. Could not check district visits.');
+      }
     }
   }
 
   Future<void> _delete(JournalEntryModel entry) async {
-    if (!await confirmDelete(context, 'this journal entry')) return;
+    if (_deleting) return;
+    setState(() => _deleting = true);
     try {
+      if (!await confirmDelete(context, 'this journal entry permanently') ||
+          !mounted) {
+        return;
+      }
       await _service.deleteJournalEntry(entry.id);
       TravelProfileSync.instance.request();
+      _show('Entry deleted');
     } catch (error) {
       _show(error);
+    } finally {
+      if (mounted) setState(() => _deleting = false);
     }
   }
 
@@ -58,17 +96,31 @@ class _JournalScreenState extends State<JournalScreen> {
     return AppSectionScaffold(
       title: 'My journal',
       floatingActionButton: FloatingActionButton(
-        backgroundColor: AuthPalette.maroon,
-        foregroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         onPressed: _openForm,
         tooltip: 'Add journal entry',
         child: const Icon(Icons.add),
       ),
       body: StreamBuilder<List<JournalEntryModel>>(
-        stream: _service.watchJournalEntries(),
+        stream: _entries,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return AppErrorView(message: snapshot.error.toString());
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const AppErrorView(message: 'Could not load your journal.'),
+                  TextButton.icon(
+                    onPressed: () => setState(() {
+                      _entries = _service.watchJournalEntries();
+                    }),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              ),
+            );
           }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
@@ -88,12 +140,8 @@ class _JournalScreenState extends State<JournalScreen> {
             itemBuilder: (context, index) {
               final entry = entries[index];
               return Card(
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.surface,
                 child: ListTile(
-                  leading: const Icon(
-                    Icons.menu_book,
-                    color: AuthPalette.purple,
-                  ),
                   title: Text(
                     entry.title,
                     style: const TextStyle(fontWeight: FontWeight.w600),
@@ -101,19 +149,32 @@ class _JournalScreenState extends State<JournalScreen> {
                   subtitle: Text(
                     '${formatDate(entry.entryDate)}'
                     '${entry.districtId.isEmpty ? '' : ' · ${entry.districtId}'}'
+                    '${entry.placeId.isEmpty ? '' : ' \u00b7 ${entry.placeId.split("--").last.replaceAll("-", " ")}'}'
+                    '${entry.activities.isEmpty ? '' : '\nActivities: ${entry.activities}'}'
                     '${entry.body.isEmpty ? '' : '\n${entry.body}'}',
                     maxLines: 4,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  isThreeLine: entry.body.isNotEmpty,
+                  isThreeLine:
+                      entry.body.isNotEmpty || entry.activities.isNotEmpty,
                   onTap: () => _openForm(entry),
-                  trailing: IconButton(
-                    tooltip: 'Delete journal entry',
-                    onPressed: () => _delete(entry),
-                    icon: const Icon(
-                      Icons.delete_outline,
-                      color: AuthPalette.mutedText,
-                    ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Edit journal entry',
+                        onPressed: () => _openForm(entry),
+                        icon: const Icon(Icons.edit_outlined),
+                      ),
+                      IconButton(
+                        tooltip: 'Delete journal entry',
+                        onPressed: _deleting ? null : () => _delete(entry),
+                        icon: Icon(
+                          Icons.delete_outline,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               );
@@ -121,111 +182,6 @@ class _JournalScreenState extends State<JournalScreen> {
           );
         },
       ),
-    );
-  }
-}
-
-class _JournalFormDialog extends StatefulWidget {
-  const _JournalFormDialog({this.existing});
-
-  final JournalEntryModel? existing;
-
-  @override
-  State<_JournalFormDialog> createState() => _JournalFormDialogState();
-}
-
-class _JournalFormDialogState extends State<_JournalFormDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final _titleController = TextEditingController(
-    text: widget.existing?.title ?? '',
-  );
-  late final _bodyController = TextEditingController(
-    text: widget.existing?.body ?? '',
-  );
-  late final _districtController = TextEditingController(
-    text: widget.existing?.districtId ?? '',
-  );
-  late DateTime _entryDate = widget.existing?.entryDate ?? DateTime.now();
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    _bodyController.dispose();
-    _districtController.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
-    final existing = widget.existing;
-    final entry = JournalEntryModel(
-      id: existing?.id ?? '',
-      title: _titleController.text.trim(),
-      body: _bodyController.text.trim(),
-      placeId: existing?.placeId ?? '',
-      districtId: _districtController.text.trim(),
-      entryDate: _entryDate,
-      createdAt: existing?.createdAt,
-      updatedAt: existing?.updatedAt,
-    );
-    Navigator.pop(context, entry);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.existing == null ? 'New entry' : 'Edit entry'),
-      content: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: _titleController,
-                decoration: const InputDecoration(labelText: 'Title'),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Enter a title'
-                    : null,
-              ),
-              TextFormField(
-                controller: _bodyController,
-                decoration: const InputDecoration(labelText: 'Entry'),
-                maxLines: 5,
-              ),
-              TextFormField(
-                controller: _districtController,
-                decoration: const InputDecoration(
-                  labelText: 'District (optional)',
-                ),
-              ),
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: _entryDate,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime.now(),
-                    );
-                    if (picked != null) setState(() => _entryDate = picked);
-                  },
-                  child: Text('Date: ${formatDate(_entryDate)}'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        ElevatedButton(onPressed: _submit, child: const Text('Save')),
-      ],
     );
   }
 }
