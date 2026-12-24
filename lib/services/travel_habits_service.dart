@@ -91,6 +91,62 @@ class FirestoreTravelHabitsService implements TravelHabitsService {
     });
   }
 
+  /// Updates only the planner-owned preference fields while preserving the
+  /// rest of the existing `travelHabits/current` document.
+  Future<void> savePlannerPreferences(TravelHabitsModel preferences) {
+    return _run(() async {
+      final uid = _uid;
+      final minimum = preferences.budgetMinimumNpr;
+      final maximum = preferences.budgetMaximumNpr;
+      if ((minimum != null && (minimum < 0 || minimum > 100000000)) ||
+          (maximum != null && (maximum < 0 || maximum > 100000000)) ||
+          (minimum != null && maximum != null && minimum > maximum)) {
+        throw const PersonalTravelException('Check the budget range.');
+      }
+      final origin = preferences.startingDistrictId;
+      if (origin != null &&
+          (origin.length > 64 ||
+              !RegExp(r'^[a-z]+(-[a-z]+)*$').hasMatch(origin))) {
+        throw const PersonalTravelException(
+          'Choose a valid starting district.',
+        );
+      }
+      final document = _documentFor(uid);
+      await _firestore.runTransaction<void>((transaction) async {
+        final snapshot = await transaction.get(document);
+        if (_uid != uid) {
+          throw StateError('The signed-in account changed. Please try again.');
+        }
+        if (!snapshot.exists) {
+          throw const PersonalTravelException(
+            'Save your travel habits once before saving planner preferences.',
+          );
+        }
+        final merged = <String, dynamic>{...?snapshot.data()};
+        merged.remove('startingDistrictId');
+        merged.remove('distance');
+        merged.remove('season');
+        merged.remove('budgetMinimumNpr');
+        merged.remove('budgetMaximumNpr');
+        if (origin != null && origin.isNotEmpty) {
+          merged['startingDistrictId'] = origin;
+        }
+        if (preferences.distance != null &&
+            preferences.distance!.trim().isNotEmpty) {
+          merged['distance'] = preferences.distance;
+        }
+        if (preferences.season != null &&
+            preferences.season!.trim().isNotEmpty) {
+          merged['season'] = preferences.season;
+        }
+        if (minimum != null) merged['budgetMinimumNpr'] = minimum;
+        if (maximum != null) merged['budgetMaximumNpr'] = maximum;
+        merged['updatedAt'] = FieldValue.serverTimestamp();
+        transaction.set(document, merged);
+      });
+    });
+  }
+
   Future<T> _run<T>(Future<T> Function() action) async {
     try {
       return await action();

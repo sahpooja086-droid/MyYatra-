@@ -123,20 +123,13 @@ void main() {
         reason: 'missing $label',
       );
     }
-    for (final label in travelDistanceOptions) {
-      expect(
-        _option('distance-section', label),
-        findsOneWidget,
-        reason: 'missing $label',
-      );
-    }
-    for (final label in travelSeasonOptions) {
-      expect(
-        _option('season-section', label),
-        findsOneWidget,
-        reason: 'missing $label',
-      );
-    }
+    expect(find.byKey(const ValueKey('budget-range-section')), findsNothing);
+    expect(find.byKey(const ValueKey('distance-section')), findsNothing);
+    expect(find.byKey(const ValueKey('season-section')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('starting-district-section')),
+      findsNothing,
+    );
   });
 
   testWidgets(
@@ -176,8 +169,22 @@ void main() {
     expect(find.text('Preferences saved'), findsOneWidget);
   });
 
-  testWidgets('saves interests, budget, distance and season', (tester) async {
-    final service = _FakeTravelHabitsService();
+  testWidgets('saves interests while preserving planner preferences', (
+    tester,
+  ) async {
+    final service = _FakeTravelHabitsService(
+      initial: const TravelHabitsModel(
+        travelFrequency: 'Frequently',
+        travelStyle: 'Nature',
+        usualCompanions: 'Family',
+        interests: ['Nature'],
+        distance: 'Long distance',
+        season: 'Autumn',
+        budgetMinimumNpr: 1000,
+        budgetMaximumNpr: 12000,
+        startingDistrictId: 'kaski',
+      ),
+    );
     var recalculations = 0;
     await _pump(
       tester,
@@ -187,30 +194,9 @@ void main() {
       },
     );
 
-    await _completeHabits(tester);
-    await _toggleInterest(tester, 'Nature');
+    await _select(tester, 'style-section', 'Adventure');
     await _toggleInterest(tester, 'Culture');
     await _select(tester, 'budget-section', 'Moderate');
-    await tester.enterText(
-      find
-          .descendant(
-            of: _section('budget-range-section'),
-            matching: find.byType(TextFormField),
-          )
-          .first,
-      '1000',
-    );
-    await tester.enterText(
-      find
-          .descendant(
-            of: _section('budget-range-section'),
-            matching: find.byType(TextFormField),
-          )
-          .last,
-      '12000',
-    );
-    await _select(tester, 'distance-section', 'Long distance');
-    await _select(tester, 'season-section', 'Autumn');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
@@ -220,6 +206,7 @@ void main() {
     expect(service.saved!.season, 'Autumn');
     expect(service.saved!.budgetMinimumNpr, 1000);
     expect(service.saved!.budgetMaximumNpr, 12000);
+    expect(service.saved!.startingDistrictId, 'kaski');
     expect(recalculations, 1);
   });
 
@@ -260,13 +247,11 @@ void main() {
       tester.widget<ChoiceChip>(_option('budget-section', 'Luxury')).selected,
       isTrue,
     );
+    expect(find.byKey(const ValueKey('distance-section')), findsNothing);
+    expect(find.byKey(const ValueKey('season-section')), findsNothing);
     expect(
-      tester.widget<ChoiceChip>(_option('distance-section', 'Nearby')).selected,
-      isTrue,
-    );
-    expect(
-      tester.widget<ChoiceChip>(_option('season-section', 'Winter')).selected,
-      isTrue,
+      find.byKey(const ValueKey('starting-district-section')),
+      findsNothing,
     );
   });
 

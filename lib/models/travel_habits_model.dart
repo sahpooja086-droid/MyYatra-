@@ -46,6 +46,26 @@ class TravelHabitsModel {
   /// Canonical district ID the traveller prefers to start from.
   final String? startingDistrictId;
 
+  /// Returns a copy with the planner-owned preference fields replaced.
+  TravelHabitsModel replacePlannerPreferences({
+    String? startingDistrictId,
+    String? distance,
+    String? season,
+    int? budgetMinimumNpr,
+    int? budgetMaximumNpr,
+  }) => TravelHabitsModel(
+    travelFrequency: travelFrequency,
+    travelStyle: travelStyle,
+    usualCompanions: usualCompanions,
+    interests: interests,
+    budget: budget,
+    distance: distance,
+    season: season,
+    budgetMinimumNpr: budgetMinimumNpr,
+    budgetMaximumNpr: budgetMaximumNpr,
+    startingDistrictId: startingDistrictId,
+  );
+
   /// True when the saved record has at least one meaningful preference value.
   bool get hasSavedPreferences =>
       travelFrequency.trim().isNotEmpty ||
