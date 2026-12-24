@@ -2,11 +2,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/nepal_district_directory.dart';
+import '../../data/verified_district_coordinates.dart';
 import '../../models/district_model.dart';
 import '../../models/journey_record_model.dart';
 import '../../models/place_model.dart';
+import '../../models/route_estimate.dart';
 import '../profile/profile_screen.dart' show showTripPlannerForm;
 import '../../models/recommendation_filters.dart';
+import '../../services/route_estimate_service.dart';
 import '../../theme/showcase_theme.dart';
 import '../../widgets/entry_requirements.dart';
 import '../../widgets/less_explored_label.dart';
@@ -19,12 +22,14 @@ class YatraPlannerScreen extends StatefulWidget {
     this.onOpenDistrict,
     this.onBack,
     this.saveTrip,
+    this.routeService = const RouteEstimateService(),
   });
 
   final WatchRankedRecommendations? watchRanked;
   final ValueChanged<DistrictModel>? onOpenDistrict;
   final VoidCallback? onBack;
   final Future<void> Function(JourneyRecordModel)? saveTrip;
+  final RouteEstimateService routeService;
 
   @override
   State<YatraPlannerScreen> createState() => _YatraPlannerScreenState();
@@ -36,8 +41,34 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
   RecommendationSeason? _season;
   bool _search = false;
   Stream<List<RankedRecommendation>>? _tripResults;
+  Map<String, GeoCoordinate> _routeCenters = verifiedDistrictCoordinates;
 
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.routeService.loadBoundaries != null) _loadRouteCenters();
+  }
+
+  Future<void> _loadRouteCenters() async {
+    try {
+      final centers = await widget.routeService
+          .loadVerifiedDistrictCoordinates();
+      if (mounted) setState(() => _routeCenters = centers);
+    } catch (_) {
+      // Routes stay unavailable if verified coordinates cannot be loaded.
+    }
+  }
+
+  RouteEstimate? _routeFor(DistrictModel destination) {
+    final originId = _origin;
+    if (originId == null) return null;
+    final origin = _routeCenters[originId];
+    final target = _routeCenters[destination.id];
+    if (origin == null || target == null) return null;
+    return RouteEstimateService.estimate(origin: origin, destination: target);
+  }
 
   Future<void> _plan(DistrictModel district) async {
     if (_saving) return;
@@ -129,7 +160,7 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
           const Padding(
             padding: EdgeInsets.only(top: 6),
             child: Text(
-              'The starting district is excluded from destinations. Distance ranking is unavailable without verified route or coordinate data.',
+              'The starting district is excluded from destinations. Distance ranking is unavailable; road distance and travel time are estimated from verified district coordinates.',
             ),
           ),
           const SizedBox(height: 12),
@@ -240,6 +271,8 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
                                   ),
                                 ),
                               Text(item.reasons.join(' ')),
+                              if (_routeFor(item.district) case final route?)
+                                _routeSummary(item.district.id, route),
                               _tickets(item.district),
                             ],
                           ),
@@ -258,6 +291,22 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
     ),
   );
 }
+
+Widget _routeSummary(String destinationId, RouteEstimate route) => Padding(
+  key: ValueKey('route-estimate-$destinationId'),
+  padding: const EdgeInsets.only(top: 6, bottom: 2),
+  child: Row(
+    children: [
+      const Icon(Icons.route_outlined, size: 18),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Text(
+          'Route estimate: ${route.distanceLabel} • ${route.durationLabel}',
+        ),
+      ),
+    ],
+  ),
+);
 
 Widget _tickets(DistrictModel district) {
   final ref = district.catalogRef;
