@@ -1023,6 +1023,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       watchRanked: _recommendationWatch,
                       onOpenDistrict: widget.onOpenDistrict,
                       onBack: () => setState(() => _tab = 0),
+                      habitsService: _travelHabits(),
                       saveTrip: _sessionAuth == null
                           ? null
                           : (trip) => _personalTravel()!.addTrip(trip),
