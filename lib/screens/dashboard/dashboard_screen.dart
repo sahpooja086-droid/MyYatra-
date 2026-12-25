@@ -17,6 +17,7 @@ import '../../models/user_profile.dart';
 import '../../models/recommendation_filters.dart';
 import '../../services/district_visits_service.dart';
 import '../../services/insights_service.dart';
+import '../../services/journey_dna_explanation_service.dart';
 import '../../services/journey_dna_service.dart';
 import '../../services/live_recommendation_provider.dart';
 import '../../services/personal_travel_service.dart';
@@ -64,6 +65,7 @@ class DashboardScreen extends StatefulWidget {
     this.watchStoredDnaScores,
     this.journeyDnaStore,
     this.journeyDnaPreferences = const JourneyDnaPreferences(),
+    this.journeyDnaExplanationService = const JourneyDnaExplanationService(),
     this.onRefreshAuthorization,
     this.watchVisitedDistrictSetupComplete,
     this.onVisitedDistrictSetup,
@@ -88,6 +90,7 @@ class DashboardScreen extends StatefulWidget {
   final Stream<Map<String, int>?> Function()? watchStoredDnaScores;
   final JourneyDnaStore? journeyDnaStore;
   final JourneyDnaPreferences journeyDnaPreferences;
+  final JourneyDnaExplanationService journeyDnaExplanationService;
   final VoidCallback? onRefreshAuthorization;
   final Stream<bool> Function()? watchVisitedDistrictSetupComplete;
   final VoidCallback? onVisitedDistrictSetup;
@@ -450,6 +453,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           MaterialPageRoute(
             builder: (_) => JourneyDnaScreen(
               service: _journeyDna,
+              explanationService: widget.journeyDnaExplanationService,
               watchStoredScores:
                   widget.watchStoredDnaScores ??
                   () => TravelInsightsService(

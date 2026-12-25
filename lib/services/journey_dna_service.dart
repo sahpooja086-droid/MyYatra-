@@ -180,6 +180,9 @@ class JourneyDnaService extends ChangeNotifier {
   bool _ownerLost = false;
   bool _started = false;
   JourneyDna? _result;
+  JourneyDnaPreferences _contextPreferences = const JourneyDnaPreferences();
+  List<String> _contextVisitedDistricts = const [];
+  List<String> _contextVisitHighlights = const [];
   String? _savedType;
   DateTime? _lastUpdatedAt;
   bool _hasError = false;
@@ -202,6 +205,14 @@ class JourneyDnaService extends ChangeNotifier {
   /// When the latest DNA result was last saved, or null if never generated.
   DateTime? get lastUpdatedAt => _active ? _lastUpdatedAt : null;
 
+  /// Inputs that produced the current live result, for grounded explanations.
+  JourneyDnaPreferences get explanationPreferences =>
+      _active ? _contextPreferences : const JourneyDnaPreferences();
+  List<String> get explanationVisitedDistricts =>
+      _active ? _contextVisitedDistricts : const [];
+  List<String> get explanationVisitHighlights =>
+      _active ? _contextVisitHighlights : const [];
+
   void start() {
     if (_started) return;
     _started = true;
@@ -221,6 +232,9 @@ class JourneyDnaService extends ChangeNotifier {
     _stopInputs();
     final attempt = _attempt;
     _result = null;
+    _contextPreferences = const JourneyDnaPreferences();
+    _contextVisitedDistricts = const [];
+    _contextVisitHighlights = const [];
     _savedType = null;
     _lastUpdatedAt = null;
     _hasError = false;
@@ -267,16 +281,23 @@ class JourneyDnaService extends ChangeNotifier {
           (needsDistricts && districts == null) ||
           (needsPlaces && places == null)) {
         _result = null;
+        _contextPreferences = savedPreferences ?? const JourneyDnaPreferences();
+        _contextVisitedDistricts = const [];
+        _contextVisitHighlights = const [];
         _queueSave(null);
       } else {
+        final recordedVisits = visits ?? const <VisitModel>[];
         _result = JourneyDna.score(
           preferences: savedPreferences!,
           visitedDistrictIds: districtIds,
-          visits: visits ?? const [],
+          visits: recordedVisits,
           districts: districts ?? const [],
           places: places ?? const [],
           activityCategories: activityCategories,
         );
+        _contextPreferences = savedPreferences!;
+        _contextVisitedDistricts = _districtNames(districtIds);
+        _contextVisitHighlights = _visitHighlights(recordedVisits);
         _savedType = null;
         _resolvedLive = true;
         final live = _result!;
@@ -345,6 +366,34 @@ class JourneyDnaService extends ChangeNotifier {
     });
     unawaited(_loadSaved(attempt));
     calculate();
+  }
+
+  static List<String> _districtNames(Iterable<String> ids) {
+    final names = <String>[];
+    for (final id in ids) {
+      final district = NepalDistrictDirectory.byId(id);
+      if (district != null && !names.contains(district.name)) {
+        names.add(district.name);
+      }
+    }
+    return List.unmodifiable(names);
+  }
+
+  static List<String> _visitHighlights(Iterable<VisitModel> visits) {
+    final labels = <String>[];
+    final seen = <String>{};
+    for (final visit in visits) {
+      final district = NepalDistrictDirectory.byId(visit.districtId);
+      if (district == null) continue;
+      final recordedName = visit.districtName?.trim() ?? '';
+      final districtName = recordedName.isEmpty ? district.name : recordedName;
+      final placeName = visit.placeName.trim();
+      final label = visit.isDistrictOnlyVisit || placeName.isEmpty
+          ? districtName
+          : '$placeName ($districtName)';
+      if (seen.add(label.toLowerCase())) labels.add(label);
+    }
+    return List.unmodifiable(labels);
   }
 
   Future<void> _loadSaved(int attempt) async {
