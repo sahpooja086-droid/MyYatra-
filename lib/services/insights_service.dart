@@ -16,6 +16,7 @@ import '../models/visit_model.dart';
 import 'personal_travel_service.dart';
 import 'saved_travel_preferences.dart';
 import '../models/journey_dna.dart';
+import 'gap_summary_service.dart';
 
 /// Everything derived from the user's own data, together in one snapshot.
 class TravelInsights {
@@ -183,6 +184,7 @@ class TravelInsightsService {
     PersonalTravelService? personal,
     FirebaseFirestore? firestore,
     FirebaseAuth? auth,
+    GapSummaryService? gapSummaries,
   }) {
     final session =
         auth ??
@@ -200,13 +202,23 @@ class TravelInsightsService {
       personal ?? PersonalTravelService(auth: session, firestore: db),
       db,
       session,
+      gapSummaries ?? const GapSummaryService(),
     );
   }
 
-  TravelInsightsService._(this._personal, this._firestore, this._auth);
+  TravelInsightsService._(
+    this._personal,
+    this._firestore,
+    this._auth,
+    this._gapSummaries,
+  );
   final PersonalTravelService _personal;
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
+  final GapSummaryService _gapSummaries;
+
+  Future<GapSummary> explainGaps(GapAnalysisModel gaps) =>
+      _gapSummaries.explain(gaps);
 
   String get _uid {
     final uid = _auth.currentUser?.uid;
@@ -327,20 +339,30 @@ class TravelInsightsService {
       'travel preferences',
       () => FirestoreSavedTravelPreferences(_auth, owner).watch().first,
     );
-    final visits = await _readStage('private visits', _personal.getVisitsOnce);
+    final visits = await _readStage(
+      'private visits',
+      () => _personal.getVisitsOnce(serverOnly: true),
+    );
     debugPrint('Journey insights: private visits returned ${visits.length}');
     final journal = await _readStage(
       'private journal entries',
-      _personal.getJournalEntriesOnce,
+      () => _personal.getJournalEntriesOnce(serverOnly: true),
     );
-    final photos = await _readStage('private photos', _personal.getPhotosOnce);
+    final photos = await _readStage(
+      'private photos',
+      () => _personal.getPhotosOnce(serverOnly: true),
+    );
     final districtsSnapshot = await _readStage(
       'public districts catalog',
-      () => _firestore.collection('districts').get(),
+      () => _firestore
+          .collection('districts')
+          .get(const GetOptions(source: Source.server)),
     );
     final placesSnapshot = await _readStage(
       'public places catalog',
-      () => _firestore.collection('places').get(),
+      () => _firestore
+          .collection('places')
+          .get(const GetOptions(source: Source.server)),
     );
     debugPrint(
       'Journey insights: public catalogs returned '

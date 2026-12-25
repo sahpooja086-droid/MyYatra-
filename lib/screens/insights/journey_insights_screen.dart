@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../data/nepal_district_directory.dart';
 import '../../models/journey_models.dart';
 import '../../services/insights_service.dart';
+import '../../services/gap_summary_service.dart';
 import '../auth/auth_widgets.dart';
 import '../common/app_ui.dart';
 
@@ -35,11 +36,20 @@ class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
   bool _initialSnapshotReceived = false;
   bool _missingSnapshotHandled = false;
   bool _recalculating = false;
+  bool _initialRefreshComplete = false;
+  int _recalculationVersion = 0;
+  String? _gapSummary;
+  GapAnalysisModel? _summarizedGaps;
 
   @override
   void initState() {
     super.initState();
     _startInitialLoadTimer();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _recalculating) return;
+      setState(() => _recalculating = true);
+      _recalculate();
+    });
   }
 
   void _startInitialLoadTimer() {
@@ -62,22 +72,37 @@ class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
       _loadError = null;
       _missingSnapshotHandled = false;
       _recalculating = true;
+      _initialRefreshComplete = false;
+      _gapSummary = null;
+      _summarizedGaps = null;
     });
     _startInitialLoadTimer();
     _recalculate();
   }
 
   Future<void> _recalculate() async {
+    final version = ++_recalculationVersion;
     try {
       final insights = await _service.recalculate();
-      if (!mounted) return;
+      if (!mounted || version != _recalculationVersion) return;
       setState(() {
         _calculatedInsights = insights;
         _loadError = null;
         _recalculating = false;
+        _initialRefreshComplete = true;
+        _gapSummary = GapSummaryService.templateFor(insights.gapAnalysis);
+        _summarizedGaps = insights.gapAnalysis;
       });
+      GapSummary summary;
+      try {
+        summary = await _service.explainGaps(insights.gapAnalysis);
+      } on Object {
+        return;
+      }
+      if (!mounted || version != _recalculationVersion) return;
+      setState(() => _gapSummary = summary.text);
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted || version != _recalculationVersion) return;
       setState(() {
         _loadError = error;
         _recalculating = false;
@@ -169,7 +194,10 @@ class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
                 onRetry: _reload,
               );
             }
-            final insights = snapshot.data ?? _calculatedInsights;
+            if (_recalculating || !_initialRefreshComplete) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final insights = _calculatedInsights;
             if (insights == null) {
               if (snapshot.connectionState == ConnectionState.done) {
                 return const AppEmptyState(
@@ -190,6 +218,7 @@ class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
                 _GapTab(
                   gaps: insights.gapAnalysis,
                   updatedAt: insights.updatedAt,
+                  summary: _summaryFor(insights.gapAnalysis),
                   onAddVisitedDistricts: widget.onAddVisitedDistricts,
                 ),
                 _IdeasTab(recommendations: insights.recommendations),
@@ -199,6 +228,29 @@ class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
         ),
       ),
     );
+  }
+
+  String _summaryFor(GapAnalysisModel gaps) {
+    final previous = _summarizedGaps;
+    if (previous != null &&
+        previous.recordedVisits == gaps.recordedVisits &&
+        previous.lowVisitThreshold == gaps.lowVisitThreshold &&
+        _sameCounts(
+          previous.experienceVisitCounts,
+          gaps.experienceVisitCounts,
+        ) &&
+        _gapSummary != null) {
+      return _gapSummary!;
+    }
+    return GapSummaryService.templateFor(gaps);
+  }
+
+  bool _sameCounts(Map<String, int>? first, Map<String, int>? second) {
+    if (identical(first, second)) return true;
+    if (first == null || second == null || first.length != second.length) {
+      return false;
+    }
+    return first.entries.every((entry) => second[entry.key] == entry.value);
   }
 }
 
@@ -410,11 +462,13 @@ class _GapTab extends StatelessWidget {
   const _GapTab({
     required this.gaps,
     required this.updatedAt,
+    required this.summary,
     this.onAddVisitedDistricts,
   });
 
   final GapAnalysisModel gaps;
   final DateTime? updatedAt;
+  final String summary;
   final VoidCallback? onAddVisitedDistricts;
 
   @override
@@ -424,6 +478,28 @@ class _GapTab extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       children: [
         const _PrivacyNote(),
+        const SizedBox(height: 12),
+        Card(
+          color: Theme.of(context).colorScheme.surface,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Your travel gaps, explained',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(summary, style: const TextStyle(height: 1.4)),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(height: 12),
         Card(
           color: Theme.of(context).colorScheme.surface,

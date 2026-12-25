@@ -15,10 +15,14 @@ import 'package:myyatra/models/visit_model.dart';
 import 'package:myyatra/screens/reviews/review_tile.dart';
 import 'package:myyatra/screens/settings/data_use_screen.dart';
 import 'package:myyatra/services/insights_service.dart';
+import 'package:myyatra/services/gap_summary_service.dart';
 
 class _InsightsStub implements TravelInsightsService {
   var response = StreamController<TravelInsights?>.broadcast();
   Object? recalculateError;
+  Completer<TravelInsights>? recalculateResult;
+  TravelInsights? latestSnapshot;
+  int recalculateCalls = 0;
 
   @override
   Future<TravelInsights> build({bool saveDna = false}) =>
@@ -27,9 +31,18 @@ class _InsightsStub implements TravelInsightsService {
   @override
   Stream<TravelInsights?> watchSaved() => response.stream;
 
+  void emit(TravelInsights? insights) {
+    latestSnapshot = insights;
+    response.add(insights);
+  }
+
   @override
   Future<TravelInsights> recalculate() async {
+    recalculateCalls++;
     if (recalculateError != null) throw recalculateError!;
+    if (recalculateResult != null) return recalculateResult!.future;
+    await Future<void>.delayed(Duration.zero);
+    if (latestSnapshot != null) return latestSnapshot!;
     return TravelInsightsService.compute(
       visits: [],
       journal: [],
@@ -40,8 +53,33 @@ class _InsightsStub implements TravelInsightsService {
   }
 
   @override
+  Future<GapSummary> explainGaps(GapAnalysisModel gaps) =>
+      const GapSummaryService().explain(gaps);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+TravelInsights _gapSnapshot({required int coverage}) => TravelInsights(
+  dna: const JourneyDnaModel(traits: [], summary: ''),
+  gapAnalysis: GapAnalysisModel(
+    visitedDistricts: coverage == 100 ? 1 : 0,
+    targetDistricts: 1,
+    unvisitedDistricts: coverage == 100 ? const [] : const ['Old district'],
+    missingExperienceTypes: const [],
+    coveragePercent: coverage,
+    experienceVisitCounts: const {
+      'Nature': 3,
+      'Adventure': 0,
+      'Culture': 0,
+      'Food': 0,
+      'Historical': 0,
+      'Religious/Spiritual': 0,
+    },
+    recordedVisits: 3,
+  ),
+  recommendations: const [],
+);
 
 void main() {
   testWidgets(
@@ -55,8 +93,8 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      service.response.add(
+      expect(service.recalculateCalls, greaterThan(0));
+      service.emit(
         TravelInsightsService.compute(
           visits: [],
           journal: [],
@@ -78,6 +116,51 @@ void main() {
       );
     },
   );
+
+  testWidgets('Gaps hides saved metrics until server refresh succeeds', (
+    tester,
+  ) async {
+    final service = _InsightsStub()
+      ..recalculateResult = Completer<TravelInsights>();
+    addTearDown(service.response.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JourneyInsightsScreen(initialIndex: 1, service: service),
+      ),
+    );
+    service.emit(_gapSnapshot(coverage: 17));
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('17% district coverage'), findsNothing);
+    expect(find.textContaining('Old district'), findsNothing);
+
+    service.recalculateResult!.complete(_gapSnapshot(coverage: 100));
+    await tester.pumpAndSettle();
+    expect(find.text('100% district coverage'), findsOneWidget);
+    expect(find.text('17% district coverage'), findsNothing);
+    expect(find.textContaining('Old district'), findsNothing);
+  });
+
+  testWidgets('Gaps hides saved metrics and offers retry on refresh failure', (
+    tester,
+  ) async {
+    final service = _InsightsStub()
+      ..recalculateError = StateError('server read failed');
+    addTearDown(service.response.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JourneyInsightsScreen(initialIndex: 1, service: service),
+      ),
+    );
+    service.emit(_gapSnapshot(coverage: 17));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('server read failed'), findsOneWidget);
+    expect(find.byType(FilledButton), findsOneWidget);
+    expect(find.text('17% district coverage'), findsNothing);
+    expect(find.textContaining('Old district'), findsNothing);
+  });
   testWidgets(
     'Gaps displays load errors and retries with the same injected service',
     (tester) async {
@@ -96,7 +179,7 @@ void main() {
       service.response = StreamController<TravelInsights?>.broadcast();
       await tester.tap(find.byTooltip('Refresh insights'));
       await tester.pump();
-      service.response.add(
+      service.emit(
         TravelInsightsService.compute(
           visits: [],
           journal: [],
@@ -120,7 +203,7 @@ void main() {
         home: JourneyInsightsScreen(initialIndex: 1, service: service),
       ),
     );
-    service.response.add(null);
+    service.emit(null);
     await tester.pump();
     await tester.pump();
     expect(find.textContaining('catalog permission denied'), findsOneWidget);
@@ -128,8 +211,7 @@ void main() {
 
     service.recalculateError = null;
     await tester.tap(find.byTooltip('Refresh insights'));
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('0% district coverage'), findsOneWidget);
   });
 
@@ -148,7 +230,7 @@ void main() {
         ),
       ),
     );
-    service.response.add(
+    service.emit(
       TravelInsightsService.compute(
         visits: [],
         journal: [],
@@ -158,6 +240,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Add visited districts first'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Add visited districts first'), findsOneWidget);
     expect(find.text('Explored vs unexplored experiences'), findsNothing);
     await tester.drag(find.byType(ListView).last, const Offset(0, -120));
@@ -176,7 +263,7 @@ void main() {
         home: JourneyInsightsScreen(initialIndex: 1, service: service),
       ),
     );
-    service.response.add(
+    service.emit(
       TravelInsightsService.compute(
         visits: [
           VisitModel(id: 'n1', districtId: 'kaski', activityTypes: ['Nature']),
@@ -191,6 +278,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Explored vs unexplored experiences'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
     final nature = find.byKey(const ValueKey('gap-experience-Nature'));
     final food = find.byKey(const ValueKey('gap-experience-Food'));
     final adventure = find.byKey(const ValueKey('gap-experience-Adventure'));
@@ -243,7 +335,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: JourneyInsightsScreen(service: service)),
       );
-      service.response.add(
+      service.emit(
         TravelInsights(
           dna: const JourneyDnaModel(traits: [], summary: ''),
           gapAnalysis: const GapAnalysisModel(
