@@ -4,6 +4,7 @@ import '../../models/district_model.dart';
 import '../../models/journey_dna.dart';
 import '../../models/place_model.dart';
 import '../../models/visit_model.dart';
+import '../../services/journey_dna_explanation_service.dart';
 import '../../services/journey_dna_service.dart';
 import '../../theme/app_theme.dart';
 import '../auth/auth_widgets.dart' show authHeadingStyle;
@@ -20,9 +21,11 @@ class JourneyDnaScreen extends StatefulWidget {
     this.watchStoredScores,
     this.preferences = const JourneyDnaPreferences(),
     this.activityCategories = const [],
+    this.explanationService = const JourneyDnaExplanationService(),
   });
 
   final JourneyDnaService? service;
+  final JourneyDnaExplanationService explanationService;
   final Stream<Set<String>> Function()? watchVisited;
   final Stream<List<VisitModel>> Function()? watchVisits;
   final Stream<List<DistrictModel>> Function()? watchDistricts;
@@ -48,17 +51,124 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
       );
   late final Stream<Map<String, int>?>? _storedScores = widget.watchStoredScores
       ?.call();
+  int _explanationRequest = 0;
+  String? _explanationSignature;
+  String? _explanationText;
+  bool _explanationLoading = false;
 
   @override
   void initState() {
     super.initState();
     _dna.start();
+    _dna.addListener(_onDnaChanged);
+    _syncExplanation(notify: false);
   }
 
   @override
   void dispose() {
+    _explanationRequest++;
+    _dna.removeListener(_onDnaChanged);
     if (widget.service == null) _dna.dispose();
     super.dispose();
+  }
+
+  void _onDnaChanged() => _syncExplanation();
+
+  void _clearExplanation({required bool notify}) {
+    _explanationRequest++;
+    _explanationSignature = null;
+    _explanationText = null;
+    _explanationLoading = false;
+    if (notify) setState(() {});
+  }
+
+  void _syncExplanation({bool notify = true}) {
+    final result = _dna.result;
+    if (result == null || result.travelerType == null) {
+      if (_explanationSignature != null || _explanationText != null) {
+        _clearExplanation(notify: notify);
+      }
+      return;
+    }
+    final signature = _signatureFor(result);
+    if (signature == _explanationSignature) return;
+    _explanationSignature = signature;
+    _explanationText = null;
+    _explanationLoading = true;
+    final request = ++_explanationRequest;
+    final preferences = _dna.explanationPreferences;
+    final visitedDistricts = List<String>.of(_dna.explanationVisitedDistricts);
+    final visitHighlights = List<String>.of(_dna.explanationVisitHighlights);
+    if (notify) {
+      setState(() {});
+    }
+    _generateExplanation(
+      request: request,
+      signature: signature,
+      result: result,
+      preferences: preferences,
+      visitedDistricts: visitedDistricts,
+      visitHighlights: visitHighlights,
+    );
+  }
+
+  Future<void> _generateExplanation({
+    required int request,
+    required String signature,
+    required JourneyDna result,
+    required JourneyDnaPreferences preferences,
+    required List<String> visitedDistricts,
+    required List<String> visitHighlights,
+  }) async {
+    JourneyDnaExplanation explanation;
+    try {
+      explanation = await widget.explanationService.explain(
+        dna: result,
+        preferences: preferences,
+        visitedDistricts: visitedDistricts,
+        visitHighlights: visitHighlights,
+      );
+    } catch (_) {
+      explanation = JourneyDnaExplanation(
+        text: JourneyDnaExplanationService.templateFor(
+          dna: result,
+          preferences: preferences,
+          visitedDistricts: visitedDistricts,
+          visitHighlights: visitHighlights,
+        ),
+        usedAi: false,
+      );
+    }
+    if (!mounted ||
+        request != _explanationRequest ||
+        signature != _explanationSignature) {
+      return;
+    }
+    setState(() {
+      _explanationText = explanation.text;
+      _explanationLoading = false;
+    });
+  }
+
+  String _signatureFor(JourneyDna result) {
+    final preferences = _dna.explanationPreferences;
+    final interests = preferences.interests.toList()..sort();
+    final habits = preferences.habitCategories.toList()..sort();
+    final completed = preferences.completedDistrictIds.toList()..sort();
+    final scores = result.scores.entries
+        .map((entry) => '${entry.key}:${entry.value}')
+        .join(',');
+    return [
+      result.basis.name,
+      result.travelerType,
+      result.leadingCategory,
+      scores,
+      interests.join(','),
+      habits.join(','),
+      completed.join(','),
+      _dna.explanationVisitedDistricts.join(','),
+      _dna.explanationVisitHighlights.join(','),
+    ].join('|');
   }
 
   @override
@@ -181,10 +291,42 @@ class _JourneyDnaScreenState extends State<JourneyDnaScreen> {
           ],
         ],
         const SizedBox(height: AppSpace.section),
+        _ExplanationCard(loading: _explanationLoading, text: _explanationText),
+        const SizedBox(height: AppSpace.section),
         _StoredScoreChart(scores: _storedScores),
       ],
     );
   }
+}
+
+class _ExplanationCard extends StatelessWidget {
+  const _ExplanationCard({required this.loading, required this.text});
+
+  final bool loading;
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    key: const ValueKey('journey-dna-explanation'),
+    color: Theme.of(context).colorScheme.surface,
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpace.gutter),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Your Journey DNA explained',
+            style: authHeadingStyle(fontSize: 20),
+          ),
+          const SizedBox(height: AppSpace.compact),
+          if (loading)
+            const Text('Generating your explanation...')
+          else
+            Text(text ?? 'Explanation unavailable.'),
+        ],
+      ),
+    ),
+  );
 }
 
 class _StoredScoreChart extends StatelessWidget {
