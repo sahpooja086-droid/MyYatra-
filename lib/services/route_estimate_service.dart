@@ -17,7 +17,7 @@ class RouteEstimateService {
 
   static const double _earthRadiusKm = 6371.0088;
   static const double roadDetourFactor = 1.3;
-  static const double averageSpeedKmh = 35;
+  static const List<TransportMode> supportedModes = TransportMode.values;
 
   Future<Map<String, GeoCoordinate>> loadVerifiedDistrictCoordinates() async {
     if (loadBoundaries == null) return verifiedDistrictCoordinates;
@@ -37,20 +37,22 @@ class RouteEstimateService {
 
   Future<RouteEstimate?> estimateBetweenDistricts(
     String originDistrictId,
-    String destinationDistrictId,
-  ) async {
+    String destinationDistrictId, {
+    TransportMode mode = TransportMode.car,
+  }) async {
     if (originDistrictId == destinationDistrictId) return null;
     final centers = await loadVerifiedDistrictCoordinates();
     final origin = centers[originDistrictId];
     final destination = centers[destinationDistrictId];
     if (origin == null || destination == null) return null;
-    return estimate(origin: origin, destination: destination);
+    return estimate(origin: origin, destination: destination, mode: mode);
   }
 
   /// Returns null when either coordinate is not a supported verified point.
   static RouteEstimate? estimate({
     required GeoCoordinate origin,
     required GeoCoordinate destination,
+    TransportMode mode = TransportMode.car,
   }) {
     if (!origin.isInNepal || !destination.isInNepal) return null;
     final straightLineKm = _greatCircleKm(origin, destination);
@@ -58,13 +60,14 @@ class RouteEstimateService {
     final roadDistanceKm = straightLineKm * roadDetourFactor;
     final minutes = math.max(
       1,
-      (roadDistanceKm / averageSpeedKmh * 60).round(),
+      (roadDistanceKm / mode.averageSpeedKmh * 60).round(),
     );
     return RouteEstimate(
       origin: origin,
       destination: destination,
       roadDistanceKm: roadDistanceKm,
       estimatedDuration: Duration(minutes: minutes),
+      mode: mode,
     );
   }
 

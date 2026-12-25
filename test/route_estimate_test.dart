@@ -71,6 +71,110 @@ void main() {
     );
   });
 
+  testWidgets('changing transport mode refreshes the route estimate', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: YatraPlannerScreen(
+          watchRanked: () => Stream.value([
+            RankedRecommendation(district: _district('kaski')),
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final origin = find.byType(DropdownButtonFormField<String>).first;
+    await tester.ensureVisible(origin);
+    await tester.tap(origin);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Kathmandu'),
+      180,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Kathmandu').last);
+    await tester.pumpAndSettle();
+
+    final findYatra = find.text('Find My Yatra');
+    await tester.ensureVisible(findYatra);
+    await tester.tap(findYatra);
+    await tester.pumpAndSettle();
+
+    String estimateText() {
+      final text = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const ValueKey('route-estimate-kaski')),
+          matching: find.byType(Text),
+        ),
+      );
+      return text.data!;
+    }
+
+    final carEstimate = estimateText();
+    expect(carEstimate, contains('Car'));
+
+    final mode = find.byKey(const ValueKey('transport-mode'));
+    await tester.ensureVisible(mode);
+    await tester.tap(mode);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Walking').last);
+    await tester.pumpAndSettle();
+
+    final walkingEstimate = estimateText();
+    expect(walkingEstimate, contains('Walking'));
+    expect(walkingEstimate, isNot(carEstimate));
+  });
+
+  testWidgets('planner shows unavailable route message without fake values', (
+    tester,
+  ) async {
+    final unavailableService = RouteEstimateService(
+      loadBoundaries: () async => throw StateError('coordinates unavailable'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: YatraPlannerScreen(
+          routeService: unavailableService,
+          watchRanked: () => Stream.value([
+            RankedRecommendation(district: _district('kaski')),
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final origin = find.byType(DropdownButtonFormField<String>).first;
+    await tester.ensureVisible(origin);
+    await tester.tap(origin);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Kathmandu'),
+      180,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Kathmandu').last);
+    await tester.pumpAndSettle();
+
+    final findYatra = find.text('Find My Yatra');
+    await tester.ensureVisible(findYatra);
+    await tester.tap(findYatra);
+    await tester.pumpAndSettle();
+
+    final unavailable = find.byKey(const ValueKey('route-unavailable-kaski'));
+    expect(unavailable, findsOneWidget);
+    expect(find.byKey(const ValueKey('route-estimate-kaski')), findsNothing);
+    expect(
+      find.descendant(of: unavailable, matching: find.textContaining(' km')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: unavailable, matching: find.textContaining('min')),
+      findsNothing,
+    );
+  });
+
   testWidgets('planner shows route km and travel time for selected origin', (
     tester,
   ) async {
