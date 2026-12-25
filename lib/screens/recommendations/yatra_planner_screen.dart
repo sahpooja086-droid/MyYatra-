@@ -221,6 +221,19 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
       origin: origin,
       destination: target,
       mode: _transportMode,
+      stops: [
+        for (final entry in _routeCenters.entries)
+          if (entry.key != originId && entry.key != destination.id)
+            RouteStopCandidate(
+              id: entry.key,
+              name: NepalDistrictDirectory.byId(entry.key)?.name ?? entry.key,
+              location: switch (NepalDistrictDirectory.byId(entry.key)) {
+                final district? => '${district.name}, ${district.province}',
+                null => entry.key,
+              },
+              coordinate: entry.value,
+            ),
+      ],
     );
   }
 
@@ -554,9 +567,12 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
                                     ),
                                   ),
                                 Text(item.reasons.join(' ')),
-                                if (_routeFor(item.district) case final route?)
-                                  _routeSummary(item.district.id, route)
-                                else
+                                if (_routeFor(item.district)
+                                    case final route?) ...[
+                                  _routeSummary(item.district.id, route),
+                                  if (route.stops.isNotEmpty)
+                                    _routeStops(item.district.id, route.stops),
+                                ] else
                                   _routeUnavailable(item.district.id),
                                 _tickets(item.district),
                               ],
@@ -590,6 +606,38 @@ Widget _routeSummary(String destinationId, RouteEstimate route) => Padding(
           'Route estimate (${route.mode.label}): ${route.distanceLabel} • ${route.durationLabel}',
         ),
       ),
+    ],
+  ),
+);
+
+Widget _routeStops(String destinationId, List<RouteStop> stops) => Padding(
+  key: ValueKey('route-stops-$destinationId'),
+  padding: const EdgeInsets.only(top: 6, bottom: 2),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text(
+        'Verified stops along the route',
+        style: TextStyle(fontWeight: FontWeight.w600),
+      ),
+      const SizedBox(height: 4),
+      for (final stop in stops)
+        Padding(
+          key: ValueKey('route-stop-$destinationId-${stop.id}'),
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.place_outlined, size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '${stop.name} — ${stop.location} • ${stop.distanceLabel}',
+                ),
+              ),
+            ],
+          ),
+        ),
     ],
   ),
 );
