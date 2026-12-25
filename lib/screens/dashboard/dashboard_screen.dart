@@ -51,6 +51,7 @@ class DashboardScreen extends StatefulWidget {
     required this.onSignOut,
     this.authDisplayName,
     this.firebaseAuth,
+    this.firestore,
     this.watchProfileName,
     this.watchVisited,
     this.watchDistricts,
@@ -74,6 +75,7 @@ class DashboardScreen extends StatefulWidget {
   final VoidCallback onSignOut;
   final String? authDisplayName;
   final FirebaseAuth? firebaseAuth;
+  final FirebaseFirestore? firestore;
   final Stream<String?> Function()? watchProfileName;
   final Stream<Set<String>> Function()? watchVisited;
   final Stream<List<DistrictModel>> Function()? watchDistricts;
@@ -385,6 +387,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   FirebaseFirestore? get _firestore {
+    final injected = widget.firestore;
+    if (injected != null) return injected;
     final auth = _sessionAuth;
     return auth == null ? null : FirebaseFirestore.instanceFor(app: auth.app);
   }

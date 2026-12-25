@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -161,6 +162,7 @@ void main() {
           watchJourneyVisits: () => history.stream,
           watchJourneyPlaces: () => catalog.stream,
           firebaseAuth: _TestFirebaseAuth(),
+          firestore: _TestFirestore(),
           journeyDnaPreferences: const JourneyDnaPreferences(
             interests: {'Food'},
           ),
@@ -929,6 +931,8 @@ class _TestFirebaseAuth implements FirebaseAuth {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+class _TestFirestore extends Fake implements FirebaseFirestore {}
 
 class _TestFirebaseUser implements User {
   @override
