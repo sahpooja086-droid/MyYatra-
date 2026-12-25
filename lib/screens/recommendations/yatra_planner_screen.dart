@@ -45,19 +45,24 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
   String? _experience;
   RecommendationSeason? _season;
   RecommendationDistance? _distance;
+  TransportMode _transportMode = TransportMode.car;
   final _minimumBudgetController = TextEditingController();
   final _maximumBudgetController = TextEditingController();
   String? _budgetRangeError;
   bool _search = false;
   Stream<List<RankedRecommendation>>? _tripResults;
-  Map<String, GeoCoordinate> _routeCenters = verifiedDistrictCoordinates;
+  Map<String, GeoCoordinate> _routeCenters = const {};
 
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.routeService.loadBoundaries != null) _loadRouteCenters();
+    if (widget.routeService.loadBoundaries != null) {
+      _loadRouteCenters();
+    } else {
+      _routeCenters = verifiedDistrictCoordinates;
+    }
     final habits = widget.habitsService;
     if (habits != null) _loadSavedPreferences(habits);
   }
@@ -201,7 +206,8 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
           .loadVerifiedDistrictCoordinates();
       if (mounted) setState(() => _routeCenters = centers);
     } catch (_) {
-      // Routes stay unavailable if verified coordinates cannot be loaded.
+      // Keep verified coordinates unavailable rather than fabricating a route.
+      if (mounted) setState(() => _routeCenters = const {});
     }
   }
 
@@ -211,7 +217,11 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
     final origin = _routeCenters[originId];
     final target = _routeCenters[destination.id];
     if (origin == null || target == null) return null;
-    return RouteEstimateService.estimate(origin: origin, destination: target);
+    return RouteEstimateService.estimate(
+      origin: origin,
+      destination: target,
+      mode: _transportMode,
+    );
   }
 
   Future<void> _plan(DistrictModel district) async {
@@ -400,6 +410,23 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
               ),
             ),
             const SizedBox(height: 12),
+            DropdownButtonFormField<TransportMode>(
+              key: const ValueKey('transport-mode'),
+              initialValue: _transportMode,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Transport mode'),
+              items: TransportMode.values
+                  .map(
+                    (mode) =>
+                        DropdownMenuItem(value: mode, child: Text(mode.label)),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value == null || value == _transportMode) return;
+                setState(() => _transportMode = value);
+              },
+            ),
+            const SizedBox(height: 12),
             DropdownButtonFormField<RecommendationDistance>(
               key: const ValueKey('distance-section'),
               initialValue: _distance,
@@ -528,7 +555,9 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
                                   ),
                                 Text(item.reasons.join(' ')),
                                 if (_routeFor(item.district) case final route?)
-                                  _routeSummary(item.district.id, route),
+                                  _routeSummary(item.district.id, route)
+                                else
+                                  _routeUnavailable(item.district.id),
                                 _tickets(item.district),
                               ],
                             ),
@@ -558,8 +587,22 @@ Widget _routeSummary(String destinationId, RouteEstimate route) => Padding(
       const SizedBox(width: 6),
       Expanded(
         child: Text(
-          'Route estimate: ${route.distanceLabel} • ${route.durationLabel}',
+          'Route estimate (${route.mode.label}): ${route.distanceLabel} • ${route.durationLabel}',
         ),
+      ),
+    ],
+  ),
+);
+
+Widget _routeUnavailable(String destinationId) => Padding(
+  key: ValueKey('route-unavailable-$destinationId'),
+  padding: const EdgeInsets.only(top: 6, bottom: 2),
+  child: const Row(
+    children: [
+      Icon(Icons.route_outlined, size: 18),
+      SizedBox(width: 6),
+      Expanded(
+        child: Text('Route estimate unavailable: coordinates not available.'),
       ),
     ],
   ),

@@ -22,6 +22,22 @@ class GeoCoordinate {
       longitude <= 89;
 }
 
+/// Transport modes supported by the route estimator.
+///
+/// Each mode has a conservative average road speed in km/h. Estimates are
+/// derived from verified district coordinates, not live routing data.
+enum TransportMode {
+  bus(label: 'Bus', averageSpeedKmh: 30),
+  car(label: 'Car', averageSpeedKmh: 35),
+  motorcycle(label: 'Motorcycle', averageSpeedKmh: 45),
+  walking(label: 'Walking', averageSpeedKmh: 5);
+
+  const TransportMode({required this.label, required this.averageSpeedKmh});
+
+  final String label;
+  final double averageSpeedKmh;
+}
+
 /// Estimated road route between two verified coordinates.
 class RouteEstimate {
   const RouteEstimate({
@@ -29,12 +45,14 @@ class RouteEstimate {
     required this.destination,
     required this.roadDistanceKm,
     required this.estimatedDuration,
+    this.mode = TransportMode.car,
   });
 
   final GeoCoordinate origin;
   final GeoCoordinate destination;
   final double roadDistanceKm;
   final Duration estimatedDuration;
+  final TransportMode mode;
 
   String get distanceLabel => '${roadDistanceKm.toStringAsFixed(1)} km';
 
