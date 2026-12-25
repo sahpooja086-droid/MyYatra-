@@ -398,27 +398,38 @@ class PersonalTravelService {
     });
   }
 
-  Future<List<VisitModel>> getVisitsOnce() {
+  Future<List<VisitModel>> getVisitsOnce({bool serverOnly = false}) {
     return _run(() async {
-      final snapshot = await _privateCollection('visits').get();
+      final collection = _privateCollection('visits');
+      final snapshot = serverOnly
+          ? await collection.get(const GetOptions(source: Source.server))
+          : await collection.get();
       return snapshot.docs
           .map(VisitModel.fromFirestore)
           .toList(growable: false);
     });
   }
 
-  Future<List<JournalEntryModel>> getJournalEntriesOnce() {
+  Future<List<JournalEntryModel>> getJournalEntriesOnce({
+    bool serverOnly = false,
+  }) {
     return _run(() async {
-      final snapshot = await _privateCollection('journalEntries').get();
+      final collection = _privateCollection('journalEntries');
+      final snapshot = serverOnly
+          ? await collection.get(const GetOptions(source: Source.server))
+          : await collection.get();
       return snapshot.docs
           .map(JournalEntryModel.fromFirestore)
           .toList(growable: false);
     });
   }
 
-  Future<List<PhotoModel>> getPhotosOnce() {
+  Future<List<PhotoModel>> getPhotosOnce({bool serverOnly = false}) {
     return _run(() async {
-      final snapshot = await _privateCollection('photos').get();
+      final collection = _privateCollection('photos');
+      final snapshot = serverOnly
+          ? await collection.get(const GetOptions(source: Source.server))
+          : await collection.get();
       return snapshot.docs
           .map(PhotoModel.fromFirestore)
           .toList(growable: false);

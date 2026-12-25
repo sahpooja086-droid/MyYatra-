@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -203,11 +204,28 @@ Future<void> main() async {
       );
     }
     final firebaseApp = await Firebase.initializeApp(options: options);
+    final isMyYatraCloud =
+        firebaseApp.options.projectId == _cloudDebugProjectId;
+    if (isMyYatraCloud && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await FirebaseAppCheck.instanceFor(app: firebaseApp)
+            .activate(providerAndroid: const AndroidPlayIntegrityProvider());
+      } on FirebaseException catch (error) {
+        debugPrint(
+          'Firebase App Check could not initialize (${error.code}); '
+          'AI explanations will use the template if requests are rejected.',
+        );
+      } on Object catch (error) {
+        debugPrint(
+          'Firebase App Check could not initialize '
+          '(${error.runtimeType}); AI explanations will use the template '
+          'if requests are rejected.',
+        );
+      }
+    }
     final auth = FirebaseAuth.instanceFor(app: firebaseApp);
     final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
     firebaseStorage = FirebaseStorage.instanceFor(app: firebaseApp);
-    final isMyYatraCloud =
-        firebaseApp.options.projectId == _cloudDebugProjectId;
     travelerDistrictCatalog = TravelerDistrictCatalog(
       auth: auth,
       firestore: firestore,
