@@ -71,6 +71,120 @@ void main() {
     );
   });
 
+  test(
+    'verified stops near the route are listed with location and distance',
+    () {
+      const origin = GeoCoordinate(latitude: 27.7, longitude: 85.3);
+      const destination = GeoCoordinate(latitude: 27.7, longitude: 85.8);
+      final route = RouteEstimateService.estimate(
+        origin: origin,
+        destination: destination,
+        stops: const [
+          RouteStopCandidate(
+            id: 'near',
+            name: 'Near Stop',
+            location: 'Near, Bagmati',
+            coordinate: GeoCoordinate(latitude: 27.72, longitude: 85.6),
+          ),
+          RouteStopCandidate(
+            id: 'mid',
+            name: 'Mid Stop',
+            location: 'Mid, Bagmati',
+            coordinate: GeoCoordinate(latitude: 27.7, longitude: 85.55),
+          ),
+          RouteStopCandidate(
+            id: 'far',
+            name: 'Far Stop',
+            location: 'Far, Gandaki',
+            coordinate: GeoCoordinate(latitude: 28.2, longitude: 85.55),
+          ),
+          RouteStopCandidate(
+            id: 'beyond',
+            name: 'Beyond Stop',
+            location: 'Beyond, Koshi',
+            coordinate: GeoCoordinate(latitude: 27.7, longitude: 85.9),
+          ),
+        ],
+      );
+      expect(route, isNotNull);
+      expect(route!.stops.map((stop) => stop.id), ['mid', 'near']);
+      expect(route.stops.first.location, 'Mid, Bagmati');
+      expect(route.stops.first.distanceAlongRouteKm, greaterThan(0));
+      expect(
+        route.stops.first.distanceAlongRouteKm,
+        lessThan(route.stops.last.distanceAlongRouteKm),
+      );
+      expect(
+        route.stops.last.distanceAlongRouteKm,
+        lessThan(route.roadDistanceKm),
+      );
+      expect(route.stops.first.distanceLabel, contains('km along route'));
+    },
+  );
+
+  test('verified district route includes nearby stops', () async {
+    final service = RouteEstimateService(
+      loadBoundaries: () async => boundaries,
+    );
+    final route = await service.estimateBetweenDistricts('kathmandu', 'kaski');
+    expect(route, isNotNull);
+    expect(route!.stops, isNotEmpty);
+    expect(route.stops.map((stop) => stop.id), isNot(contains('kathmandu')));
+    expect(route.stops.map((stop) => stop.id), isNot(contains('kaski')));
+    for (final stop in route.stops) {
+      expect(stop.name, isNotEmpty);
+      expect(stop.location, isNotEmpty);
+      expect(stop.distanceAlongRouteKm, greaterThan(0));
+      expect(stop.distanceAlongRouteKm, lessThan(route.roadDistanceKm));
+    }
+  });
+
+  testWidgets('planner lists relevant stops with location and distance', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: YatraPlannerScreen(
+          watchRanked: () => Stream.value([
+            RankedRecommendation(district: _district('kaski')),
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final origin = find.byType(DropdownButtonFormField<String>).first;
+    await tester.ensureVisible(origin);
+    await tester.tap(origin);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Kathmandu'),
+      180,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Kathmandu').last);
+    await tester.pumpAndSettle();
+
+    final findYatra = find.text('Find My Yatra');
+    await tester.ensureVisible(findYatra);
+    await tester.tap(findYatra);
+    await tester.pumpAndSettle();
+
+    final stops = find.byKey(const ValueKey('route-stops-kaski'));
+    expect(stops, findsOneWidget);
+    expect(
+      find.descendant(
+        of: stops,
+        matching: find.textContaining('km along route'),
+      ),
+      findsWidgets,
+    );
+    expect(
+      find.descendant(of: stops, matching: find.byType(Text)),
+      findsWidgets,
+    );
+  });
+
   testWidgets('changing transport mode refreshes the route estimate', (
     tester,
   ) async {
