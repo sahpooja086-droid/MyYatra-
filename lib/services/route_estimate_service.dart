@@ -77,32 +77,123 @@ class RouteEstimateService {
   }
 
   /// Returns null when either coordinate is not a supported verified point.
+  ///
+  /// [waypoints] are added along the route in order and increase the total
+  /// distance and travel time. [stops] supply verified nearby stops that are
+  /// listed when close to the calculated route without changing its distance.
   static RouteEstimate? estimate({
     required GeoCoordinate origin,
     required GeoCoordinate destination,
     TransportMode mode = TransportMode.car,
     Iterable<RouteStopCandidate> stops = const [],
+    Iterable<RouteStopCandidate> waypoints = const [],
   }) {
     if (!origin.isInNepal || !destination.isInNepal) return null;
     final straightLineKm = _greatCircleKm(origin, destination);
     if (straightLineKm <= 0) return null;
-    final roadDistanceKm = straightLineKm * roadDetourFactor;
+
+    final activeWaypoints = <RouteStopCandidate>[];
+    final waypointIds = <String>{};
+    final waypointCoordinates = <GeoCoordinate>[origin];
+    for (final waypoint in waypoints) {
+      final coordinate = waypoint.coordinate;
+      if (!coordinate.isInNepal) continue;
+      if (_sameCoordinate(coordinate, origin) ||
+          _sameCoordinate(coordinate, destination) ||
+          !waypointIds.add(waypoint.id)) {
+        continue;
+      }
+      if (waypointCoordinates.any(
+        (existing) => _sameCoordinate(existing, coordinate),
+      )) {
+        continue;
+      }
+      activeWaypoints.add(waypoint);
+      waypointCoordinates.add(coordinate);
+    }
+
+    final selectedStops = <RouteStop>[];
+    var roadDistanceKm = 0.0;
+    var previous = origin;
+    for (final waypoint in activeWaypoints) {
+      final segmentStraightKm = _greatCircleKm(previous, waypoint.coordinate);
+      if (segmentStraightKm <= 0) continue;
+      roadDistanceKm += segmentStraightKm * roadDetourFactor;
+      selectedStops.add(
+        RouteStop(
+          id: waypoint.id,
+          name: waypoint.name,
+          location: waypoint.location,
+          coordinate: waypoint.coordinate,
+          distanceAlongRouteKm: roadDistanceKm,
+        ),
+      );
+      previous = waypoint.coordinate;
+    }
+    final finalStraightKm = _greatCircleKm(previous, destination);
+    if (finalStraightKm <= 0) return null;
+    roadDistanceKm += finalStraightKm * roadDetourFactor;
     final minutes = math.max(
       1,
       (roadDistanceKm / mode.averageSpeedKmh * 60).round(),
     );
+
+    final nearbyCandidates = [
+      for (final candidate in stops)
+        if (!waypointIds.contains(candidate.id)) candidate,
+    ];
+    final nearbyStops = <RouteStop>[];
+    final seenNearbyIds = <String>{};
+    var segmentStart = origin;
+    var distanceOffsetKm = 0.0;
+    final routePoints = [
+      for (final waypoint in activeWaypoints) waypoint.coordinate,
+      destination,
+    ];
+    for (final segmentEnd in routePoints) {
+      final segmentStraightKm = _greatCircleKm(segmentStart, segmentEnd);
+      if (segmentStraightKm <= 0) continue;
+      final segmentRoadKm = segmentStraightKm * roadDetourFactor;
+      final segmentStops = findStopsAlongRoute(
+        origin: segmentStart,
+        destination: segmentEnd,
+        roadDistanceKm: segmentRoadKm,
+        candidates: nearbyCandidates,
+      );
+      for (final stop in segmentStops) {
+        if (!seenNearbyIds.add(stop.id)) continue;
+        nearbyStops.add(
+          RouteStop(
+            id: stop.id,
+            name: stop.name,
+            location: stop.location,
+            coordinate: stop.coordinate,
+            distanceAlongRouteKm: distanceOffsetKm + stop.distanceAlongRouteKm,
+          ),
+        );
+      }
+      distanceOffsetKm += segmentRoadKm;
+      segmentStart = segmentEnd;
+    }
+
+    final routeStops = [...selectedStops, ...nearbyStops.take(maxNearbyStops)]
+      ..sort((a, b) {
+        final byDistance = a.distanceAlongRouteKm.compareTo(
+          b.distanceAlongRouteKm,
+        );
+        if (byDistance != 0) return byDistance;
+        final aSelected = waypointIds.contains(a.id);
+        final bSelected = waypointIds.contains(b.id);
+        if (aSelected == bSelected) return a.id.compareTo(b.id);
+        return aSelected ? -1 : 1;
+      });
     return RouteEstimate(
       origin: origin,
       destination: destination,
       roadDistanceKm: roadDistanceKm,
       estimatedDuration: Duration(minutes: minutes),
       mode: mode,
-      stops: findStopsAlongRoute(
-        origin: origin,
-        destination: destination,
-        roadDistanceKm: roadDistanceKm,
-        candidates: stops,
-      ),
+      stops: routeStops,
     );
   }
 
