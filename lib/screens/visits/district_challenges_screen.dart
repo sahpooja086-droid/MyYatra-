@@ -171,6 +171,8 @@ class _ChallengeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final count = challenge.progress(visits);
     final progress = (count / challenge.target).clamp(0.0, 1.0).toDouble();
+    final completed =
+        response == ChallengeResponse.accepted && count >= challenge.target;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -183,7 +185,12 @@ class _ChallengeCard extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
-            if (response == ChallengeResponse.accepted)
+            if (completed)
+              const Chip(
+                avatar: Icon(Icons.verified_outlined, size: 18),
+                label: Text('Completed'),
+              )
+            else if (response == ChallengeResponse.accepted)
               const Chip(
                 avatar: Icon(Icons.check_circle_outline, size: 18),
                 label: Text('Accepted'),

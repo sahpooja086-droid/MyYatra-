@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myyatra/models/district_model.dart';
@@ -54,6 +56,30 @@ class _FakeVisitsService implements DistrictVisitsService {
 
   @override
   Stream<Map<String, DistrictVisitModel>> watchVisits() => Stream.value(visits);
+}
+
+class _StreamVisitsService implements DistrictVisitsService {
+  final controller = StreamController<Map<String, DistrictVisitModel>>.broadcast();
+  Map<String, DistrictVisitModel> visits = {};
+
+  @override
+  Future<Map<String, DistrictVisitModel>> getVisits() async => visits;
+
+  @override
+  Future<void> removeVisit(String districtId) async {}
+
+  @override
+  Future<void> saveVisit(DistrictVisitModel visit) async {}
+
+  @override
+  Stream<Map<String, DistrictVisitModel>> watchVisits() => controller.stream;
+
+  void markVisited(String districtId) {
+    visits = {...visits, districtId: _visit(districtId)};
+    controller.add(visits);
+  }
+
+  Future<void> dispose() => controller.close();
 }
 
 void main() {
@@ -211,5 +237,43 @@ void main() {
     expect(find.byKey(const ValueKey('challenge-gap-nature')), findsNothing);
     expect(find.text('Nature Explorer'), findsNothing);
     expect(find.text('Bagmati Explorer'), findsOneWidget);
+  });
+
+  testWidgets('accepted challenge completes when a matching district is visited', (
+    tester,
+  ) async {
+    final visitsService = _StreamVisitsService();
+    addTearDown(visitsService.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DistrictChallengesScreen(
+          visitsService: visitsService,
+          loadGeneratedChallenges: () async => DistrictChallengeGenerator.generate(
+            gaps: _gaps(missing: const ['Nature']),
+            districts: districts,
+          ),
+        ),
+      ),
+    );
+    visitsService.controller.add(const {});
+    await tester.pumpAndSettle();
+
+    final accept = find.byKey(const ValueKey('accept-challenge-gap-nature'));
+    await tester.ensureVisible(accept);
+    await tester.tap(accept);
+    await tester.pumpAndSettle();
+    expect(find.text('Accepted'), findsOneWidget);
+    expect(find.text('Completed'), findsNothing);
+
+    visitsService.markVisited('kathmandu');
+    await tester.pumpAndSettle();
+    expect(find.text('Accepted'), findsOneWidget);
+    expect(find.text('Completed'), findsNothing);
+
+    visitsService.markVisited('kaski');
+    await tester.pumpAndSettle();
+    expect(find.text('Completed'), findsOneWidget);
+    expect(find.text('Accepted'), findsNothing);
+    expect(find.text('1 / 1 - Completed'), findsOneWidget);
   });
 }
