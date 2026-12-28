@@ -31,13 +31,20 @@ class DistrictChallengesScreen extends StatefulWidget {
       _DistrictChallengesScreenState();
 }
 
+enum ChallengeResponse { accepted, dismissed }
+
 class _DistrictChallengesScreenState extends State<DistrictChallengesScreen> {
   List<DistrictChallenge> _generated = const [];
+  final Map<String, ChallengeResponse> _responses = {};
 
   @override
   void initState() {
     super.initState();
     _loadGeneratedChallenges();
+  }
+
+  void _respond(DistrictChallenge challenge, ChallengeResponse response) {
+    setState(() => _responses[challenge.id] = response);
   }
 
   Future<void> _loadGeneratedChallenges() async {
@@ -104,11 +111,23 @@ class _DistrictChallengesScreenState extends State<DistrictChallengesScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final visits = snapshot.data!.values;
-        final challenges = [..._generated, ...DistrictChallenge.all];
+        final generated = _generated
+            .where(
+              (challenge) =>
+                  _responses[challenge.id] != ChallengeResponse.dismissed,
+            )
+            .toList(growable: false);
+        final challenges = [
+          ...generated,
+          ...DistrictChallenge.all.where(
+            (challenge) =>
+                _responses[challenge.id] != ChallengeResponse.dismissed,
+          ),
+        ];
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            if (_generated.isNotEmpty) ...[
+            if (generated.isNotEmpty) ...[
               Text(
                 'Challenges for your gaps',
                 style: Theme.of(context).textTheme.titleMedium,
@@ -120,6 +139,11 @@ class _DistrictChallengesScreenState extends State<DistrictChallengesScreen> {
                 key: ValueKey('challenge-${challenge.id}'),
                 challenge: challenge,
                 visits: visits,
+                response: _responses[challenge.id],
+                onAccept: () =>
+                    _respond(challenge, ChallengeResponse.accepted),
+                onDismiss: () =>
+                    _respond(challenge, ChallengeResponse.dismissed),
               ),
           ],
         );
@@ -129,9 +153,19 @@ class _DistrictChallengesScreenState extends State<DistrictChallengesScreen> {
 }
 
 class _ChallengeCard extends StatelessWidget {
-  const _ChallengeCard({super.key, required this.challenge, required this.visits});
+  const _ChallengeCard({
+    super.key,
+    required this.challenge,
+    required this.visits,
+    required this.response,
+    required this.onAccept,
+    required this.onDismiss,
+  });
   final DistrictChallenge challenge;
   final Iterable<DistrictVisitModel> visits;
+  final ChallengeResponse? response;
+  final VoidCallback onAccept;
+  final VoidCallback onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -142,7 +176,19 @@ class _ChallengeCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(challenge.title, style: Theme.of(context).textTheme.titleMedium),
+          Row(children: [
+            Expanded(
+              child: Text(
+                challenge.title,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            if (response == ChallengeResponse.accepted)
+              const Chip(
+                avatar: Icon(Icons.check_circle_outline, size: 18),
+                label: Text('Accepted'),
+              ),
+          ]),
           const SizedBox(height: 4),
           Text(challenge.description),
           const SizedBox(height: 12),
@@ -151,6 +197,25 @@ class _ChallengeCard extends StatelessWidget {
           Text(count >= challenge.target
               ? '$count / ${challenge.target} - Completed'
               : '$count / ${challenge.target} districts'),
+          if (response == null) ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  key: ValueKey('dismiss-challenge-${challenge.id}'),
+                  onPressed: onDismiss,
+                  child: const Text('Dismiss'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  key: ValueKey('accept-challenge-${challenge.id}'),
+                  onPressed: onAccept,
+                  child: const Text('Accept'),
+                ),
+              ],
+            ),
+          ],
         ]),
       ),
     );

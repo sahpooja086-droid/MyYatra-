@@ -164,4 +164,52 @@ void main() {
     expect(find.byKey(const ValueKey('challenge-gap-nature')), findsOneWidget);
     expect(find.text('Bagmati Explorer'), findsOneWidget);
   });
+
+  testWidgets('I can accept a generated challenge', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DistrictChallengesScreen(
+          visitsService: _FakeVisitsService(const {}),
+          loadGeneratedChallenges: () async => DistrictChallengeGenerator.generate(
+            gaps: _gaps(missing: const ['Nature']),
+            districts: districts,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final accept = find.byKey(const ValueKey('accept-challenge-gap-nature'));
+    await tester.ensureVisible(accept);
+    await tester.tap(accept);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Accepted'), findsOneWidget);
+    expect(accept, findsNothing);
+    expect(find.byKey(const ValueKey('challenge-gap-nature')), findsOneWidget);
+  });
+
+  testWidgets('I can dismiss a generated challenge', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DistrictChallengesScreen(
+          visitsService: _FakeVisitsService(const {}),
+          loadGeneratedChallenges: () async => DistrictChallengeGenerator.generate(
+            gaps: _gaps(missing: const ['Nature']),
+            districts: districts,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final dismiss = find.byKey(const ValueKey('dismiss-challenge-gap-nature'));
+    await tester.ensureVisible(dismiss);
+    await tester.tap(dismiss);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('challenge-gap-nature')), findsNothing);
+    expect(find.text('Nature Explorer'), findsNothing);
+    expect(find.text('Bagmati Explorer'), findsOneWidget);
+  });
 }
