@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -11,10 +9,7 @@ import '../../data/nepal_district_directory.dart';
 import '../../models/district_model.dart';
 import '../../models/district_visit_model.dart';
 import '../../services/district_visits_service.dart';
-import '../../services/district_rewards_service.dart';
 import '../../widgets/less_explored_label.dart';
-import 'district_challenges_screen.dart';
-import 'district_badges_screen.dart';
 import '../auth/auth_widgets.dart';
 import '../common/app_ui.dart';
 
@@ -199,19 +194,10 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
           visitedAt: date,
         ),
       );
-      final earned = (DistrictRewardFeatures.milestones ||
-              DistrictRewardFeatures.challengeAwards)
-          ? await DistrictRewardsService(
-              auth: FirebaseAuth.instance,
-              firestore: FirebaseFirestore.instance,
-            ).awardForVisits((await _visitsService.getVisits()).values)
-          : const <DistrictBadge>[];
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(earned.isEmpty
-              ? '${district.name} marked as visited'
-              : 'Badge earned: ${earned.map((badge) => badge.title).join(', ')}'),
+          content: Text('${district.name} marked as visited'),
           backgroundColor: Colors.green,
         ),
       );
@@ -261,33 +247,6 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
         foregroundColor: Theme.of(context).colorScheme.onPrimary,
         title: const Text('District map'),
         actions: [
-          if (DistrictRewardFeatures.badgeCollection)
-            IconButton(
-              tooltip: 'My badges',
-              icon: const Icon(Icons.workspace_premium_outlined),
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => DistrictBadgesScreen(
-                    service: DistrictRewardsService(
-                      auth: FirebaseAuth.instance,
-                      firestore: FirebaseFirestore.instance,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          if (DistrictRewardFeatures.challengeProgress)
-            IconButton(
-              tooltip: 'District challenges',
-              icon: const Icon(Icons.flag_outlined),
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => DistrictChallengesScreen(
-                    visitsService: _visitsService,
-                  ),
-                ),
-              ),
-            ),
           Builder(
             builder: (context) => IconButton(
               tooltip: 'Search districts',

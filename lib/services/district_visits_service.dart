@@ -13,8 +13,6 @@ import 'personal_travel_service.dart';
 abstract interface class DistrictVisitsService {
   Stream<Map<String, DistrictVisitModel>> watchVisits();
 
-  Future<Map<String, DistrictVisitModel>> getVisits();
-
   Future<void> saveVisit(DistrictVisitModel visit);
 
   Future<void> removeVisit(String districtId);
@@ -54,12 +52,6 @@ class FirestoreDistrictVisitsService implements DistrictVisitsService {
           },
         )
         .handleError(_mapError);
-  }
-
-  @override
-  Future<Map<String, DistrictVisitModel>> getVisits() async {
-    final snapshot = await _collection.get();
-    return {for (final doc in snapshot.docs) doc.id: DistrictVisitModel.fromFirestore(doc)};
   }
 
   @override
