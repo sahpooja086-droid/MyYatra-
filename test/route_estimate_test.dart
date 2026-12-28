@@ -122,6 +122,39 @@ void main() {
     },
   );
 
+  test('adding and removing a waypoint recalculates distance and time', () {
+    const origin = GeoCoordinate(latitude: 27.7, longitude: 85.3);
+    const destination = GeoCoordinate(latitude: 27.7, longitude: 85.8);
+    const waypoint = RouteStopCandidate(
+      id: 'side-stop',
+      name: 'Side Stop',
+      location: 'Side, Bagmati',
+      coordinate: GeoCoordinate(latitude: 27.9, longitude: 85.55),
+    );
+    final direct = RouteEstimateService.estimate(
+      origin: origin,
+      destination: destination,
+    )!;
+    final withStop = RouteEstimateService.estimate(
+      origin: origin,
+      destination: destination,
+      waypoints: const [waypoint],
+    )!;
+    expect(withStop.roadDistanceKm, greaterThan(direct.roadDistanceKm));
+    expect(
+      withStop.estimatedDuration.inMinutes,
+      greaterThan(direct.estimatedDuration.inMinutes),
+    );
+    expect(withStop.stops.any((stop) => stop.id == 'side-stop'), isTrue);
+    final removed = RouteEstimateService.estimate(
+      origin: origin,
+      destination: destination,
+      waypoints: const [],
+    )!;
+    expect(removed.roadDistanceKm, direct.roadDistanceKm);
+    expect(removed.estimatedDuration, direct.estimatedDuration);
+  });
+
   test('verified district route includes nearby stops', () async {
     final service = RouteEstimateService(
       loadBoundaries: () async => boundaries,
@@ -137,6 +170,75 @@ void main() {
       expect(stop.distanceAlongRouteKm, greaterThan(0));
       expect(stop.distanceAlongRouteKm, lessThan(route.roadDistanceKm));
     }
+  });
+
+  testWidgets('adding and removing a stop refreshes distance and travel time', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: YatraPlannerScreen(
+          watchRanked: () => Stream.value([
+            RankedRecommendation(district: _district('kaski')),
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final origin = find.byType(DropdownButtonFormField<String>).first;
+    await tester.ensureVisible(origin);
+    await tester.tap(origin);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Kathmandu'),
+      180,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Kathmandu').last);
+    await tester.pumpAndSettle();
+    final findYatra = find.text('Find My Yatra');
+    await tester.ensureVisible(findYatra);
+    await tester.tap(findYatra);
+    await tester.pumpAndSettle();
+
+    String summary() => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(const ValueKey('route-estimate-kaski')),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
+    final before = summary();
+
+    final addStop = find.byKey(const ValueKey('add-stop-kaski'));
+    await tester.ensureVisible(addStop);
+    await tester.tap(addStop);
+    await tester.pumpAndSettle();
+    final option = find.byKey(const ValueKey('stop-option-kaski-dhading'));
+    await tester.scrollUntilVisible(
+      option,
+      100,
+      scrollable: find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    final afterAdd = summary();
+    expect(afterAdd, isNot(before));
+    expect(
+      find.byKey(const ValueKey('remove-stop-kaski-dhading')),
+      findsOneWidget,
+    );
+
+    final remove = find.byKey(const ValueKey('remove-stop-kaski-dhading'));
+    await tester.ensureVisible(remove);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(summary(), before);
   });
 
   testWidgets('planner lists relevant stops with location and distance', (
