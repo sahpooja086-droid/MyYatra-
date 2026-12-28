@@ -241,6 +241,97 @@ void main() {
     expect(summary(), before);
   });
 
+  testWidgets('planner shows empty stop state when only endpoints exist', (
+    tester,
+  ) async {
+    final endpointsOnly = RouteEstimateService(
+      loadBoundaries: () async => boundaries
+          .where((b) => b.id == 'kathmandu' || b.id == 'kaski')
+          .toList(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: YatraPlannerScreen(
+          routeService: endpointsOnly,
+          watchRanked: () => Stream.value([
+            RankedRecommendation(district: _district('kaski')),
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final origin = find.byType(DropdownButtonFormField<String>).first;
+    await tester.ensureVisible(origin);
+    await tester.tap(origin);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Kathmandu'),
+      180,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Kathmandu').last);
+    await tester.pumpAndSettle();
+    final findYatra = find.text('Find My Yatra');
+    await tester.ensureVisible(findYatra);
+    await tester.tap(findYatra);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('route-estimate-kaski')), findsOneWidget);
+    expect(find.byKey(const ValueKey('route-stops-kaski')), findsOneWidget);
+    expect(
+      find.text('No verified stops are available for this route.'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('route-stop-kaski-kathmandu')),
+      findsNothing,
+    );
+    final addStop = find.byKey(const ValueKey('add-stop-kaski'));
+    expect(tester.widget<TextButton>(addStop).onPressed, isNull);
+  });
+
+  testWidgets('planner shows unavailable state when routing has no data', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: YatraPlannerScreen(
+          routeService: RouteEstimateService(
+            loadBoundaries: () async => const [],
+          ),
+          watchRanked: () => Stream.value([
+            RankedRecommendation(district: _district('kaski')),
+          ]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final origin = find.byType(DropdownButtonFormField<String>).first;
+    await tester.ensureVisible(origin);
+    await tester.tap(origin);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Kathmandu'),
+      180,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Kathmandu').last);
+    await tester.pumpAndSettle();
+    final findYatra = find.text('Find My Yatra');
+    await tester.ensureVisible(findYatra);
+    await tester.tap(findYatra);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('route-unavailable-kaski')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('route-estimate-kaski')), findsNothing);
+    expect(find.byKey(const ValueKey('route-stops-kaski')), findsNothing);
+    expect(find.textContaining('Route estimate unavailable'), findsOneWidget);
+    expect(find.textContaining(' km'), findsNothing);
+  });
+
   testWidgets('planner lists relevant stops with location and distance', (
     tester,
   ) async {

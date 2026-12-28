@@ -672,6 +672,9 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
           in _routeWaypoints[destinationId] ?? const <RouteStopCandidate>[])
         stop.id,
     };
+    final hasAvailableCandidate = _routeCenters.keys.any(
+      (id) => id != _origin && id != destinationId && !selectedIds.contains(id),
+    );
     return Padding(
       key: ValueKey('route-stops-$destinationId'),
       padding: const EdgeInsets.only(top: 6, bottom: 2),
@@ -689,14 +692,20 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
               ),
               TextButton.icon(
                 key: ValueKey('add-stop-$destinationId'),
-                onPressed: () => _showStopPicker(destinationId),
+                onPressed: hasAvailableCandidate
+                    ? () => _showStopPicker(destinationId)
+                    : null,
                 icon: const Icon(Icons.add_location_alt_outlined, size: 18),
                 label: const Text('Add stop'),
               ),
             ],
           ),
           if (route.stops.isEmpty)
-            const Text('No verified stops along this route yet.')
+            Text(
+              hasAvailableCandidate
+                  ? 'No verified stops are near this route yet.'
+                  : 'No verified stops are available for this route.',
+            )
           else
             for (final stop in route.stops)
               Padding(

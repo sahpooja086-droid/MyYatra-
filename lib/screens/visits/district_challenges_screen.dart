@@ -1,56 +1,126 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../data/nepal_district_directory.dart';
+import '../../models/district_challenge_model.dart';
+import '../../models/district_model.dart';
 import '../../models/district_visit_model.dart';
+import '../../services/district_challenge_service.dart';
 import '../../services/district_rewards_service.dart';
 import '../../services/district_visits_service.dart';
+import '../../services/insights_service.dart';
 
-class DistrictChallenge {
-  const DistrictChallenge({required this.id, required this.title, required this.description,
-    required this.province, required this.target});
-  final String id;
-  final String title;
-  final String description;
-  final String province;
-  final int target;
+export '../../models/district_challenge_model.dart';
 
-  int progress(Iterable<DistrictVisitModel> visits) => visits
-      .map((visit) => NepalDistrictDirectory.byId(visit.districtId))
-      .where((district) => district?.province == province).length;
+typedef GeneratedChallengeLoader = Future<List<DistrictChallenge>> Function();
 
-  static const all = [
-    DistrictChallenge(id: 'bagmati-explorer', title: 'Bagmati Explorer',
-      description: 'Visit 3 districts in Bagmati Province.', province: 'Bagmati', target: 3),
-    DistrictChallenge(id: 'gandaki-trail', title: 'Gandaki Trail',
-      description: 'Visit 3 districts in Gandaki Province.', province: 'Gandaki', target: 3),
-    DistrictChallenge(id: 'koshi-discovery', title: 'Koshi Discovery',
-      description: 'Visit 3 districts in Koshi Province.', province: 'Koshi', target: 3),
-    DistrictChallenge(id: 'province-hopper', title: 'Province Hopper',
-      description: 'Visit districts in 3 different provinces.', province: '', target: 3),
-  ];
+class DistrictChallengesScreen extends StatefulWidget {
+  const DistrictChallengesScreen({
+    super.key,
+    required this.visitsService,
+    this.loadGeneratedChallenges,
+  });
+
+  final DistrictVisitsService visitsService;
+
+  /// Test hook that replaces the Firestore-backed gap challenge generation.
+  final GeneratedChallengeLoader? loadGeneratedChallenges;
+
+  @override
+  State<DistrictChallengesScreen> createState() =>
+      _DistrictChallengesScreenState();
 }
 
-class DistrictChallengesScreen extends StatelessWidget {
-  const DistrictChallengesScreen({super.key, required this.visitsService});
-  final DistrictVisitsService visitsService;
+class _DistrictChallengesScreenState extends State<DistrictChallengesScreen> {
+  List<DistrictChallenge> _generated = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGeneratedChallenges();
+  }
+
+  Future<void> _loadGeneratedChallenges() async {
+    try {
+      final loader =
+          widget.loadGeneratedChallenges ?? _defaultLoadGeneratedChallenges;
+      final challenges = await loader();
+      if (!mounted) return;
+      setState(() => _generated = challenges);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _generated = const []);
+    }
+  }
+
+  static Future<List<DistrictChallenge>> _defaultLoadGeneratedChallenges() async {
+    final auth = FirebaseAuth.instance;
+    final firestore = FirebaseFirestore.instance;
+    final uid = auth.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return const [];
+    final insights = await TravelInsightsService(
+      auth: auth,
+      firestore: firestore,
+    ).loadSaved();
+    if (insights == null) return const [];
+    final districtsSnapshot = await firestore.collection('districts').get();
+    final districts = districtsSnapshot.docs
+        .map(DistrictModel.fromFirestore)
+        .toList(growable: false);
+    final visitsSnapshot = await firestore
+        .collection('users')
+        .doc(uid)
+        .collection('districtVisits')
+        .get();
+    final visitedIds = visitsSnapshot.docs
+        .map((doc) => doc.data()['districtId'])
+        .whereType<String>();
+    return DistrictChallengeGenerator.generate(
+      gaps: insights.gapAnalysis,
+      districts: districts,
+      visitedDistrictIds: visitedIds,
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('District challenges')),
     body: StreamBuilder<Map<String, DistrictVisitModel>>(
-      stream: DistrictRewardFeatures.challengeProgress ? visitsService.watchVisits() : const Stream.empty(),
+      stream: DistrictRewardFeatures.challengeProgress
+          ? widget.visitsService.watchVisits()
+          : const Stream.empty(),
       builder: (context, snapshot) {
         if (!DistrictRewardFeatures.challengeProgress) {
-          return const Center(child: Text('Challenges are currently unavailable.'));
+          return const Center(
+            child: Text('Challenges are currently unavailable.'),
+          );
         }
-        if (snapshot.hasError) return Center(child: Text('Could not load challenges: ${snapshot.error}'));
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        if (snapshot.hasError) {
+          return Center(
+            child: Text('Could not load challenges: ${snapshot.error}'),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
         final visits = snapshot.data!.values;
+        final challenges = [..._generated, ...DistrictChallenge.all];
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            for (final challenge in DistrictChallenge.all)
-              _ChallengeCard(challenge: challenge, visits: visits),
+            if (_generated.isNotEmpty) ...[
+              Text(
+                'Challenges for your gaps',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+            ],
+            for (final challenge in challenges)
+              _ChallengeCard(
+                key: ValueKey('challenge-${challenge.id}'),
+                challenge: challenge,
+                visits: visits,
+              ),
           ],
         );
       },
@@ -59,16 +129,13 @@ class DistrictChallengesScreen extends StatelessWidget {
 }
 
 class _ChallengeCard extends StatelessWidget {
-  const _ChallengeCard({required this.challenge, required this.visits});
+  const _ChallengeCard({super.key, required this.challenge, required this.visits});
   final DistrictChallenge challenge;
   final Iterable<DistrictVisitModel> visits;
 
   @override
   Widget build(BuildContext context) {
-    final count = challenge.id == 'province-hopper'
-        ? visits.map((visit) => NepalDistrictDirectory.byId(visit.districtId)?.province)
-            .whereType<String>().toSet().length
-        : challenge.progress(visits);
+    final count = challenge.progress(visits);
     final progress = (count / challenge.target).clamp(0.0, 1.0).toDouble();
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
