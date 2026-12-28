@@ -14,6 +14,7 @@ import '../../services/district_visits_service.dart';
 import '../../services/district_rewards_service.dart';
 import '../../widgets/less_explored_label.dart';
 import 'district_challenges_screen.dart';
+import 'district_badges_screen.dart';
 import '../auth/auth_widgets.dart';
 import '../common/app_ui.dart';
 
@@ -260,6 +261,21 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
         foregroundColor: Theme.of(context).colorScheme.onPrimary,
         title: const Text('District map'),
         actions: [
+          if (DistrictRewardFeatures.badgeCollection)
+            IconButton(
+              tooltip: 'My badges',
+              icon: const Icon(Icons.workspace_premium_outlined),
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => DistrictBadgesScreen(
+                    service: DistrictRewardsService(
+                      auth: FirebaseAuth.instance,
+                      firestore: FirebaseFirestore.instance,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           if (DistrictRewardFeatures.challengeProgress)
             IconButton(
               tooltip: 'District challenges',

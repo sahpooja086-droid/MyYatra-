@@ -69,7 +69,7 @@ class _ChallengeCard extends StatelessWidget {
         ? visits.map((visit) => NepalDistrictDirectory.byId(visit.districtId)?.province)
             .whereType<String>().toSet().length
         : challenge.progress(visits);
-    final progress = (count / challenge.target).clamp(0.0, 1.0);
+    final progress = (count / challenge.target).clamp(0.0, 1.0).toDouble();
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -82,7 +82,7 @@ class _ChallengeCard extends StatelessWidget {
           LinearProgressIndicator(value: progress),
           const SizedBox(height: 6),
           Text(count >= challenge.target
-              ? '$count / ${challenge.target} · Completed'
+              ? '$count / ${challenge.target} - Completed'
               : '$count / ${challenge.target} districts'),
         ]),
       ),
