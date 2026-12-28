@@ -198,7 +198,8 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
           visitedAt: date,
         ),
       );
-      final earned = DistrictRewardFeatures.milestones
+      final earned = (DistrictRewardFeatures.milestones ||
+              DistrictRewardFeatures.challengeAwards)
           ? await DistrictRewardsService(
               auth: FirebaseAuth.instance,
               firestore: FirebaseFirestore.instance,

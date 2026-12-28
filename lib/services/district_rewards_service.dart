@@ -70,6 +70,46 @@ class DistrictRewardsService {
       });
       if (wasNew) earned.add(badge);
     }
+    if (DistrictRewardFeatures.challengeAwards) {
+      final provinces = <String, Set<String>>{};
+      for (final id in unique) {
+        final district = NepalDistrictDirectory.byId(id)!;
+        provinces.putIfAbsent(district.province, () => <String>{}).add(id);
+      }
+      const challengeBadges = <DistrictBadge, String>{
+        DistrictBadge(id: 'bagmati-explorer', title: 'Bagmati Explorer',
+          description: 'Visited 3 districts in Bagmati Province.'): 'Bagmati',
+        DistrictBadge(id: 'gandaki-trail', title: 'Gandaki Trail',
+          description: 'Visited 3 districts in Gandaki Province.'): 'Gandaki',
+        DistrictBadge(id: 'koshi-discovery', title: 'Koshi Discovery',
+          description: 'Visited 3 districts in Koshi Province.'): 'Koshi',
+      };
+      for (final entry in challengeBadges.entries) {
+        if ((provinces[entry.value]?.length ?? 0) >= 3) {
+          final badge = entry.key;
+          final ref = _badges.doc(badge.id);
+          final wasNew = await _firestore.runTransaction<bool>((transaction) async {
+            final snapshot = await transaction.get(ref);
+            if (snapshot.exists) return false;
+            transaction.set(ref, badge.toMap());
+            return true;
+          });
+          if (wasNew) earned.add(badge);
+        }
+      }
+      if (provinces.length >= 3) {
+        const badge = DistrictBadge(id: 'province-hopper', title: 'Province Hopper',
+          description: 'Visited districts in 3 different provinces.');
+        final ref = _badges.doc(badge.id);
+        final wasNew = await _firestore.runTransaction<bool>((transaction) async {
+          final snapshot = await transaction.get(ref);
+          if (snapshot.exists) return false;
+          transaction.set(ref, badge.toMap());
+          return true;
+        });
+        if (wasNew) earned.add(badge);
+      }
+    }
     return earned;
   }
 }
