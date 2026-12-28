@@ -54,8 +54,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
     return AppSectionScaffold(
       title: 'My visits',
       floatingActionButton: FloatingActionButton(
-        backgroundColor: AuthPalette.maroon,
-        foregroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         onPressed: _addVisit,
         tooltip: 'Add visit',
         child: const Icon(Icons.add),
@@ -92,7 +92,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
                   itemBuilder: (context, index) {
                     final visit = visits[index];
                     return Card(
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.surface,
                       child: ListTile(
                         leading: const Icon(
                           Icons.place,
@@ -114,9 +114,11 @@ class _VisitsScreenState extends State<VisitsScreen> {
                         trailing: IconButton(
                           tooltip: 'Delete visit',
                           onPressed: () => _delete(visit),
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.delete_outline,
-                            color: AuthPalette.mutedText,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -150,13 +152,17 @@ class _PrivacyNotice extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.lock_outline, color: AuthPalette.maroon, size: 20),
+          Icon(
+            Icons.lock_outline,
+            color: Theme.of(context).colorScheme.primary,
+            size: 20,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                color: AuthPalette.ink,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 13,
                 height: 1.35,
               ),

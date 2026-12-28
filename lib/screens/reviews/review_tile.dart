@@ -29,7 +29,7 @@ class ReviewTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
         child: Row(
@@ -53,9 +53,9 @@ class ReviewTile extends StatelessWidget {
                       Expanded(
                         child: Text(
                           review.displayName,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: AuthPalette.ink,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                       ),
@@ -69,9 +69,9 @@ class ReviewTile extends StatelessWidget {
                     review.createdAt == null
                         ? ''
                         : formatDate(review.createdAt!),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AuthPalette.mutedText,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -81,9 +81,9 @@ class ReviewTile extends StatelessWidget {
               IconButton(
                 tooltip: 'Delete review',
                 onPressed: onDelete,
-                icon: const Icon(
+                icon: Icon(
                   Icons.delete_outline,
-                  color: AuthPalette.mutedText,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
           ],
@@ -107,7 +107,7 @@ class _Stars extends StatelessWidget {
           Icon(
             i <= rating ? Icons.star : Icons.star_border,
             size: 16,
-            color: AuthPalette.maroon,
+            color: Theme.of(context).colorScheme.primary,
           ),
       ],
     );

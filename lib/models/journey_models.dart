@@ -45,6 +45,9 @@ class GapAnalysisModel {
     required this.unvisitedDistricts,
     required this.missingExperienceTypes,
     required this.coveragePercent,
+    this.experienceVisitCounts,
+    this.recordedVisits,
+    this.lowVisitThreshold = 2,
   });
 
   final int visitedDistricts;
@@ -52,6 +55,11 @@ class GapAnalysisModel {
   final List<String> unvisitedDistricts;
   final List<String> missingExperienceTypes;
   final int coveragePercent;
+
+  /// Null means the saved insight predates category visit counting.
+  final Map<String, int>? experienceVisitCounts;
+  final int? recordedVisits;
+  final int lowVisitThreshold;
 }
 
 /// A ranked suggestion derived from Journey DNA and the gap analysis.

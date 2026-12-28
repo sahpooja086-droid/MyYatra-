@@ -1,15 +1,26 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../../data/nepal_district_directory.dart';
 import '../../models/journey_models.dart';
 import '../../services/insights_service.dart';
+import '../../services/gap_summary_service.dart';
 import '../auth/auth_widgets.dart';
 import '../common/app_ui.dart';
 
 class JourneyInsightsScreen extends StatefulWidget {
-  const JourneyInsightsScreen({super.key, this.initialIndex = 0, this.service});
+  const JourneyInsightsScreen({
+    super.key,
+    this.initialIndex = 0,
+    this.service,
+    this.onAddVisitedDistricts,
+  });
 
   final int initialIndex;
   final TravelInsightsService? service;
+  final VoidCallback? onAddVisitedDistricts;
 
   @override
   State<JourneyInsightsScreen> createState() => _JourneyInsightsScreenState();
@@ -18,14 +29,124 @@ class JourneyInsightsScreen extends StatefulWidget {
 class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
   late final TravelInsightsService _service =
       widget.service ?? TravelInsightsService();
-  // Read current inputs independently of any pending snapshot write.
-  late Future<TravelInsights> _future = _service.build();
+  late Stream<TravelInsights?> _insights = _service.watchSaved();
+  TravelInsights? _calculatedInsights;
+  Object? _loadError;
+  Timer? _initialLoadTimer;
+  bool _initialSnapshotReceived = false;
+  bool _missingSnapshotHandled = false;
+  bool _recalculating = false;
+  bool _initialRefreshComplete = false;
+  int _recalculationVersion = 0;
+  String? _gapSummary;
+  GapAnalysisModel? _summarizedGaps;
+
+  @override
+  void initState() {
+    super.initState();
+    _startInitialLoadTimer();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _recalculating) return;
+      setState(() => _recalculating = true);
+      _recalculate();
+    });
+  }
+
+  void _startInitialLoadTimer() {
+    _initialLoadTimer?.cancel();
+    _initialSnapshotReceived = false;
+    _initialLoadTimer = Timer(const Duration(seconds: 25), () {
+      if (!mounted || _initialSnapshotReceived) return;
+      setState(() {
+        _loadError = TimeoutException(
+          'Journey insights did not respond. Check your connection and retry.',
+        );
+      });
+    });
+  }
 
   void _reload() {
-    final next = _service.build();
     setState(() {
-      _future = next;
+      _insights = _service.watchSaved();
+      _calculatedInsights = null;
+      _loadError = null;
+      _missingSnapshotHandled = false;
+      _recalculating = true;
+      _initialRefreshComplete = false;
+      _gapSummary = null;
+      _summarizedGaps = null;
     });
+    _startInitialLoadTimer();
+    _recalculate();
+  }
+
+  Future<void> _recalculate() async {
+    final version = ++_recalculationVersion;
+    try {
+      final insights = await _service.recalculate();
+      if (!mounted || version != _recalculationVersion) return;
+      setState(() {
+        _calculatedInsights = insights;
+        _loadError = null;
+        _recalculating = false;
+        _initialRefreshComplete = true;
+        _gapSummary = GapSummaryService.templateFor(insights.gapAnalysis);
+        _summarizedGaps = insights.gapAnalysis;
+      });
+      GapSummary summary;
+      try {
+        summary = await _service.explainGaps(insights.gapAnalysis);
+      } on Object {
+        return;
+      }
+      if (!mounted || version != _recalculationVersion) return;
+      setState(() => _gapSummary = summary.text);
+    } on Object catch (error) {
+      if (!mounted || version != _recalculationVersion) return;
+      setState(() {
+        _loadError = error;
+        _recalculating = false;
+      });
+    }
+  }
+
+  void _handleStreamSnapshot(AsyncSnapshot<TravelInsights?> snapshot) {
+    if (snapshot.hasError ||
+        snapshot.connectionState == ConnectionState.active) {
+      _initialSnapshotReceived = true;
+      _initialLoadTimer?.cancel();
+    }
+    if (snapshot.connectionState == ConnectionState.active &&
+        !snapshot.hasData &&
+        !_missingSnapshotHandled &&
+        !_recalculating) {
+      _missingSnapshotHandled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _recalculating || _calculatedInsights != null) return;
+        setState(() {
+          _recalculating = true;
+          _loadError = null;
+        });
+        _recalculate();
+      });
+    }
+  }
+
+  String _errorMessage(Object error) {
+    if (error is FirebaseException) {
+      return 'Journey insights could not be loaded (${error.code}). Check your '
+          'connection and access, then retry.';
+    }
+    if (error is TimeoutException) {
+      return error.message ?? 'Journey insights took too long to load.';
+    }
+    return error.toString();
+  }
+
+  @override
+  void dispose() {
+    _initialLoadTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -34,10 +155,10 @@ class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
       length: 3,
       initialIndex: widget.initialIndex,
       child: Scaffold(
-        backgroundColor: AuthPalette.cream,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
-          backgroundColor: AuthPalette.maroon,
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          foregroundColor: Theme.of(context).colorScheme.onPrimary,
           title: const Text('Journey insights'),
           actions: [
             IconButton(
@@ -57,16 +178,36 @@ class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
             ],
           ),
         ),
-        body: FutureBuilder<TravelInsights>(
-          future: _future,
+        body: StreamBuilder<TravelInsights?>(
+          stream: _insights,
           builder: (context, snapshot) {
+            _handleStreamSnapshot(snapshot);
             if (snapshot.hasError) {
-              return AppErrorView(message: snapshot.error.toString());
+              return _LoadFailure(
+                message: _errorMessage(snapshot.error!),
+                onRetry: _reload,
+              );
             }
-            if (!snapshot.hasData) {
+            if (_loadError != null) {
+              return _LoadFailure(
+                message: _errorMessage(_loadError!),
+                onRetry: _reload,
+              );
+            }
+            if (_recalculating || !_initialRefreshComplete) {
               return const Center(child: CircularProgressIndicator());
             }
-            final insights = snapshot.data!;
+            final insights = _calculatedInsights;
+            if (insights == null) {
+              if (snapshot.connectionState == ConnectionState.done) {
+                return const AppEmptyState(
+                  icon: Icons.insights_outlined,
+                  title: 'Journey DNA is not available yet',
+                  message: 'Refresh after your insights have been calculated.',
+                );
+              }
+              return const Center(child: CircularProgressIndicator());
+            }
             return TabBarView(
               children: [
                 _DnaTab(
@@ -77,11 +218,66 @@ class _JourneyInsightsScreenState extends State<JourneyInsightsScreen> {
                 _GapTab(
                   gaps: insights.gapAnalysis,
                   updatedAt: insights.updatedAt,
+                  summary: _summaryFor(insights.gapAnalysis),
+                  onAddVisitedDistricts: widget.onAddVisitedDistricts,
                 ),
                 _IdeasTab(recommendations: insights.recommendations),
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+
+  String _summaryFor(GapAnalysisModel gaps) {
+    final previous = _summarizedGaps;
+    if (previous != null &&
+        previous.recordedVisits == gaps.recordedVisits &&
+        previous.lowVisitThreshold == gaps.lowVisitThreshold &&
+        _sameCounts(
+          previous.experienceVisitCounts,
+          gaps.experienceVisitCounts,
+        ) &&
+        _gapSummary != null) {
+      return _gapSummary!;
+    }
+    return GapSummaryService.templateFor(gaps);
+  }
+
+  bool _sameCounts(Map<String, int>? first, Map<String, int>? second) {
+    if (identical(first, second)) return true;
+    if (first == null || second == null || first.length != second.length) {
+      return false;
+    }
+    return first.entries.every((entry) => second[entry.key] == entry.value);
+  }
+}
+
+class _LoadFailure extends StatelessWidget {
+  const _LoadFailure({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off_outlined, size: 36),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Retry'),
+            ),
+          ],
         ),
       ),
     );
@@ -101,27 +297,30 @@ class _DnaTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ranked = scores.entries.where((entry) => entry.value > 0).toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final highest = ranked.isEmpty ? 0 : ranked.first.value;
+    final categories = NepalDistrictDirectory.experienceCategories;
+    final maximum = categories.fold<int>(
+      0,
+      (current, category) =>
+          (scores[category] ?? 0) > current ? scores[category]! : current,
+    );
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         const _PrivacyNote(),
         const SizedBox(height: 12),
         Card(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Your Journey DNA',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: AuthPalette.ink,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -144,17 +343,17 @@ class _DnaTab extends StatelessWidget {
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.schedule,
                       size: 16,
-                      color: AuthPalette.mutedText,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         lastUpdatedLabel(updatedAt),
-                        style: const TextStyle(
-                          color: AuthPalette.mutedText,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 13,
                         ),
                       ),
@@ -165,28 +364,30 @@ class _DnaTab extends StatelessWidget {
             ),
           ),
         ),
-        if (ranked.isNotEmpty) ...[
+        ...[
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'DNA chart',
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
-              color: AuthPalette.ink,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 10),
           Card(
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.surface,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  for (final entry in ranked)
+                  for (final category in categories)
                     _ScoreBar(
-                      label: entry.key,
-                      value: entry.value,
-                      max: highest,
+                      label: category == 'Religious/Spiritual'
+                          ? 'Religious / Spiritual'
+                          : category,
+                      value: scores[category],
+                      maximum: maximum,
                     ),
                 ],
               ),
@@ -194,11 +395,14 @@ class _DnaTab extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'Your scores use interests, habits, visited districts, completed '
           'journeys and activities. Journal entries and photo captions also '
           'help suggest where to go next.',
-          style: TextStyle(color: AuthPalette.mutedText, height: 1.4),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            height: 1.4,
+          ),
         ),
       ],
     );
@@ -209,16 +413,16 @@ class _ScoreBar extends StatelessWidget {
   const _ScoreBar({
     required this.label,
     required this.value,
-    required this.max,
+    required this.maximum,
   });
 
   final String label;
-  final int value;
-  final int max;
+  final int? value;
+  final int maximum;
 
   @override
   Widget build(BuildContext context) {
-    final fraction = max == 0 ? 0.0 : value / max;
+    final fraction = value == null || maximum == 0 ? 0.0 : value! / maximum;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -228,10 +432,12 @@ class _ScoreBar extends StatelessWidget {
             children: [
               Expanded(child: Text(label)),
               Text(
-                '$value',
-                style: const TextStyle(
+                value == null
+                    ? 'Not scored'
+                    : '$value ${value == 1 ? 'point' : 'points'}',
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: AuthPalette.maroon,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
             ],
@@ -243,7 +449,7 @@ class _ScoreBar extends StatelessWidget {
               value: fraction,
               minHeight: 8,
               backgroundColor: const Color(0xFFF0E4E8),
-              color: AuthPalette.maroon,
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
         ],
@@ -253,10 +459,17 @@ class _ScoreBar extends StatelessWidget {
 }
 
 class _GapTab extends StatelessWidget {
-  const _GapTab({required this.gaps, required this.updatedAt});
+  const _GapTab({
+    required this.gaps,
+    required this.updatedAt,
+    required this.summary,
+    this.onAddVisitedDistricts,
+  });
 
   final GapAnalysisModel gaps;
   final DateTime? updatedAt;
+  final String summary;
+  final VoidCallback? onAddVisitedDistricts;
 
   @override
   Widget build(BuildContext context) {
@@ -267,7 +480,29 @@ class _GapTab extends StatelessWidget {
         const _PrivacyNote(),
         const SizedBox(height: 12),
         Card(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Your travel gaps, explained',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(summary, style: const TextStyle(height: 1.4)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          color: Theme.of(context).colorScheme.surface,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -275,10 +510,10 @@ class _GapTab extends StatelessWidget {
               children: [
                 Text(
                   '$coverage% district coverage',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: AuthPalette.ink,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -288,7 +523,7 @@ class _GapTab extends StatelessWidget {
                     value: coverage / 100,
                     minHeight: 12,
                     backgroundColor: const Color(0xFFF0E4E8),
-                    color: AuthPalette.maroon,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -299,17 +534,17 @@ class _GapTab extends StatelessWidget {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.schedule,
                       size: 16,
-                      color: AuthPalette.mutedText,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         lastUpdatedLabel(updatedAt),
-                        style: const TextStyle(
-                          color: AuthPalette.mutedText,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 13,
                         ),
                       ),
@@ -337,6 +572,57 @@ class _GapTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
+        if (gaps.recordedVisits == 0) ...[
+          Card(
+            color: Theme.of(context).colorScheme.surface,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Add visited districts first',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Your experience chart will appear after you record a visit.',
+                  ),
+                  if (onAddVisitedDistricts != null) ...[
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: onAddVisitedDistricts,
+                      icon: const Icon(Icons.add_location_alt_outlined),
+                      label: const Text('Add visited districts'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ] else if (gaps.experienceVisitCounts == null) ...[
+          Card(
+            color: Theme.of(context).colorScheme.surface,
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Experience category counts are not available in this saved insight yet. Refresh insights to calculate them.',
+              ),
+            ),
+          ),
+        ] else ...[
+          _ExperienceCategoryGapChart(counts: gaps.experienceVisitCounts!),
+          const SizedBox(height: 12),
+          _ExperienceGapsCard(
+            counts: gaps.experienceVisitCounts!,
+            threshold: gaps.lowVisitThreshold,
+          ),
+        ],
+        const SizedBox(height: 12),
         if (gaps.targetDistricts == 0)
           const Text('No published districts are available yet.')
         else if (gaps.unvisitedDistricts.isEmpty)
@@ -349,10 +635,158 @@ class _GapTab extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             gaps.unvisitedDistricts.join(', '),
-            style: const TextStyle(color: AuthPalette.mutedText, height: 1.4),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              height: 1.4,
+            ),
           ),
         ],
       ],
+    );
+  }
+}
+
+class _ExperienceCategoryGapChart extends StatelessWidget {
+  const _ExperienceCategoryGapChart({required this.counts});
+
+  final Map<String, int> counts;
+
+  @override
+  Widget build(BuildContext context) {
+    final maximum = counts.values.fold<int>(0, (a, b) => a > b ? a : b);
+    return Card(
+      color: Theme.of(context).colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Explored vs unexplored experiences',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final category in NepalDistrictDirectory.experienceCategories)
+              _ExperienceVisitBar(
+                key: ValueKey('gap-experience-$category'),
+                category: category,
+                count: counts[category] ?? 0,
+                maximum: maximum,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExperienceVisitBar extends StatelessWidget {
+  const _ExperienceVisitBar({
+    super.key,
+    required this.category,
+    required this.count,
+    required this.maximum,
+  });
+
+  final String category;
+  final int count;
+  final int maximum;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                category == 'Religious/Spiritual'
+                    ? 'Religious / Spiritual'
+                    : category,
+              ),
+            ),
+            Text('$count ${count == 1 ? 'visit' : 'visits'}'),
+            const SizedBox(width: 8),
+            Text(count == 0 ? 'Unexplored' : 'Explored'),
+          ],
+        ),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: LinearProgressIndicator(
+            value: maximum == 0 ? 0 : count / maximum,
+            minHeight: 8,
+            backgroundColor: const Color(0xFFF0E4E8),
+            color: count == 0
+                ? Theme.of(context).colorScheme.onSurfaceVariant
+                : Theme.of(context).colorScheme.primary,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ExperienceGapsCard extends StatelessWidget {
+  const _ExperienceGapsCard({required this.counts, required this.threshold});
+
+  final Map<String, int> counts;
+  final int threshold;
+
+  @override
+  Widget build(BuildContext context) {
+    final gaps = [
+      for (final category in NepalDistrictDirectory.experienceCategories)
+        if ((counts[category] ?? 0) <= threshold) category,
+    ];
+    return Card(
+      color: Theme.of(context).colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Your Experience Gaps',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (gaps.isEmpty)
+              const Text(
+                'You have explored each experience type enough to broaden your mix.',
+              )
+            else
+              for (final category in gaps)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    Icons.lightbulb_outline,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  title: Text(
+                    category == 'Religious/Spiritual'
+                        ? 'Religious / Spiritual'
+                        : category,
+                  ),
+                  subtitle: Text(
+                    (counts[category] ?? 0) == 0
+                        ? 'You have not recorded a visit in this experience type yet.'
+                        : 'Only ${counts[category]} recorded ${counts[category] == 1 ? 'visit' : 'visits'} so far; try another to broaden your experience.',
+                  ),
+                ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -378,7 +812,7 @@ class _IdeasTab extends StatelessWidget {
       itemBuilder: (context, index) {
         final idea = recommendations[index];
         return Card(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           child: ListTile(
             leading: const Icon(Icons.explore, color: AuthPalette.purple),
             title: Text(
@@ -406,9 +840,13 @@ class _PrivacyNote extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFDCCBE6)),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(Icons.lock_outline, color: AuthPalette.maroon, size: 20),
+          Icon(
+            Icons.lock_outline,
+            color: Theme.of(context).colorScheme.primary,
+            size: 20,
+          ),
           SizedBox(width: 10),
           Expanded(
             child: Text(

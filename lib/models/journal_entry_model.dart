@@ -9,6 +9,7 @@ class JournalEntryModel {
     required this.placeId,
     required this.districtId,
     required this.entryDate,
+    this.activities = '',
     this.createdAt,
     this.updatedAt,
   });
@@ -16,6 +17,7 @@ class JournalEntryModel {
   final String id;
   final String title;
   final String body;
+  final String activities;
   final String placeId;
   final String districtId;
   final DateTime entryDate;
@@ -33,6 +35,9 @@ class JournalEntryModel {
     return JournalEntryModel(
       id: id,
       title: values['title'] is String ? values['title'] as String : '',
+      activities: values['activities'] is String
+          ? values['activities'] as String
+          : '',
       body: values['body'] is String ? values['body'] as String : '',
       placeId: values['placeId'] is String ? values['placeId'] as String : '',
       districtId: values['districtId'] is String
@@ -47,6 +52,7 @@ class JournalEntryModel {
   JournalEntryModel copyWith({
     String? title,
     String? body,
+    String? activities,
     String? placeId,
     String? districtId,
     DateTime? entryDate,
@@ -55,6 +61,7 @@ class JournalEntryModel {
       id: id,
       title: title ?? this.title,
       body: body ?? this.body,
+      activities: activities ?? this.activities,
       placeId: placeId ?? this.placeId,
       districtId: districtId ?? this.districtId,
       entryDate: entryDate ?? this.entryDate,
@@ -67,6 +74,7 @@ class JournalEntryModel {
     return {
       'title': title,
       'body': body,
+      if (activities.isNotEmpty) 'activities': activities,
       'placeId': placeId,
       'districtId': districtId,
       'entryDate': Timestamp.fromDate(entryDate),

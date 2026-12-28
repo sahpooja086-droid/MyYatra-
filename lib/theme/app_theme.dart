@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppColors {
-  static const maroon = Color(0xFF8E2442);
+  static const maroon = Color(0xFF86263B);
   static const deepMaroon = Color(0xFF70132D);
-  static const cream = Color(0xFFFFF8EF);
-  static const surface = Color(0xFFFFFDF9);
-  static const ink = Color(0xFF2B2024);
+  static const cream = Color(0xFFFCF7E8);
+  static const surface = Color(0xFFEFE5CF);
+  static const ink = Color(0xFF513B32);
   static const mutedText = Color(0xFF6F6468);
   static const fieldBorder = Color(0xFFE6D9D2);
   static const purple = Color(0xFF795582);
@@ -106,6 +106,57 @@ abstract final class AppTheme {
   );
 
   static final light = _build();
+  static final dark = _buildDark();
+
+  static ThemeData _buildDark() {
+    const background = Color(0xFF141418);
+    const surface = Color(0xFF25252D);
+    const ink = Color(0xFFF5F2EE);
+    const muted = Color(0xFFB5B1B9);
+    const accent = Color(0xFFC77C91);
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: accent,
+          brightness: Brightness.dark,
+        ).copyWith(
+          primary: accent,
+          onPrimary: background,
+          surface: surface,
+          onSurface: ink,
+          onSurfaceVariant: muted,
+          surfaceTint: Colors.transparent,
+        );
+    final base = ThemeData(useMaterial3: true, colorScheme: scheme);
+    return base.copyWith(
+      scaffoldBackgroundColor: background,
+      canvasColor: surface,
+      cardTheme: light.cardTheme.copyWith(color: surface),
+      dialogTheme: light.dialogTheme.copyWith(backgroundColor: surface),
+      appBarTheme: light.appBarTheme.copyWith(
+        backgroundColor: background,
+        foregroundColor: ink,
+      ),
+      iconTheme: const IconThemeData(color: accent),
+      listTileTheme: const ListTileThemeData(iconColor: accent),
+      inputDecorationTheme: light.inputDecorationTheme.copyWith(
+        fillColor: surface,
+        prefixIconColor: accent,
+        suffixIconColor: muted,
+        hintStyle: const TextStyle(color: muted),
+        border: _border(scheme.outline),
+        enabledBorder: _border(scheme.outline),
+        focusedBorder: _border(accent, 1.6),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: primaryButton.copyWith(
+          backgroundColor: const WidgetStatePropertyAll(accent),
+          foregroundColor: const WidgetStatePropertyAll(background),
+        ),
+      ),
+      filledButtonTheme: light.filledButtonTheme,
+      outlinedButtonTheme: light.outlinedButtonTheme,
+    );
+  }
 
   static ThemeData _build() {
     final scheme = ColorScheme.fromSeed(seedColor: AppColors.maroon).copyWith(

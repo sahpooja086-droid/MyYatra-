@@ -52,11 +52,11 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.cream,
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
     appBar: AppBar(
       title: const Text('District map'),
-      backgroundColor: AppColors.maroon,
-      foregroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.primary,
+      foregroundColor: Theme.of(context).colorScheme.onPrimary,
     ),
     body: ListView(
       padding: const EdgeInsets.all(20),
@@ -79,8 +79,8 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Text(
                       '${visited.data!.length} of ${_districts.length} districts visited',
-                      style: const TextStyle(
-                        color: AppColors.maroon,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -152,7 +152,10 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
         IconButton(
           tooltip: 'Reset map view',
           onPressed: () => _transform.value = Matrix4.identity(),
-          icon: const Icon(Icons.center_focus_strong, color: AppColors.maroon),
+          icon: Icon(
+            Icons.center_focus_strong,
+            color: Theme.of(context).colorScheme.primary,
+          ),
         ),
         SizedBox(
           height: 260,
@@ -233,7 +236,7 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
     bool recommended,
   ) => Card(
     margin: const EdgeInsets.only(top: 12),
-    color: AppColors.surface,
+    color: Theme.of(context).colorScheme.surface,
     child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -305,8 +308,8 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
             width: double.infinity,
             child: FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.maroon,
-                foregroundColor: Colors.white,
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 minimumSize: const Size.fromHeight(48),
               ),
               onPressed: () => widget.onOpenDistrict(district),

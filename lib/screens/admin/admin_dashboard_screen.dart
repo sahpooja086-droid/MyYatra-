@@ -28,8 +28,9 @@ class AdminDashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ShowcaseTheme(
     child: Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: adminAppBar(
+        context,
         'Admin Dashboard',
         actions: [
           if (onRefreshAuthorization case final refresh?)
@@ -46,17 +47,17 @@ class AdminDashboardScreen extends StatelessWidget {
         ],
       ),
       drawer: Drawer(
-        backgroundColor: AppColors.cream,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         child: Builder(
           builder: (drawerContext) => SafeArea(
             child: ListView(
               padding: const EdgeInsets.all(AppSpace.gutter),
               children: [
-                Text('Administration', style: adminHeading(23)),
+                Text('Administration', style: adminHeading(context, 23)),
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.map_outlined,
-                    color: AppColors.maroon,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                   title: const Text('District Management'),
                   onTap: () {
@@ -65,9 +66,9 @@ class AdminDashboardScreen extends StatelessWidget {
                   },
                 ),
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.place_outlined,
-                    color: AppColors.maroon,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                   title: const Text('Place Management'),
                   onTap: () {
@@ -102,7 +103,7 @@ class AdminDashboardScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: AppSpace.section),
-                  Text('Quick Stats', style: adminHeading(21)),
+                  Text('Quick Stats', style: adminHeading(context, 21)),
                   const SizedBox(height: AppSpace.compact),
                   _Pair(
                     children: [
@@ -185,9 +186,13 @@ class _ModuleCard extends StatelessWidget {
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: 30, color: AppColors.maroon),
+        Icon(icon, size: 30, color: Theme.of(context).colorScheme.primary),
         const SizedBox(height: AppSpace.compact),
-        Text(label, style: adminHeading(16), textAlign: TextAlign.center),
+        Text(
+          label,
+          style: adminHeading(context, 16),
+          textAlign: TextAlign.center,
+        ),
       ],
     ),
   );
@@ -227,7 +232,7 @@ class _CatalogCountState<T> extends State<_CatalogCount<T>> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(widget.label, style: adminHeading(17)),
+          Text(widget.label, style: adminHeading(context, 17)),
           const SizedBox(height: AppSpace.compact),
           if (snapshot.hasError) ...[
             const Text('Could not load'),
@@ -238,9 +243,14 @@ class _CatalogCountState<T> extends State<_CatalogCount<T>> {
           ] else if (_catalog == null)
             const Text('Unavailable')
           else if (snapshot.connectionState == ConnectionState.waiting)
-            const LinearProgressIndicator(color: AppColors.maroon)
+            LinearProgressIndicator(
+              color: Theme.of(context).colorScheme.primary,
+            )
           else if (snapshot.hasData)
-            Text('${snapshot.requireData.length}', style: adminHeading(25))
+            Text(
+              '${snapshot.requireData.length}',
+              style: adminHeading(context, 25),
+            )
           else
             const Text('Unavailable'),
         ],

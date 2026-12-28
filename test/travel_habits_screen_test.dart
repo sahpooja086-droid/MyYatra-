@@ -29,13 +29,22 @@ class _FakeTravelHabitsService implements TravelHabitsService {
   }
 }
 
-Future<void> _pump(WidgetTester tester, TravelHabitsService service) async {
+Future<void> _pump(
+  WidgetTester tester,
+  TravelHabitsService service, {
+  Future<void> Function()? recalculate,
+}) async {
   tester.view.physicalSize = const Size(1200, 2400);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
-    MaterialApp(home: TravelHabitsScreen(service: service)),
+    MaterialApp(
+      home: TravelHabitsScreen(
+        service: service,
+        recalculatePreferences: recalculate ?? () async {},
+      ),
+    ),
   );
   await tester.pumpAndSettle();
 }
@@ -76,7 +85,7 @@ void main() {
   testWidgets('shows the heading and all options', (tester) async {
     await _pump(tester, _FakeTravelHabitsService());
 
-    expect(find.text('Your Travel Habits'), findsOneWidget);
+    expect(find.text('Edit your travel preferences'), findsOneWidget);
     for (final label in ['Frequently', 'Occasionally', 'Rarely']) {
       expect(
         _option('frequency-section', label),
@@ -114,20 +123,13 @@ void main() {
         reason: 'missing $label',
       );
     }
-    for (final label in travelDistanceOptions) {
-      expect(
-        _option('distance-section', label),
-        findsOneWidget,
-        reason: 'missing $label',
-      );
-    }
-    for (final label in travelSeasonOptions) {
-      expect(
-        _option('season-section', label),
-        findsOneWidget,
-        reason: 'missing $label',
-      );
-    }
+    expect(find.byKey(const ValueKey('budget-range-section')), findsNothing);
+    expect(find.byKey(const ValueKey('distance-section')), findsNothing);
+    expect(find.byKey(const ValueKey('season-section')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('starting-district-section')),
+      findsNothing,
+    );
   });
 
   testWidgets(
@@ -155,6 +157,7 @@ void main() {
     await _pump(tester, service);
 
     await _completeHabits(tester);
+    await _toggleInterest(tester, 'Nature');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
@@ -162,19 +165,38 @@ void main() {
     expect(service.saved!.travelFrequency, 'Occasionally');
     expect(service.saved!.travelStyle, 'Nature');
     expect(service.saved!.usualCompanions, 'Family');
-    expect(find.text('Travel habits saved'), findsOneWidget);
+    expect(service.saved!.interests, ['Nature']);
+    expect(find.text('Preferences saved'), findsOneWidget);
   });
 
-  testWidgets('saves interests, budget, distance and season', (tester) async {
-    final service = _FakeTravelHabitsService();
-    await _pump(tester, service);
+  testWidgets('saves interests while preserving planner preferences', (
+    tester,
+  ) async {
+    final service = _FakeTravelHabitsService(
+      initial: const TravelHabitsModel(
+        travelFrequency: 'Frequently',
+        travelStyle: 'Nature',
+        usualCompanions: 'Family',
+        interests: ['Nature'],
+        distance: 'Long distance',
+        season: 'Autumn',
+        budgetMinimumNpr: 1000,
+        budgetMaximumNpr: 12000,
+        startingDistrictId: 'kaski',
+      ),
+    );
+    var recalculations = 0;
+    await _pump(
+      tester,
+      service,
+      recalculate: () async {
+        recalculations++;
+      },
+    );
 
-    await _completeHabits(tester);
-    await _toggleInterest(tester, 'Nature');
+    await _select(tester, 'style-section', 'Adventure');
     await _toggleInterest(tester, 'Culture');
     await _select(tester, 'budget-section', 'Moderate');
-    await _select(tester, 'distance-section', 'Long distance');
-    await _select(tester, 'season-section', 'Autumn');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
@@ -182,6 +204,10 @@ void main() {
     expect(service.saved!.budget, 'Moderate');
     expect(service.saved!.distance, 'Long distance');
     expect(service.saved!.season, 'Autumn');
+    expect(service.saved!.budgetMinimumNpr, 1000);
+    expect(service.saved!.budgetMaximumNpr, 12000);
+    expect(service.saved!.startingDistrictId, 'kaski');
+    expect(recalculations, 1);
   });
 
   testWidgets('loads previously saved preferences', (tester) async {
@@ -216,18 +242,16 @@ void main() {
       tester.widget<ChoiceChip>(_option('companions-section', 'Solo')).selected,
       isTrue,
     );
-    expect(tester.widget<FilterChip>(_interest('History')).selected, isTrue);
+    expect(tester.widget<FilterChip>(_interest('Historical')).selected, isTrue);
     expect(
       tester.widget<ChoiceChip>(_option('budget-section', 'Luxury')).selected,
       isTrue,
     );
+    expect(find.byKey(const ValueKey('distance-section')), findsNothing);
+    expect(find.byKey(const ValueKey('season-section')), findsNothing);
     expect(
-      tester.widget<ChoiceChip>(_option('distance-section', 'Nearby')).selected,
-      isTrue,
-    );
-    expect(
-      tester.widget<ChoiceChip>(_option('season-section', 'Winter')).selected,
-      isTrue,
+      find.byKey(const ValueKey('starting-district-section')),
+      findsNothing,
     );
   });
 
@@ -249,9 +273,57 @@ void main() {
     await _select(tester, 'frequency-section', 'Frequently');
     await _select(tester, 'style-section', 'Cultural');
     await _select(tester, 'companions-section', 'Friends');
+    await _toggleInterest(tester, 'Culture');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Could not save'), findsOneWidget);
   });
+
+  testWidgets(
+    'leaving without saving discards edits and reloads saved values',
+    (tester) async {
+      final service = _FakeTravelHabitsService(
+        initial: const TravelHabitsModel(
+          travelFrequency: 'Frequently',
+          travelStyle: 'Nature',
+          usualCompanions: 'Family',
+          interests: ['Food'],
+          budget: 'Moderate',
+          distance: 'Nearby',
+          season: 'Spring',
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                key: const ValueKey('open-preferences-editor'),
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TravelHabitsScreen(service: service),
+                  ),
+                ),
+                child: const Text('Open editor'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open-preferences-editor')));
+      await tester.pumpAndSettle();
+      await _toggleInterest(tester, 'Food');
+      await _toggleInterest(tester, 'Nature');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(service.saved, isNull);
+
+      await tester.tap(find.byKey(const ValueKey('open-preferences-editor')));
+      await tester.pumpAndSettle();
+      expect(service.loadCalls, 2);
+      expect(tester.widget<FilterChip>(_interest('Food')).selected, isTrue);
+      expect(tester.widget<FilterChip>(_interest('Nature')).selected, isFalse);
+    },
+  );
 }

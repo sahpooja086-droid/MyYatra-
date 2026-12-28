@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../models/review_model.dart';
 import '../../services/review_service.dart';
-import '../auth/auth_widgets.dart';
 import '../common/app_ui.dart';
 import 'review_tile.dart';
 
@@ -24,9 +23,8 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
       await _service.deleteReview(review.id);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -62,15 +60,12 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
                 children: [
                   Text(
                     review.targetId,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AuthPalette.mutedText,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  ReviewTile(
-                    review: review,
-                    onDelete: () => _delete(review),
-                  ),
+                  ReviewTile(review: review, onDelete: () => _delete(review)),
                 ],
               );
             },

@@ -69,9 +69,6 @@ class DistrictFormScreen extends StatefulWidget {
 }
 
 class _DistrictFormScreenState extends State<DistrictFormScreen> {
-  static const Color maroon = AppColors.maroon;
-  static const Color cream = AppColors.cream;
-
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _descriptionController;
   late final Map<String, TextEditingController> _travelFields;
@@ -173,8 +170,11 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
   Widget build(BuildContext context) {
     return ShowcaseTheme(
       child: Scaffold(
-        backgroundColor: cream,
-        appBar: adminAppBar(_isEditing ? 'Edit District' : 'Add District'),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        appBar: adminAppBar(
+          context,
+          _isEditing ? 'Edit District' : 'Add District',
+        ),
         body: AdminPaper(
           child: Form(
             key: _formKey,
@@ -187,9 +187,12 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                     DropdownButtonFormField<String>(
                       key: const Key('district-province-field'),
                       initialValue: _province,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Province',
-                        prefixIcon: Icon(Icons.map, color: maroon),
+                        prefixIcon: Icon(
+                          Icons.map,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                       ),
                       items: NepalDistrictDirectory.provinces
                           .map(
@@ -229,9 +232,12 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                                   .contains(_selectedDistrict)
                           ? null
                           : _selectedDistrict,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'District name',
-                        prefixIcon: Icon(Icons.location_on, color: maroon),
+                        prefixIcon: Icon(
+                          Icons.location_on,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                       ),
                       hint: const Text('Select a district'),
                       items:
@@ -272,18 +278,20 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                           ),
                     ),
                     const SizedBox(height: 20),
-                    const Text(
+                    Text(
                       'Experience types',
                       style: TextStyle(
-                        color: maroon,
+                        color: Theme.of(context).colorScheme.primary,
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Choose one or more categories.',
-                      style: TextStyle(color: AppColors.mutedText),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     FormField<List<String>>(
@@ -316,8 +324,12 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                                       });
                                       field.didChange(_experienceTypes);
                                     },
-                                    selectedColor: AppColors.rose,
-                                    checkmarkColor: maroon,
+                                    selectedColor: Theme.of(context)
+                                        .colorScheme
+                                        .primaryContainer,
+                                    checkmarkColor: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
                                   ),
                                 )
                                 .toList(),
@@ -422,7 +434,7 @@ class _DistrictFormScreenState extends State<DistrictFormScreen> {
                           : 'This form submits through the injected district '
                                 'service.',
                       style: TextStyle(
-                        color: AppColors.mutedText,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 13,
                       ),
                     ),

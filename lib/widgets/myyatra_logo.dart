@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
-
 enum MyYatraLogoSize { full, medium, compact }
 
 class MyYatraLogo extends StatelessWidget {
@@ -51,11 +49,11 @@ class MyYatraLogo extends StatelessWidget {
           ),
           if (size == MyYatraLogoSize.full) ...[
             const SizedBox(height: 6),
-            const Text(
+            Text(
               tagline,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: AppColors.maroon,
+                color: Theme.of(context).colorScheme.primary,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),

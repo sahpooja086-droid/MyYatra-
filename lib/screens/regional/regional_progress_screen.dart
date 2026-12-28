@@ -99,7 +99,7 @@ class _OverallSummary extends StatelessWidget {
     final percentage = (fraction * 100).round();
     return Card(
       margin: EdgeInsets.zero,
-      color: const Color(0xFFFFFDF9),
+      color: Theme.of(context).colorScheme.surface,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -112,8 +112,8 @@ class _OverallSummary extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               '$visited of $total districts visited · $percentage%',
-              style: const TextStyle(
-                color: Color(0xFF8E2442),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.primary,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -124,7 +124,7 @@ class _OverallSummary extends StatelessWidget {
                 value: fraction,
                 minHeight: 8,
                 backgroundColor: const Color(0xFFF0E5DF),
-                color: const Color(0xFF8E2442),
+                color: Theme.of(context).colorScheme.primary,
                 semanticsLabel: 'Overall district progress',
                 semanticsValue: '$percentage%',
               ),
@@ -143,7 +143,7 @@ class _LegendCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       margin: EdgeInsets.zero,
-      color: const Color(0xFFFFFDF9),
+      color: Theme.of(context).colorScheme.surface,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -187,9 +187,13 @@ class _NoVisitsNotice extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFDCCBE6)),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(Icons.info_outline, size: 20, color: Color(0xFF8E2442)),
+          Icon(
+            Icons.info_outline,
+            size: 20,
+            color: Theme.of(context).colorScheme.primary,
+          ),
           SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -370,7 +374,7 @@ class _RegionalError extends StatelessWidget {
             FilledButton(
               onPressed: onRetry,
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF8E2442),
+                backgroundColor: Theme.of(context).colorScheme.primary,
               ),
               child: const Text('Retry'),
             ),

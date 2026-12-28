@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="myyatra_cream">#FEF7EE</color>
+    <color name="myyatra_splash_paper">#FCF7E8</color>
 </resources>

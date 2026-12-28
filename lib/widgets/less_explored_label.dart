@@ -40,10 +40,10 @@ class LessExploredLabel extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: const Color(0x338E2442)),
           ),
-          child: const Text(
+          child: Text(
             lessExploredLabelText,
             style: TextStyle(
-              color: AppColors.maroon,
+              color: Theme.of(context).colorScheme.primary,
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
@@ -56,7 +56,7 @@ class LessExploredLabel extends StatelessWidget {
             tooltip: 'About less-explored label',
             padding: EdgeInsets.zero,
             iconSize: 16,
-            color: AppColors.maroon,
+            color: Theme.of(context).colorScheme.primary,
             onPressed: () => showLessExploredInfo(context),
             icon: const Icon(Icons.info_outline),
           ),

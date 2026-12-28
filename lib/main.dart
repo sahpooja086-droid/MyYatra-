@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'theme/app_theme.dart';
+import 'theme/appearance.dart';
 
 import 'data/nepal_district_directory.dart';
 import 'firebase_options.dart';
@@ -34,7 +36,7 @@ import 'services/district_service.dart';
 import 'services/place_service.dart';
 import 'services/traveler_district_catalog.dart';
 import 'services/visited_district_setup_service.dart';
-import 'widgets/myyatra_logo.dart';
+import 'widgets/startup_splash.dart';
 
 const bool _enableEmulatorDistrictCrud = bool.fromEnvironment(
   'MYYATRA_ENABLE_EMULATOR_DISTRICT_CRUD',
@@ -98,6 +100,7 @@ Future<void> main() async {
   }
 
   WidgetsFlutterBinding.ensureInitialized();
+  await Appearance.instance.load();
 
   if (kDebugMode &&
       !kIsWeb &&
@@ -201,11 +204,28 @@ Future<void> main() async {
       );
     }
     final firebaseApp = await Firebase.initializeApp(options: options);
+    final isMyYatraCloud =
+        firebaseApp.options.projectId == _cloudDebugProjectId;
+    if (isMyYatraCloud && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await FirebaseAppCheck.instanceFor(app: firebaseApp)
+            .activate(providerAndroid: const AndroidPlayIntegrityProvider());
+      } on FirebaseException catch (error) {
+        debugPrint(
+          'Firebase App Check could not initialize (${error.code}); '
+          'AI explanations will use the template if requests are rejected.',
+        );
+      } on Object catch (error) {
+        debugPrint(
+          'Firebase App Check could not initialize '
+          '(${error.runtimeType}); AI explanations will use the template '
+          'if requests are rejected.',
+        );
+      }
+    }
     final auth = FirebaseAuth.instanceFor(app: firebaseApp);
     final firestore = FirebaseFirestore.instanceFor(app: firebaseApp);
     firebaseStorage = FirebaseStorage.instanceFor(app: firebaseApp);
-    final isMyYatraCloud =
-        firebaseApp.options.projectId == _cloudDebugProjectId;
     travelerDistrictCatalog = TravelerDistrictCatalog(
       auth: auth,
       firestore: firestore,
@@ -407,23 +427,30 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'MyYatra',
-      debugShowCheckedModeBanner: false,
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
-        child: child!,
-      ),
-      theme: AppTheme.light,
-      home: AuthGate(
-        firebaseAuth: firebaseAuth,
-        firebaseStorage: firebaseStorage,
-        districtsStreamFactory: districtsStreamFactory,
-        districtMutationService: districtMutationService,
-        placesStreamFactory: placesStreamFactory,
-        verifiedPlaceMutations: verifiedPlaceMutations,
-        visitedDistrictSetup: visitedDistrictSetup,
-        travelerDistrictCatalog: travelerDistrictCatalog,
+    return ValueListenableBuilder(
+      valueListenable: Appearance.instance,
+      builder: (context, mode, _) => MaterialApp(
+        title: 'MyYatra',
+        debugShowCheckedModeBanner: false,
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: mode == ThemeMode.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          child: child!,
+        ),
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: mode,
+        home: AuthGate(
+          firebaseAuth: firebaseAuth,
+          firebaseStorage: firebaseStorage,
+          districtsStreamFactory: districtsStreamFactory,
+          districtMutationService: districtMutationService,
+          placesStreamFactory: placesStreamFactory,
+          verifiedPlaceMutations: verifiedPlaceMutations,
+          visitedDistrictSetup: visitedDistrictSetup,
+          travelerDistrictCatalog: travelerDistrictCatalog,
+        ),
       ),
     );
   }
@@ -482,8 +509,8 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  static const Color maroon = AppColors.maroon;
-  static const Color cream = AppColors.cream;
+  // Keep one presentation across the signed-in idle timeout wrapper.
+  final _startupKey = GlobalKey();
 
   late final Stream<bool> _signedInChanges;
   StreamSubscription<bool>? _authSubscription;
@@ -493,6 +520,8 @@ class _AuthGateState extends State<AuthGate> {
   PlaceService? _placeMutations;
   bool _signedOutForInactivity = false;
   bool _adminEntry = false;
+  bool _openVisitedSetupAfterRegistration = false;
+  bool _openingRegistrationSetup = false;
 
   @override
   void initState() {
@@ -615,6 +644,33 @@ class _AuthGateState extends State<AuthGate> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       Navigator.maybeOf(context)?.popUntil((route) => route.isFirst);
+      _maybeOpenVisitedSetupAfterRegistration();
+    });
+  }
+
+  void _registrationCompleted() {
+    if (widget.visitedDistrictSetup == null) return;
+    _openVisitedSetupAfterRegistration = true;
+    _maybeOpenVisitedSetupAfterRegistration();
+  }
+
+  void _maybeOpenVisitedSetupAfterRegistration() {
+    if (!_openVisitedSetupAfterRegistration || _openingRegistrationSetup) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_openVisitedSetupAfterRegistration ||
+          _openingRegistrationSetup ||
+          _view != _AuthGateView.nonAdministrator ||
+          widget.visitedDistrictSetup == null ||
+          Navigator.maybeOf(context)?.canPop() == true) {
+        return;
+      }
+      _openVisitedSetupAfterRegistration = false;
+      _openingRegistrationSetup = true;
+      _openVisitedDistrictSetup();
+      _openingRegistrationSetup = false;
     });
   }
 
@@ -627,7 +683,10 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
-    final screen = _buildScreen();
+    final screen = StartupPresentation(
+      key: _startupKey,
+      destination: _buildScreen(),
+    );
     if (!_hasAuthenticatedUser) return screen;
     return IdleTimeoutGate(
       timeout: widget.idleTimeout,
@@ -727,7 +786,7 @@ class _AuthGateState extends State<AuthGate> {
     );
   }
 
-  Widget _buildScreen() {
+  Widget? _buildScreen() {
     switch (_view) {
       case _AuthGateView.checking:
       case _AuthGateView.checkingAuthorization:
@@ -739,24 +798,7 @@ class _AuthGateState extends State<AuthGate> {
             loading: true,
           );
         }
-        return Scaffold(
-          backgroundColor: cream,
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const MyYatraLogo(size: MyYatraLogoSize.medium),
-                const SizedBox(height: 24),
-                const CircularProgressIndicator(color: maroon),
-                const SizedBox(height: 16),
-                Text(
-                  'Checking administrator authorization…',
-                  style: const TextStyle(color: maroon),
-                ),
-              ],
-            ),
-          ),
-        );
+        return null;
       case _AuthGateView.signedOut:
         if (_adminEntry) {
           return AdminLoginScreen(
@@ -771,10 +813,11 @@ class _AuthGateState extends State<AuthGate> {
           );
         }
         return Scaffold(
-          backgroundColor: cream,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           body: LoginScreen(
             auth: widget.firebaseAuth,
             useEmulator: _enableEmulatorDistrictCrud,
+            onRegistrationComplete: _registrationCompleted,
             notice: _signedOutForInactivity
                 ? 'You were signed out because you were inactive. '
                       'Please sign in again.'
@@ -917,7 +960,6 @@ class _AuthorizationMessage extends StatelessWidget {
   });
 
   static const Color maroon = AppColors.maroon;
-  static const Color cream = AppColors.cream;
 
   final String title;
   final String message;
@@ -928,7 +970,7 @@ class _AuthorizationMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: maroon,
         foregroundColor: Colors.white,
@@ -949,13 +991,17 @@ class _AuthorizationMessage extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.admin_panel_settings, color: maroon, size: 52),
+                Icon(
+                  Icons.admin_panel_settings,
+                  color: Theme.of(context).colorScheme.primary,
+                  size: 52,
+                ),
                 const SizedBox(height: 16),
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: maroon,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
                   ),

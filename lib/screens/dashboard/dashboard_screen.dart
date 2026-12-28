@@ -13,9 +13,11 @@ import '../../models/district_model.dart';
 import '../../models/journey_dna.dart';
 import '../../models/journey_models.dart';
 import '../../models/place_model.dart';
+import '../../models/user_profile.dart';
 import '../../models/recommendation_filters.dart';
 import '../../services/district_visits_service.dart';
 import '../../services/insights_service.dart';
+import '../../services/journey_dna_explanation_service.dart';
 import '../../services/journey_dna_service.dart';
 import '../../services/live_recommendation_provider.dart';
 import '../../services/personal_travel_service.dart';
@@ -33,6 +35,7 @@ import '../journal/journal_screen.dart';
 import '../photos/photos_screen.dart';
 import '../regional/regional_progress_screen.dart';
 import '../reviews/my_reviews_screen.dart';
+import '../settings/preferences_screen.dart';
 import '../settings/settings_screen.dart';
 import '../../services/travel_interest_service.dart';
 import '../settings/travel_habits_screen.dart';
@@ -41,6 +44,7 @@ import '../visits/visits_screen.dart';
 import 'dashboard_sections.dart';
 import 'journey_dna_screen.dart';
 import 'paper_dashboard.dart';
+import 'travel_passport.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -48,6 +52,7 @@ class DashboardScreen extends StatefulWidget {
     required this.onSignOut,
     this.authDisplayName,
     this.firebaseAuth,
+    this.firestore,
     this.watchProfileName,
     this.watchVisited,
     this.watchDistricts,
@@ -57,8 +62,10 @@ class DashboardScreen extends StatefulWidget {
     this.watchSavedPreferences,
     this.watchJourneyVisits,
     this.watchJourneyPlaces,
+    this.watchStoredDnaScores,
     this.journeyDnaStore,
     this.journeyDnaPreferences = const JourneyDnaPreferences(),
+    this.journeyDnaExplanationService = const JourneyDnaExplanationService(),
     this.onRefreshAuthorization,
     this.watchVisitedDistrictSetupComplete,
     this.onVisitedDistrictSetup,
@@ -70,6 +77,7 @@ class DashboardScreen extends StatefulWidget {
   final VoidCallback onSignOut;
   final String? authDisplayName;
   final FirebaseAuth? firebaseAuth;
+  final FirebaseFirestore? firestore;
   final Stream<String?> Function()? watchProfileName;
   final Stream<Set<String>> Function()? watchVisited;
   final Stream<List<DistrictModel>> Function()? watchDistricts;
@@ -79,8 +87,10 @@ class DashboardScreen extends StatefulWidget {
   final Stream<SavedTravelPreferences> Function()? watchSavedPreferences;
   final Stream<List<VisitModel>> Function()? watchJourneyVisits;
   final Stream<List<PlaceModel>> Function()? watchJourneyPlaces;
+  final Stream<Map<String, int>?> Function()? watchStoredDnaScores;
   final JourneyDnaStore? journeyDnaStore;
   final JourneyDnaPreferences journeyDnaPreferences;
+  final JourneyDnaExplanationService journeyDnaExplanationService;
   final VoidCallback? onRefreshAuthorization;
   final Stream<bool> Function()? watchVisitedDistrictSetupComplete;
   final VoidCallback? onVisitedDistrictSetup;
@@ -94,6 +104,9 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   final _liveRecommendationProvider = const LiveRecommendationProvider();
+  Map<String, int>? _persistedInsightsScores;
+  Map<String, int>? _latestInsightsScores;
+  bool _persistingInsightsScores = false;
   late final _journeyDna = JourneyDnaService(
     watchVisited: widget.watchVisited == null ? null : _watchJourneyDistrictIds,
     watchVisits: widget.watchJourneyVisits,
@@ -147,11 +160,82 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     TravelProfileSync.instance.session = _sessionAuth;
+    _journeyDna.addListener(_syncPersistedDnaScores);
     _journeyDna.start();
+  }
+
+  void _syncPersistedDnaScores() {
+    final result = _journeyDna.result;
+    if (result == null || result.basis == JourneyDnaBasis.insufficientData) {
+      return;
+    }
+    final scores = Map<String, int>.unmodifiable(result.scores);
+    if (_scoresEqual(_persistedInsightsScores, scores)) {
+      return;
+    }
+    _latestInsightsScores = scores;
+    if (!_persistingInsightsScores) unawaited(_persistLatestDnaScores());
+  }
+
+  bool _scoresEqual(Map<String, int>? left, Map<String, int> right) =>
+      left != null &&
+      left.length == right.length &&
+      right.entries.every((entry) => left[entry.key] == entry.value);
+
+  Future<void> _persistLatestDnaScores() async {
+    if (_persistingInsightsScores) return;
+    _persistingInsightsScores = true;
+    try {
+      while (_latestInsightsScores != null) {
+        final target = _latestInsightsScores!;
+        if (_scoresEqual(_persistedInsightsScores, target)) {
+          _latestInsightsScores = null;
+          return;
+        }
+        try {
+          final auth = _sessionAuth;
+          final owner = auth?.currentUser;
+          if (auth == null || owner == null) {
+            throw StateError('No authenticated owner is available.');
+          }
+          final saved = await TravelProfileSync.instance.refreshNow(auth: auth);
+          if (saved != null && !_scoresEqual(saved.dnaScores, target)) {
+            throw StateError(
+              'Saved insight scores did not match the live Journey DNA scores.',
+            );
+          }
+          _persistedInsightsScores = target;
+          debugPrint(
+            'Journey DNA scores saved to users/${owner.uid}/insights/current: ${target.toString()}',
+          );
+        } catch (error) {
+          final auth = _sessionAuth;
+          final details = error is FirebaseException
+              ? 'Firebase code=${error.code}, message=${error.message}'
+              : error.toString();
+          debugPrint(
+            'Journey DNA score save failed for users/${auth?.currentUser?.uid ?? '<signed-out>'}/insights/current: $details',
+          );
+          if (_scoresEqual(_latestInsightsScores, target)) {
+            _latestInsightsScores = null;
+            return;
+          }
+        }
+        if (_scoresEqual(_latestInsightsScores, target)) {
+          _latestInsightsScores = null;
+        }
+      }
+    } finally {
+      _persistingInsightsScores = false;
+      if (_latestInsightsScores != null) {
+        unawaited(_persistLatestDnaScores());
+      }
+    }
   }
 
   @override
   void dispose() {
+    _journeyDna.removeListener(_syncPersistedDnaScores);
     if (identical(TravelProfileSync.instance.session, _sessionAuth)) {
       TravelProfileSync.instance.session = null;
     }
@@ -290,7 +374,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final districts = widget.watchDistricts?.call();
     _push(
       (_) => Scaffold(
-        backgroundColor: dashboardPaper,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(title: const Text('Explore Places')),
         body: SafeArea(
           child: SingleChildScrollView(
@@ -306,6 +390,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   FirebaseFirestore? get _firestore {
+    final injected = widget.firestore;
+    if (injected != null) return injected;
     final auth = _sessionAuth;
     return auth == null ? null : FirebaseFirestore.instanceFor(app: auth.app);
   }
@@ -365,13 +451,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 2:
         Navigator.of(context).push<void>(
           MaterialPageRoute(
-            builder: (_) => JourneyDnaScreen(service: _journeyDna),
+            builder: (_) => JourneyDnaScreen(
+              service: _journeyDna,
+              explanationService: widget.journeyDnaExplanationService,
+              watchStoredScores:
+                  widget.watchStoredDnaScores ??
+                  () => TravelInsightsService(
+                    auth: _sessionAuth,
+                    firestore: _firestore,
+                  ).watchSaved().map((insights) => insights?.dnaScores),
+            ),
           ),
         );
       case 3:
         _push(
           (_) => JourneyInsightsScreen(
             initialIndex: 1,
+            onAddVisitedDistricts: () =>
+                _push((_) => VisitsScreen(service: _personalTravel())),
             service: TravelInsightsService(
               personal: _personalTravel(),
               auth: _sessionAuth,
@@ -386,15 +483,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 6:
         _push((_) => VisitsScreen(service: _personalTravel()));
       case 7:
-        _push(
-          (_) => DistrictMapScreen(
-            visitsService: FirestoreDistrictVisitsService(
-              auth: _sessionAuth,
-              firestore: _firestore,
+        if (widget.onExploreDistricts != null) {
+          widget.onExploreDistricts!();
+        } else {
+          _push(
+            (_) => DistrictMapScreen(
+              visitsService: FirestoreDistrictVisitsService(
+                auth: _sessionAuth,
+                firestore: _firestore,
+              ),
+              watchDistricts: widget.watchDistricts,
             ),
-            watchDistricts: widget.watchDistricts,
-          ),
-        );
+          );
+        }
       case 8:
         _push((_) => JournalScreen(service: _personalTravel()));
       case 9:
@@ -595,7 +696,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 for (final (index, feature) in _features.indexed)
                   ListTile(
-                    leading: Icon(feature.$3, color: AppColors.maroon),
+                    leading: Icon(
+                      feature.$3,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                     title: Text(feature.$1),
                     subtitle: Text(feature.$2),
                     trailing: const Icon(Icons.chevron_right),
@@ -612,42 +716,107 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  List<Widget> _accountActions(String name, {bool drawer = false}) {
+  void _editProfile() {
+    final open = widget.onOpenProfile;
+    if (open != null) {
+      open();
+    } else {
+      _message('Edit Profile');
+    }
+  }
+
+  void _openPreferences() {
+    final habits = _travelHabits();
+    _push(
+      (context) => PreferencesScreen(
+        service: habits,
+        onEdit: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => TravelHabitsScreen(service: habits),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Subscribe only while Profile is visible. The editor saves to Firestore
+  // first, and updates the Auth photo as a secondary copy.
+  late final _passportPhoto = _watchPassportPhoto();
+
+  Stream<String?>? _watchPassportPhoto() {
+    final user = _sessionAuth?.currentUser;
+    if (user == null || widget.watchProfileName == null) return null;
+    final uid = user.uid;
+    return _firestore!.doc('users/$uid').snapshots().map((doc) {
+      if (_sessionAuth?.currentUser?.uid != uid) return null;
+      final data = doc.data();
+      return data == null
+          ? null
+          : UserProfile.fromFirestore(uid, data).photoUrl;
+    });
+  }
+
+  Widget _passport(String name, AsyncSnapshot<Set<String>> visits) {
+    if (_tab != 4) return const SizedBox.shrink();
+    final count = visits.data
+        ?.where((id) => NepalDistrictDirectory.byId(id) != null)
+        .length;
+    return StreamBuilder<String?>(
+      stream: _passportPhoto,
+      builder: (context, photo) => ListenableBuilder(
+        listenable: _journeyDna,
+        builder: (context, _) => TravelPassport(
+          name: name,
+          photoUrl:
+              photo.data ??
+              (widget.watchProfileName == null
+                  ? null
+                  : _sessionAuth?.currentUser?.photoURL),
+          travelerType:
+              _journeyDna.travelerType ??
+              (_journeyDna.hasError
+                  ? 'Journey DNA unavailable'
+                  : _journeyDna.result == null
+                  ? 'Calculating Journey DNA...'
+                  : 'Add visits or preferences to reveal your traveler type.'),
+          preferencesOnly:
+              _journeyDna.result?.basis == JourneyDnaBasis.preferencesOnly,
+          progress: count != null
+              ? '$count / ${NepalDistrictDirectory.districts.length} districts visited'
+              : visits.connectionState == ConnectionState.waiting
+              ? 'Loading districts...'
+              : 'Travel history unavailable',
+          onEdit: _editProfile,
+          onHistory: () => setState(() => _tab = 2),
+          onFavourites: () => _openFeature(5),
+          onTravelerType: () => _openFeature(2),
+          onSetup: widget.onVisitedDistrictSetup,
+          onPreferences: _openPreferences,
+          onSettings: () => _push((_) => _settings()),
+          onPrivacy: () => showPrivacyPolicy(context),
+          onRefresh: widget.onRefreshAuthorization,
+          onSignOut: widget.onSignOut,
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _drawerActions() {
     void action(VoidCallback callback) {
-      if (drawer) Navigator.of(context).pop();
+      Navigator.of(context).pop();
       callback();
     }
 
     return [
-      if (drawer)
-        ListTile(
-          leading: const Icon(Icons.account_circle_outlined),
-          title: const Text('My Profile'),
-          onTap: () => action(() => setState(() => _tab = 4)),
-        )
-      else
-        Container(
-          margin: const EdgeInsets.symmetric(vertical: AppSpace.gap),
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: AppShape.card,
-            boxShadow: AppShadows.standard,
-          ),
-          child: ListTile(
-            leading: const CircleAvatar(
-              backgroundColor: AppColors.rose,
-              foregroundColor: AppColors.maroon,
-              child: Icon(Icons.person_outline_rounded),
-            ),
-            title: Text(name, style: Theme.of(context).textTheme.titleMedium),
-            subtitle: const Text('My Profile'),
-          ),
-        ),
+      ListTile(
+        leading: const Icon(Icons.account_circle_outlined),
+        title: const Text('My Profile'),
+        onTap: () => action(() => setState(() => _tab = 4)),
+      ),
       ListTile(
         leading: const Icon(Icons.edit_outlined),
         title: const Text('Edit Profile'),
-        onTap: () =>
-            action(widget.onOpenProfile ?? () => _message('Edit Profile')),
+        onTap: () => action(_editProfile),
       ),
       ListTile(
         leading: const Icon(Icons.bar_chart),
@@ -682,7 +851,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           onTap: () => action(refresh),
         ),
       ListTile(
-        leading: const Icon(Icons.logout, color: AppColors.maroon),
+        leading: Icon(
+          Icons.logout,
+          color: Theme.of(context).colorScheme.primary,
+        ),
         title: const Text('Sign out'),
         onTap: () => action(widget.onSignOut),
       ),
@@ -710,9 +882,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         for (final district in NepalDistrictDirectory.districts)
           if (ids.contains(district.id))
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.check_circle_outline,
-                color: AppColors.maroon,
+                color: Theme.of(context).colorScheme.primary,
               ),
               title: Text(district.name),
               subtitle: Text(district.province),
@@ -743,7 +915,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   ) {
     return ListView(
       key: const PageStorageKey('dashboard-home'),
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 24),
       children: [
         PaperDashboardHeader(
           name: name,
@@ -774,7 +946,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: const Text('Retry'),
                   ),
                 ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 22),
               ListenableBuilder(
                 listenable: _journeyDna,
                 builder: (context, child) => PaperTravelStyleCard(
@@ -785,7 +957,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   key: const Key('dashboard-travel-style'),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 22),
               PaperExploreSection(
                 onBegin: _beginYatra,
                 onRecommendations: () => _openFeature(1),
@@ -820,9 +992,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               if (!didPop && _tab > 1) setState(() => _tab = 0);
             },
             child: Scaffold(
-              backgroundColor: dashboardPaper,
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
               drawer: Drawer(
-                backgroundColor: dashboardPaper,
+                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                 child: SafeArea(
                   child: ListView(
                     children: [
@@ -837,7 +1009,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           _explorePlaces();
                         },
                       ),
-                      ..._accountActions(name, drawer: true),
+                      ..._drawerActions(),
                     ],
                   ),
                 ),
@@ -859,59 +1031,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       watchRanked: _recommendationWatch,
                       onOpenDistrict: widget.onOpenDistrict,
                       onBack: () => setState(() => _tab = 0),
+                      habitsService: _travelHabits(),
                       saveTrip: _sessionAuth == null
                           ? null
                           : (trip) => _personalTravel()!.addTrip(trip),
                     ),
-                    ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        const DashboardSectionHeading(
-                          title: 'Profile & Account',
-                        ),
-                        ..._accountActions(name),
-                        ListenableBuilder(
-                          listenable: _journeyDna,
-                          builder: (context, child) {
-                            final type = _journeyDna.travelerType;
-                            final hasResult = _journeyDna.result != null;
-                            final preferencesOnly =
-                                _journeyDna.result?.basis ==
-                                JourneyDnaBasis.preferencesOnly;
-                            final subtitle =
-                                type ??
-                                (_journeyDna.hasError
-                                    ? 'Journey DNA could not load.'
-                                    : hasResult
-                                    ? 'Add visits or preferences to reveal your '
-                                          'traveler type.'
-                                    : 'Calculating your Journey DNA…');
-                            return ListTile(
-                              leading: const Icon(
-                                Icons.biotech_outlined,
-                                color: AppColors.maroon,
-                              ),
-                              title: const Text('Traveler type'),
-                              subtitle: Text(subtitle),
-                              trailing: preferencesOnly
-                                  ? const Text(
-                                      'Preferences only',
-                                      style: TextStyle(
-                                        color: AppColors.maroon,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    )
-                                  : null,
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                    const Center(
+                    _passport(name, visits),
+                    Center(
                       child: ListTile(
                         leading: Icon(
                           Icons.bookmark_outline,
-                          color: AppColors.maroon,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                         title: Text('Saved Places'),
                         subtitle: Text('Saved places are not available yet.'),

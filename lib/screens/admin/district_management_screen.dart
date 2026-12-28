@@ -54,7 +54,6 @@ class DistrictManagementScreen extends StatefulWidget {
 
 class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
   static const Color maroon = AppColors.maroon;
-  static const Color cream = AppColors.cream;
   static const String allProvincesLabel = 'All Provinces';
 
   late Stream<List<DistrictModel>> _districtsStream;
@@ -244,7 +243,10 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                   : 'No districts yet. District information will appear here '
                         'once it has been added.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.mutedText, fontSize: 16),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 16,
+              ),
             ),
           ),
         ),
@@ -260,7 +262,7 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
 
           return Card(
             shape: adminCardShape,
-            color: AppColors.surface,
+            color: Theme.of(context).colorScheme.surface,
             margin: const EdgeInsets.only(bottom: 12),
             child: ListTile(
               leading: const ShowcaseThumbnail(width: 52, height: 48),
@@ -268,7 +270,7 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                 district.name.trim().isEmpty
                     ? 'District name unavailable'
                     : district.name.trim(),
-                style: adminHeading(17),
+                style: adminHeading(context, 17),
               ),
               subtitle: Text(
                 district.province.trim().isEmpty
@@ -282,7 +284,10 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                     tooltip: widget.mutationService == null
                         ? 'Preview district changes (not saved)'
                         : 'Edit district',
-                    icon: const Icon(Icons.edit, color: maroon),
+                    icon: Icon(
+                      Icons.edit,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                     onPressed: _controller?.isLoading == true
                         ? null
                         : () => _openDistrictForm(district: district),
@@ -291,7 +296,10 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                     tooltip: widget.mutationService == null
                         ? 'Preview delete (not saved)'
                         : 'Delete district',
-                    icon: const Icon(Icons.delete_outline, color: maroon),
+                    icon: Icon(
+                      Icons.delete_outline,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                     onPressed: _controller?.isLoading == true
                         ? null
                         : () => _confirmDelete(district),
@@ -318,20 +326,28 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.cloud_off, color: maroon, size: 40),
+                    Icon(
+                      Icons.cloud_off,
+                      color: Theme.of(context).colorScheme.primary,
+                      size: 40,
+                    ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'We couldn’t load districts right now. Please check your '
                       'connection and try again.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.ink),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: _retryLoadingDistricts,
                       icon: const Icon(Icons.refresh),
                       label: const Text('Retry'),
-                      style: OutlinedButton.styleFrom(foregroundColor: maroon),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.primary,
+                      ),
                     ),
                   ],
                 ),
@@ -341,9 +357,13 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
         }
 
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const SliverFillRemaining(
+          return SliverFillRemaining(
             hasScrollBody: false,
-            child: Center(child: CircularProgressIndicator(color: maroon)),
+            child: Center(
+              child: CircularProgressIndicator(
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
           );
         }
 
@@ -362,8 +382,8 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
   @override
   Widget build(BuildContext context) {
     if (!widget.isAdministrator) {
-      return const Scaffold(
-        backgroundColor: cream,
+      return Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: Center(
           child: Text(
             'Administrator authorization is required to manage districts.',
@@ -375,8 +395,9 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
 
     return ShowcaseTheme(
       child: Scaffold(
-        backgroundColor: cream,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: adminAppBar(
+          context,
           'Manage Districts',
           actions: [
             if (widget.onOpenDashboard != null)
@@ -430,7 +451,10 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                                 ? 'Read-only: Add, Edit, and Delete are previews; '
                                       'changes are not saved to Firestore.'
                                 : 'District changes are saved to Firestore.',
-                            style: const TextStyle(color: maroon, fontSize: 12),
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontSize: 12,
+                            ),
                           ),
                         ],
                       ),
@@ -445,7 +469,10 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                         decoration: InputDecoration(
                           labelText: 'Search districts',
                           hintText: 'Enter a district name',
-                          prefixIcon: const Icon(Icons.search, color: maroon),
+                          prefixIcon: Icon(
+                            Icons.search,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                           suffixIcon: _searchController.text.isEmpty
                               ? null
                               : IconButton(
@@ -457,7 +484,7 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                                   icon: const Icon(Icons.clear),
                                 ),
                           filled: true,
-                          fillColor: AppColors.surface,
+                          fillColor: Theme.of(context).colorScheme.surface,
                         ),
                       ),
                     ),
@@ -467,11 +494,14 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                         isExpanded: true,
                         key: const Key('district-province-filter'),
                         initialValue: _selectedProvince,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'Filter by province',
-                          prefixIcon: Icon(Icons.map, color: maroon),
+                          prefixIcon: Icon(
+                            Icons.map,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                           filled: true,
-                          fillColor: AppColors.surface,
+                          fillColor: Theme.of(context).colorScheme.surface,
                         ),
                         items:
                             [
@@ -492,7 +522,9 @@ class _DistrictManagementScreenState extends State<DistrictManagementScreen> {
                       ),
                     ),
                     if (_controller?.isLoading == true)
-                      const LinearProgressIndicator(color: maroon),
+                      LinearProgressIndicator(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                   ],
                 ),
               ),
