@@ -13,6 +13,7 @@ import '../../models/district_visit_model.dart';
 import '../../services/district_visits_service.dart';
 import '../../services/district_rewards_service.dart';
 import '../../widgets/less_explored_label.dart';
+import 'district_challenges_screen.dart';
 import '../auth/auth_widgets.dart';
 import '../common/app_ui.dart';
 
@@ -258,6 +259,18 @@ class _DistrictMapScreenState extends State<DistrictMapScreen> {
         foregroundColor: Theme.of(context).colorScheme.onPrimary,
         title: const Text('District map'),
         actions: [
+          if (DistrictRewardFeatures.challengeProgress)
+            IconButton(
+              tooltip: 'District challenges',
+              icon: const Icon(Icons.flag_outlined),
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => DistrictChallengesScreen(
+                    visitsService: _visitsService,
+                  ),
+                ),
+              ),
+            ),
           Builder(
             builder: (context) => IconButton(
               tooltip: 'Search districts',
