@@ -45,6 +45,109 @@ void main() {
       ); // Document ID is the district ID.
     });
 
+    test(
+      'round trips structured festival and local food data without duplicates',
+      () {
+        final source = DistrictModel.fromMap('kaski', {
+          'name': 'Kaski',
+          'province': 'Gandaki',
+          'description': 'District',
+          'experienceTypes': ['Culture'],
+          'culturalFestivals': [
+            {
+              'name': 'Festival A',
+              'usualMonth': 'October',
+              'description': 'Annual',
+            },
+            {'name': 'Festival A', 'usualMonth': 'October'},
+            {'name': '', 'usualMonth': 'May'},
+          ],
+          'localFoods': [
+            {'name': 'Dish A', 'description': 'Local dish'},
+            {'name': 'Dish A'},
+            {'name': null},
+          ],
+        });
+        expect(source.festivals, hasLength(1));
+        expect(source.festivals.single.usualMonth, 'October');
+        expect(source.localFoods, hasLength(1));
+        final serialized = source.toFirestore();
+        expect(serialized['culturalFestivals'], hasLength(1));
+        expect(serialized['localFoods'], hasLength(1));
+        expect(serialized['culturalFestivals'], [
+          {
+            'name': 'Festival A',
+            'usualMonth': 'October',
+            'description': 'Annual',
+          },
+        ]);
+        expect(serialized['localFoods'], [
+          {'name': 'Dish A', 'description': 'Local dish'},
+        ]);
+      },
+    );
+
+    test('keeps legacy district fields compatible with cultural fields', () {
+      final model = DistrictModel.fromMap('kaski', {
+        'name': 'Kaski',
+        'province': 'Gandaki',
+        'description': 'District',
+        'experienceTypes': ['Culture'],
+        'bestSeason': 'Autumn',
+        'estimatedCost': 'NPR 5,000–10,000',
+        'transportNotes': 'Local buses',
+        'safetyTips': 'Check the weather',
+        'festivals': 'Legacy festival notes',
+        'localFood': 'Legacy food notes',
+        'culturalFestivals': [
+          {'name': 'Festival A', 'usualMonth': 'October'},
+        ],
+        'localFoods': [
+          {'name': 'Dish A'},
+        ],
+      });
+
+      final serialized = model.toFirestore();
+
+      expect(serialized['bestSeason'], 'Autumn');
+      expect(serialized['estimatedCost'], 'NPR 5,000–10,000');
+      expect(serialized['transportNotes'], 'Local buses');
+      expect(serialized['safetyTips'], 'Check the weather');
+      expect(serialized['festivals'], 'Legacy festival notes');
+      expect(serialized['localFood'], 'Legacy food notes');
+      expect(serialized['culturalFestivals'], [
+        {'name': 'Festival A', 'usualMonth': 'October'},
+      ]);
+      expect(serialized['localFoods'], [
+        {'name': 'Dish A'},
+      ]);
+    });
+
+    test('omits unset legacy fields from merge update payloads', () {
+      final serialized = DistrictModel.fromMap('kaski', {
+        'name': 'Kaski',
+        'province': 'Gandaki',
+        'description': 'District',
+        'experienceTypes': ['Culture'],
+      }).toFirestore();
+
+      expect(serialized, isNot(contains('bestSeason')));
+      expect(serialized, isNot(contains('festivals')));
+      expect(serialized, isNot(contains('localFood')));
+    });
+
+    test('missing and empty cultural lists remain empty', () {
+      final missing = DistrictModel.fromMap('kaski', null);
+      final empty = DistrictModel.fromMap('kaski', {
+        'culturalFestivals': [],
+        'localFoods': [],
+      });
+      expect(missing.festivals, isEmpty);
+      expect(missing.localFoods, isEmpty);
+      expect(empty.festivals, isEmpty);
+      expect(empty.localFoods, isEmpty);
+    });
+
     test('reads malformed legacy fields safely without inventing values', () {
       final model = DistrictModel.fromMap('legacy', {
         'name': null,
