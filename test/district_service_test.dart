@@ -45,47 +45,35 @@ void main() {
       ); // Document ID is the district ID.
     });
 
-    test(
-      'round trips structured festival and local food data without duplicates',
-      () {
-        final source = DistrictModel.fromMap('kaski', {
-          'name': 'Kaski',
-          'province': 'Gandaki',
-          'description': 'District',
-          'experienceTypes': ['Culture'],
-          'culturalFestivals': [
-            {
-              'name': 'Festival A',
-              'usualMonth': 'October',
-              'description': 'Annual',
-            },
-            {'name': 'Festival A', 'usualMonth': 'October'},
-            {'name': '', 'usualMonth': 'May'},
-          ],
-          'localFoods': [
-            {'name': 'Dish A', 'description': 'Local dish'},
-            {'name': 'Dish A'},
-            {'name': null},
-          ],
-        });
-        expect(source.festivals, hasLength(1));
-        expect(source.festivals.single.usualMonth, 'October');
-        expect(source.localFoods, hasLength(1));
-        final serialized = source.toFirestore();
-        expect(serialized['culturalFestivals'], hasLength(1));
-        expect(serialized['localFoods'], hasLength(1));
-        expect(serialized['culturalFestivals'], [
+    test('keeps culture entries out of district documents and retains legacy reads', () {
+      final source = DistrictModel.fromMap('kaski', {
+        'name': 'Kaski',
+        'province': 'Gandaki',
+        'description': 'District',
+        'experienceTypes': ['Culture'],
+        'culturalFestivals': [
           {
             'name': 'Festival A',
             'usualMonth': 'October',
             'description': 'Annual',
           },
-        ]);
-        expect(serialized['localFoods'], [
+          {'name': 'Festival A', 'usualMonth': 'October'},
+          {'name': '', 'usualMonth': 'May'},
+        ],
+        'localFoods': [
           {'name': 'Dish A', 'description': 'Local dish'},
-        ]);
-      },
-    );
+          {'name': 'Dish A'},
+          {'name': null},
+        ],
+      });
+      expect(source.festivals, hasLength(1));
+      expect(source.festivals.single.usualMonth, 'October');
+      expect(source.localFoods, hasLength(1));
+      final serialized = source.toFirestore();
+      expect(serialized, isNot(contains('culturalFestivals')));
+      expect(serialized, isNot(contains('localFoods')));
+      expect(serialized['cultureStorageVersion'], 2);
+    });
 
     test('keeps legacy district fields compatible with cultural fields', () {
       final model = DistrictModel.fromMap('kaski', {
@@ -115,12 +103,8 @@ void main() {
       expect(serialized['safetyTips'], 'Check the weather');
       expect(serialized['festivals'], 'Legacy festival notes');
       expect(serialized['localFood'], 'Legacy food notes');
-      expect(serialized['culturalFestivals'], [
-        {'name': 'Festival A', 'usualMonth': 'October'},
-      ]);
-      expect(serialized['localFoods'], [
-        {'name': 'Dish A'},
-      ]);
+      expect(serialized, isNot(contains('culturalFestivals')));
+      expect(serialized, isNot(contains('localFoods')));
     });
 
     test('omits unset legacy fields from merge update payloads', () {
@@ -146,6 +130,20 @@ void main() {
       expect(missing.localFoods, isEmpty);
       expect(empty.festivals, isEmpty);
       expect(empty.localFoods, isEmpty);
+    });
+
+    test('versioned subcollections replace legacy embedded culture reads', () {
+      final snapshot = DistrictModel.fromMap('kaski', {
+        'cultureStorageVersion': 2,
+        'culturalFestivals': [
+          {'name': 'Old festival', 'usualMonth': 'May'},
+        ],
+        'localFoods': [
+          {'name': 'Old dish'},
+        ],
+      });
+      expect(snapshot.festivals, hasLength(1));
+      expect(snapshot.localFoods, hasLength(1));
     });
 
     test('reads malformed legacy fields safely without inventing values', () {
@@ -261,6 +259,165 @@ void main() {
         throwsA(isA<DistrictValidationException>()),
       );
       expect(repository.createCalls, 0);
+    });
+
+    test('accepts 30 culture entries and rejects more than 30', () async {
+      final validRepository = _FakeDistrictRepository();
+      final validService = DistrictService(repository: validRepository);
+      await validService.addDistrict(
+        _district(
+          id: 'kaski',
+          name: 'Kaski',
+          province: 'Gandaki',
+          description: 'District',
+          experienceTypes: const ['Culture'],
+          festivals: [
+            for (var index = 0; index < 30; index++)
+              DistrictFestival(name: 'Festival $index', usualMonth: 'May'),
+          ],
+          localFoods: [
+            for (var index = 0; index < 30; index++)
+              DistrictLocalFood(name: 'Dish $index'),
+          ],
+        ),
+      );
+      expect(validRepository.documents['kaski']!.festivals, hasLength(30));
+      expect(validRepository.documents['kaski']!.localFoods, hasLength(30));
+
+      final invalidRepository = _FakeDistrictRepository();
+      final invalidService = DistrictService(repository: invalidRepository);
+      final tooManyFestivals = [
+        for (var index = 0; index < 31; index++)
+          DistrictFestival(name: 'Festival $index', usualMonth: 'May'),
+      ];
+      final tooManyFoods = [
+        for (var index = 0; index < 31; index++)
+          DistrictLocalFood(name: 'Dish $index'),
+      ];
+      for (final culture in [
+        _district(
+          id: 'kaski',
+          name: 'Kaski',
+          province: 'Gandaki',
+          description: 'District',
+          experienceTypes: const ['Culture'],
+          festivals: tooManyFestivals,
+        ),
+        _district(
+          id: 'kaski',
+          name: 'Kaski',
+          province: 'Gandaki',
+          description: 'District',
+          experienceTypes: const ['Culture'],
+          localFoods: tooManyFoods,
+        ),
+      ]) {
+        await expectLater(
+          invalidService.addDistrict(culture),
+          throwsA(isA<DistrictValidationException>()),
+        );
+      }
+      expect(invalidRepository.createCalls, 0);
+    });
+
+    test('rejects invalid festival and local food fields', () async {
+      final service = DistrictService(repository: _FakeDistrictRepository());
+      final invalidRecords = [
+        _district(
+          id: 'kaski',
+          name: 'Kaski',
+          province: 'Gandaki',
+          description: 'District',
+          experienceTypes: const ['Culture'],
+          festivals: const [DistrictFestival(name: ' ', usualMonth: 'May')],
+        ),
+        _district(
+          id: 'kaski',
+          name: 'Kaski',
+          province: 'Gandaki',
+          description: 'District',
+          experienceTypes: const ['Culture'],
+          festivals: [
+            DistrictFestival(
+              name: List.filled(121, 'F').join(),
+              usualMonth: 'May',
+            ),
+          ],
+        ),
+        _district(
+          id: 'kaski',
+          name: 'Kaski',
+          province: 'Gandaki',
+          description: 'District',
+          experienceTypes: const ['Culture'],
+          festivals: const [
+            DistrictFestival(name: 'Festival', usualMonth: ' '),
+          ],
+        ),
+        _district(
+          id: 'kaski',
+          name: 'Kaski',
+          province: 'Gandaki',
+          description: 'District',
+          experienceTypes: const ['Culture'],
+          festivals: [
+            DistrictFestival(
+              name: 'Festival',
+              usualMonth: List.filled(81, 'M').join(),
+            ),
+          ],
+        ),
+        _district(
+          id: 'kaski',
+          name: 'Kaski',
+          province: 'Gandaki',
+          description: 'District',
+          experienceTypes: const ['Culture'],
+          festivals: [
+            DistrictFestival(
+              name: 'Festival',
+              usualMonth: 'May',
+              description: List.filled(501, 'x').join(),
+            ),
+          ],
+        ),
+        _district(
+          id: 'kaski',
+          name: 'Kaski',
+          province: 'Gandaki',
+          description: 'District',
+          experienceTypes: const ['Culture'],
+          localFoods: const [DistrictLocalFood(name: ' ')],
+        ),
+        _district(
+          id: 'kaski',
+          name: 'Kaski',
+          province: 'Gandaki',
+          description: 'District',
+          experienceTypes: const ['Culture'],
+          localFoods: [DistrictLocalFood(name: List.filled(121, 'D').join())],
+        ),
+        _district(
+          id: 'kaski',
+          name: 'Kaski',
+          province: 'Gandaki',
+          description: 'District',
+          experienceTypes: const ['Culture'],
+          localFoods: [
+            DistrictLocalFood(
+              name: 'Dish',
+              description: List.filled(501, 'x').join(),
+            ),
+          ],
+        ),
+      ];
+
+      for (final record in invalidRecords) {
+        await expectLater(
+          service.addDistrict(record),
+          throwsA(isA<DistrictValidationException>()),
+        );
+      }
     });
 
     test(
@@ -553,6 +710,8 @@ DistrictModel _district({
   required String description,
   required List<String> experienceTypes,
   DateTime? updatedAt,
+  List<DistrictFestival> festivals = const [],
+  List<DistrictLocalFood> localFoods = const [],
 }) {
   return DistrictModel(
     id: id,
@@ -561,6 +720,8 @@ DistrictModel _district({
     description: description,
     experienceTypes: experienceTypes,
     updatedAt: updatedAt,
+    festivals: festivals,
+    localFoods: localFoods,
   );
 }
 

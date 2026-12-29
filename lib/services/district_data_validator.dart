@@ -97,6 +97,63 @@ class DistrictDataValidator {
       travelDetails[entry.key] = value;
     }
 
+    final festivalKeys = <String>{};
+    final festivals = <DistrictFestival>[];
+    if (district.festivals.length > 30) {
+      throw const DistrictValidationException(
+        'A district can have at most 30 festivals.',
+      );
+    }
+    for (final festival in district.festivals) {
+      final name = festival.name.trim();
+      final month = festival.usualMonth.trim();
+      final description = festival.description?.trim();
+      if (name.isEmpty ||
+          month.isEmpty ||
+          name.length > 120 ||
+          month.length > 80 ||
+          (description?.length ?? 0) > 500) {
+        throw const DistrictValidationException(
+          'Festival name, usual month, or description is invalid.',
+        );
+      }
+      if (!festivalKeys.add('${name.toLowerCase()}|${month.toLowerCase()}')) {
+        continue;
+      }
+      festivals.add(
+        DistrictFestival(
+          name: name,
+          usualMonth: month,
+          description: description?.isEmpty == true ? null : description,
+        ),
+      );
+    }
+    final foodKeys = <String>{};
+    final localFoods = <DistrictLocalFood>[];
+    if (district.localFoods.length > 30) {
+      throw const DistrictValidationException(
+        'A district can have at most 30 local dishes.',
+      );
+    }
+    for (final food in district.localFoods) {
+      final name = food.name.trim();
+      final description = food.description?.trim();
+      if (name.isEmpty ||
+          name.length > 120 ||
+          (description?.length ?? 0) > 500) {
+        throw const DistrictValidationException(
+          'Food name or description is invalid.',
+        );
+      }
+      if (!foodKeys.add(name.toLowerCase())) continue;
+      localFoods.add(
+        DistrictLocalFood(
+          name: name,
+          description: description?.isEmpty == true ? null : description,
+        ),
+      );
+    }
+
     return DistrictModel(
       id: district.id,
       name: canonical.name,
@@ -105,6 +162,8 @@ class DistrictDataValidator {
       experienceTypes: experienceTypes,
       updatedAt: district.updatedAt,
       travelDetails: travelDetails,
+      festivals: festivals,
+      localFoods: localFoods,
       lessExplored: district.lessExplored,
       research: district.research,
       replaceTravelDetails: district.replaceTravelDetails,

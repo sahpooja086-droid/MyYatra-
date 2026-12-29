@@ -51,6 +51,15 @@ class DistrictLegacyRecordException extends DistrictServiceException {
       );
 }
 
+class DistrictLegacyCultureDataException extends DistrictServiceException {
+  const DistrictLegacyCultureDataException()
+    : super(
+        'This district still stores cultural information in its existing '
+        'document. Review and migrate that data before editing its culture '
+        'entries. No changes were made.',
+      );
+}
+
 class FirestoreDistrictRepository implements DistrictRepository {
   FirestoreDistrictRepository({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -60,12 +69,35 @@ class FirestoreDistrictRepository implements DistrictRepository {
   CollectionReference<Map<String, dynamic>> get _districts =>
       _firestore.collection('districts');
 
+  CollectionReference<Map<String, dynamic>> _festivals(String districtId) =>
+      _districts.doc(districtId).collection('culturalFestivals');
+
+  CollectionReference<Map<String, dynamic>> _localFoods(String districtId) =>
+      _districts.doc(districtId).collection('localFoods');
+
+  static String _cultureEntryId(int index) =>
+      (index + 1).toString().padLeft(2, '0');
+
+  Future<DistrictModel> _withCulture(
+    DocumentSnapshot<Map<String, dynamic>> document,
+  ) async {
+    final festivalSnapshot = await _festivals(document.id).get();
+    final foodSnapshot = await _localFoods(document.id).get();
+    return DistrictModel.fromFirestoreWithCulture(
+      document,
+      festivals: festivalSnapshot.docs
+          .map((entry) => DistrictFestival.fromMap(entry.data()))
+          .toList(growable: false),
+      localFoods: foodSnapshot.docs
+          .map((entry) => DistrictLocalFood.fromMap(entry.data()))
+          .toList(growable: false),
+    );
+  }
+
   @override
   Stream<List<DistrictModel>> watchAll() {
-    return _districts.snapshots().map(
-      (snapshot) => snapshot.docs
-          .map(DistrictModel.fromFirestore)
-          .toList(growable: false),
+    return _districts.snapshots().asyncMap(
+      (snapshot) => Future.wait(snapshot.docs.map(_withCulture)),
     );
   }
 
@@ -73,16 +105,13 @@ class FirestoreDistrictRepository implements DistrictRepository {
   Stream<DistrictModel?> watchById(String id) => _districts
       .doc(id)
       .snapshots()
-      .map(
-        (document) =>
-            document.exists ? DistrictModel.fromFirestore(document) : null,
-      );
+      .asyncMap((document) => document.exists ? _withCulture(document) : null);
 
   @override
   Future<DistrictModel?> getById(String id) async {
     final document = await _districts.doc(id).get();
     if (!document.exists) return null;
-    return DistrictModel.fromFirestore(document);
+    return _withCulture(document);
   }
 
   @override
@@ -111,7 +140,19 @@ class FirestoreDistrictRepository implements DistrictRepository {
         final canonical = NepalDistrictDirectory.byId(district.id);
         throw DistrictDuplicateException(canonical?.name ?? district.name);
       }
-      transaction.set(reference, district.toFirestore());
+      transaction.set(reference, district.toFirestore(forCreate: true));
+      for (var index = 0; index < district.festivals.length; index++) {
+        transaction.set(
+          _festivals(district.id).doc(_cultureEntryId(index)),
+          district.festivals[index].toMap(),
+        );
+      }
+      for (var index = 0; index < district.localFoods.length; index++) {
+        transaction.set(
+          _localFoods(district.id).doc(_cultureEntryId(index)),
+          district.localFoods[index].toMap(),
+        );
+      }
     });
   }
 
@@ -121,8 +162,28 @@ class FirestoreDistrictRepository implements DistrictRepository {
     await _firestore.runTransaction<void>((transaction) async {
       final existing = await transaction.get(reference);
       if (!existing.exists) throw DistrictNotFoundException(district.id);
+      final existingData = existing.data()!;
+      final replaceFestivals =
+          district.replaceTravelDetails || district.festivals.isNotEmpty;
+      final replaceFoods =
+          district.replaceTravelDetails || district.localFoods.isNotEmpty;
+      final hasLegacyCulture =
+          (existingData['culturalFestivals'] is List &&
+              (existingData['culturalFestivals'] as List).isNotEmpty) ||
+          (existingData['localFoods'] is List &&
+              (existingData['localFoods'] as List).isNotEmpty);
+      if (existingData['cultureStorageVersion'] != 2 &&
+          hasLegacyCulture &&
+          (replaceFestivals || replaceFoods)) {
+        throw const DistrictLegacyCultureDataException();
+      }
+
+      final districtData = district.toFirestore();
+      if (!replaceFestivals && !replaceFoods) {
+        districtData.remove('cultureStorageVersion');
+      }
       transaction.update(reference, {
-        ...district.toFirestore(),
+        ...districtData,
         if (district.replaceTravelDetails && district.lessExplored == null)
           'lessExplored': FieldValue.delete(),
         if (district.replaceTravelDetails)
@@ -130,6 +191,27 @@ class FirestoreDistrictRepository implements DistrictRepository {
             if (!district.travelDetails.containsKey(key))
               key: FieldValue.delete(),
       });
+      if (replaceFestivals) {
+        for (var index = 0; index < 30; index++) {
+          final reference = _festivals(district.id).doc(_cultureEntryId(index));
+          if (index < district.festivals.length) {
+            transaction.set(reference, district.festivals[index].toMap());
+          } else {
+            transaction.delete(reference);
+          }
+        }
+      }
+      if (replaceFoods) {
+        for (var index = 0; index < 30; index++) {
+          final reference = _localFoods(district.id)
+              .doc(_cultureEntryId(index));
+          if (index < district.localFoods.length) {
+            transaction.set(reference, district.localFoods[index].toMap());
+          } else {
+            transaction.delete(reference);
+          }
+        }
+      }
     });
   }
 
@@ -157,6 +239,10 @@ class FirestoreDistrictRepository implements DistrictRepository {
           'This district cannot be deleted because one or more places '
           'reference it.',
         );
+      }
+      for (var slot = 0; slot < 30; slot++) {
+        transaction.delete(_festivals(id).doc(_cultureEntryId(slot)));
+        transaction.delete(_localFoods(id).doc(_cultureEntryId(slot)));
       }
       transaction.delete(reference);
     });

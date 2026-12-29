@@ -560,6 +560,105 @@ test('district travel fields are validated and only boolean admin can write', as
   await assertSucceeds(setDoc(ref, record));
 });
 
+test('cultural documents validate fields and reject invalid values', async () => {
+  const admin = testEnvironment.authenticatedContext('culture-admin', {
+    admin: true,
+  }).firestore();
+  const ref = doc(admin, 'districts', 'kaski');
+  const base = districtData('Kaski', 'Gandaki');
+  const validFestival = {
+    name: 'Festival',
+    usualMonth: 'May',
+    description: 'A local celebration',
+  };
+  const validFood = { name: 'Dish', description: 'A local dish' };
+
+  await assertSucceeds(setDoc(ref, base));
+  const festivals = collection(admin, 'districts', 'kaski', 'culturalFestivals');
+  const foods = collection(admin, 'districts', 'kaski', 'localFoods');
+  await assertSucceeds(setDoc(doc(festivals, '01'), validFestival));
+  await assertSucceeds(setDoc(doc(foods, '01'), validFood));
+
+  for (const [id, value] of [
+    ['02', { ...validFestival, name: '' }],
+    ['03', { ...validFestival, name: '   ' }],
+    ['04', { ...validFestival, name: 42 }],
+    ['05', { ...validFestival, name: 'x'.repeat(121) }],
+    ['06', { ...validFestival, usualMonth: '' }],
+    ['07', { ...validFestival, usualMonth: '   ' }],
+    ['08', { ...validFestival, usualMonth: 5 }],
+    ['09', { ...validFestival, usualMonth: 'x'.repeat(81) }],
+    ['10', { ...validFestival, description: 5 }],
+    ['11', { ...validFestival, description: 'x'.repeat(501) }],
+    ['12', { ...validFestival, extra: true }],
+  ]) {
+    await assertFails(setDoc(doc(festivals, id), value));
+  }
+  for (const [id, value] of [
+    ['02', { name: '' }],
+    ['03', { name: '   ' }],
+    ['04', { name: 42 }],
+    ['05', { name: 'x'.repeat(121) }],
+    ['06', { name: 'Dish', description: 5 }],
+    ['07', { name: 'Dish', description: 'x'.repeat(501) }],
+    ['08', { name: 'Dish', extra: true }],
+  ]) {
+    await assertFails(setDoc(doc(foods, id), value));
+  }
+});
+
+test('festival subcollection accepts 30 documents and rejects a 31st slot', async () => {
+  const admin = testEnvironment.authenticatedContext('festival-admin', {
+    admin: true,
+  }).firestore();
+  const ref = doc(admin, 'districts', 'kaski');
+  await assertSucceeds(setDoc(ref, districtData('Kaski', 'Gandaki')));
+  const festivals = collection(admin, 'districts', 'kaski', 'culturalFestivals');
+  for (let index = 1; index <= 30; index++) {
+    await assertSucceeds(setDoc(doc(festivals, String(index).padStart(2, '0')), {
+      name: `Festival ${index}`,
+      usualMonth: 'May',
+    }));
+  }
+  assert.equal((await getDocs(festivals)).size, 30);
+  await assertFails(setDoc(doc(festivals, '31'), {
+    name: 'Festival 31',
+    usualMonth: 'May',
+  }));
+});
+
+test('food subcollection accepts 30 documents and rejects a 31st slot', async () => {
+  const admin = testEnvironment.authenticatedContext('food-admin', {
+    admin: true,
+  }).firestore();
+  const ref = doc(admin, 'districts', 'kaski');
+  await assertSucceeds(setDoc(ref, districtData('Kaski', 'Gandaki')));
+  const foods = collection(admin, 'districts', 'kaski', 'localFoods');
+  for (let index = 1; index <= 30; index++) {
+    await assertSucceeds(setDoc(doc(foods, String(index).padStart(2, '0')), {
+      name: `Dish ${index}`,
+    }));
+  }
+  assert.equal((await getDocs(foods)).size, 30);
+  await assertFails(setDoc(doc(foods, '31'), { name: 'Dish 31' }));
+});
+
+test('cultural documents are public to read and require an existing district', async () => {
+  const admin = testEnvironment.authenticatedContext('culture-admin', {
+    admin: true,
+  }).firestore();
+  const festival = doc(admin, 'districts', 'kaski', 'culturalFestivals', '01');
+  await assertFails(setDoc(festival, { name: 'Festival', usualMonth: 'May' }));
+  await assertSucceeds(setDoc(doc(admin, 'districts', 'kaski'), districtData('Kaski', 'Gandaki')));
+  await assertSucceeds(setDoc(festival, { name: 'Festival', usualMonth: 'May' }));
+
+  const traveler = testEnvironment.unauthenticatedContext().firestore();
+  const visible = await assertSucceeds(getDoc(
+    doc(traveler, 'districts', 'kaski', 'culturalFestivals', '01'),
+  ));
+  assert.equal(visible.exists(), true);
+});
+
 test('normal authenticated users can read public districts', async () => {
   await seedDistrict('kaski', districtData('Kaski', 'Gandaki'));
   const context = testEnvironment.authenticatedContext('traveler-uid');
@@ -582,6 +681,20 @@ test('admin users can read public districts', async () => {
 
 test('non-admin users cannot create, update, or delete districts', async () => {
   await seedDistrict('kaski', districtData('Kaski', 'Gandaki'));
+  const adminDatabase = testEnvironment.authenticatedContext('culture-admin', {
+    admin: true,
+  }).firestore();
+  const existingFestival = doc(
+    adminDatabase,
+    'districts',
+    'kaski',
+    'culturalFestivals',
+    '01',
+  );
+  await assertSucceeds(setDoc(existingFestival, {
+    name: 'Festival',
+    usualMonth: 'May',
+  }));
   const context = testEnvironment.authenticatedContext('traveler-uid');
   const database = context.firestore();
 
@@ -595,6 +708,16 @@ test('non-admin users cannot create, update, or delete districts', async () => {
       updatedAt: Timestamp.now(),
     }),
   );
+  await assertFails(setDoc(doc(database, 'districts', 'kaski', 'culturalFestivals', '01'), {
+    name: 'Changed by traveler', usualMonth: 'May',
+  }));
+  await assertFails(setDoc(doc(database, 'districts', 'kaski', 'localFoods', '01'), {
+    name: 'Changed by traveler',
+  }));
+  await assertFails(updateDoc(doc(database, 'districts', 'kaski', 'culturalFestivals', '01'), {
+    name: 'Changed by traveler',
+  }));
+  await assertFails(deleteDoc(doc(database, 'districts', 'kaski', 'culturalFestivals', '01')));
   await assertFails(deleteDoc(doc(database, 'districts', 'kaski')));
 
   const unauthenticated = testEnvironment.unauthenticatedContext().firestore();

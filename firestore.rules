@@ -330,6 +330,38 @@ service cloud.firestore {
           && data[key].size() <= 2000);
     }
 
+    // Cultural document IDs are fixed slots. Each collection can contain at
+    // most these 30 documents without querying or iterating in rules.
+    function validCulturalEntryId(entryId) {
+      return entryId.matches('^(0[1-9]|[12][0-9]|30)$');
+    }
+
+    function validCulturalDescription(data) {
+      return !('description' in data)
+        || (data.description is string && data.description.size() <= 500);
+    }
+
+    function validFestivalData(data) {
+      return data.keys().hasOnly(['name', 'usualMonth', 'description'])
+        && data.keys().hasAll(['name', 'usualMonth'])
+        && data.name is string
+        && data.name.matches('.*\\S.*')
+        && data.name.size() <= 120
+        && data.usualMonth is string
+        && data.usualMonth.matches('.*\\S.*')
+        && data.usualMonth.size() <= 80
+        && validCulturalDescription(data);
+    }
+
+    function validLocalFoodData(data) {
+      return data.keys().hasOnly(['name', 'description'])
+        && data.keys().hasAll(['name'])
+        && data.name is string
+        && data.name.matches('.*\\S.*')
+        && data.name.size() <= 120
+        && validCulturalDescription(data);
+    }
+
     function experienceCategories() {
       return ['Nature', 'Adventure', 'Culture', 'Historical', 'Food', 'Religious/Spiritual'];
     }
@@ -351,7 +383,8 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'name', 'province', 'description', 'experienceTypes', 'updatedAt',
           'bestSeason', 'estimatedCost', 'transportNotes', 'safetyTips',
-          'festivals', 'localFood', 'lessExplored', 'research'
+          'festivals', 'localFood', 'lessExplored', 'research',
+          'culturalFestivals', 'localFoods', 'cultureStorageVersion'
         ])
         && data.keys().hasAll([
           'name', 'province', 'description', 'experienceTypes', 'updatedAt'
@@ -373,10 +406,13 @@ service cloud.firestore {
         && validOptionalDistrictText(data, 'safetyTips')
         && validOptionalDistrictText(data, 'festivals')
         && validOptionalDistrictText(data, 'localFood')
+        && (!('cultureStorageVersion' in data)
+          || data.cultureStorageVersion == 2)
         && (!('lessExplored' in data) || data.lessExplored is bool)
         && (!('research' in data) || data.research is map)
         && data.updatedAt is timestamp;
     }
+
 
     function canonicalPlaceId(placeId, data) {
       let name = data.get('name', '');
@@ -521,6 +557,36 @@ service cloud.firestore {
         && isCanonicalDistrict(districtId, resource.data)
         && placeIndexReady()
         && placeCount(districtId) == 0;
+    }
+
+    match /districts/{districtId}/culturalFestivals/{festivalId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && validCulturalEntryId(festivalId)
+        && validFestivalData(request.resource.data)
+        && isCanonicalDistrictReference(districtId);
+      allow delete: if isAdmin()
+        && validCulturalEntryId(festivalId)
+        && exists(/databases/$(database)/documents/districts/$(districtId))
+        && isCanonicalDistrict(
+          districtId,
+          get(/databases/$(database)/documents/districts/$(districtId)).data
+        );
+    }
+
+    match /districts/{districtId}/localFoods/{foodId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && validCulturalEntryId(foodId)
+        && validLocalFoodData(request.resource.data)
+        && isCanonicalDistrictReference(districtId);
+      allow delete: if isAdmin()
+        && validCulturalEntryId(foodId)
+        && exists(/databases/$(database)/documents/districts/$(districtId))
+        && isCanonicalDistrict(
+          districtId,
+          get(/databases/$(database)/documents/districts/$(districtId)).data
+        );
     }
 
     match /districtPlaceCounts/{districtId} {
