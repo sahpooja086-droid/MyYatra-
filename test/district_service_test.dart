@@ -165,6 +165,177 @@ void main() {
   });
 
   group('DistrictService validation and writes', () {
+    test(
+      'fetches festival and local dish lists together by district ID',
+      () async {
+        final festival = const Festival(
+          name: 'Festival A',
+          usualMonth: 'October',
+          description: 'Annual celebration',
+        );
+        final dish = const LocalDish(name: 'Dish A', description: 'Local dish');
+        final repository = _FakeDistrictRepository()
+          ..documents['kaski'] = _district(
+            id: 'kaski',
+            name: 'Kaski',
+            province: 'Gandaki',
+            description: 'Lake district',
+            experienceTypes: const ['Culture'],
+            festivals: [festival],
+            localFoods: [dish],
+          );
+        final service = DistrictService(repository: repository);
+
+        final culturalInfo = await service.getCulturalInfo('kaski');
+
+        expect(culturalInfo, isNotNull);
+        expect(culturalInfo!.districtId, 'kaski');
+        expect(culturalInfo.festivals, [festival]);
+        expect(culturalInfo.localDishes, [dish]);
+        expect(culturalInfo.isEmpty, isFalse);
+      },
+    );
+
+    test(
+      'fetches all festival and local dish entries separately by district ID',
+      () async {
+        final repository = _FakeDistrictRepository()
+          ..documents['kaski'] = _district(
+            id: 'kaski',
+            name: 'Kaski',
+            province: 'Gandaki',
+            description: 'Lake district',
+            experienceTypes: const ['Culture'],
+            festivals: const [
+              Festival(name: 'Festival A', usualMonth: 'May'),
+              Festival(name: 'Festival B', usualMonth: 'October'),
+            ],
+            localFoods: const [
+              LocalDish(name: 'Dish A'),
+              LocalDish(name: 'Dish B'),
+            ],
+          );
+        final service = DistrictService(repository: repository);
+
+        final festivals = await service.getFestivalsByDistrictId('kaski');
+        final localDishes = await service.getLocalDishesByDistrictId('kaski');
+
+        expect(festivals.map((festival) => festival.name), [
+          'Festival A',
+          'Festival B',
+        ]);
+        expect(localDishes.map((dish) => dish.name), ['Dish A', 'Dish B']);
+        expect(await service.getFestivalsByDistrictId('mustang'), isEmpty);
+        expect(await service.getLocalDishesByDistrictId('mustang'), isEmpty);
+      },
+    );
+
+    test(
+      'returns empty lists for a district without culture and null if missing',
+      () async {
+        final repository = _FakeDistrictRepository()
+          ..documents['kaski'] = _validKaski();
+        final service = DistrictService(repository: repository);
+
+        final empty = await service.getCulturalInfo('kaski');
+        final missing = await service.getCulturalInfo('mustang');
+
+        expect(empty, isNotNull);
+        expect(empty!.festivals, isEmpty);
+        expect(empty.localDishes, isEmpty);
+        expect(empty.isEmpty, isTrue);
+        expect(missing, isNull);
+      },
+    );
+
+    test(
+      'cultural read failures do not fail ordinary district reads',
+      () async {
+        final repository = _FakeDistrictRepository()
+          ..documents['kaski'] = _validKaski()
+          ..culturalReadError = FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'permission-denied',
+          );
+        final service = DistrictService(repository: repository);
+
+        final districts = await service.getDistricts().first;
+        final district = await service.getDistrict('kaski');
+
+        expect(districts.map((item) => item.id), ['kaski']);
+        expect(district?.id, 'kaski');
+        await expectLater(
+          service.getCulturalInfo('kaski'),
+          throwsA(isA<DistrictServiceException>()),
+        );
+      },
+    );
+
+    test('watches both cultural lists through the district stream', () async {
+      final repository = _FakeDistrictRepository()
+        ..documents['kaski'] = _district(
+          id: 'kaski',
+          name: 'Kaski',
+          province: 'Gandaki',
+          description: 'Lake district',
+          experienceTypes: const ['Culture'],
+          festivals: const [Festival(name: 'Festival A', usualMonth: 'May')],
+          localFoods: const [LocalDish(name: 'Dish A')],
+        );
+      final service = DistrictService(repository: repository);
+
+      final culturalInfo = await service.watchCulturalInfo('kaski').first;
+
+      expect(culturalInfo!.festivals.single.name, 'Festival A');
+      expect(culturalInfo.localDishes.single.name, 'Dish A');
+    });
+
+    test('maps cultural fetch and watch failures to service errors', () async {
+      final fetchService = DistrictService(
+        repository: _FakeDistrictRepository()
+          ..readError = FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'unavailable',
+          ),
+      );
+      await expectLater(
+        fetchService.getCulturalInfo('kaski'),
+        throwsA(
+          isA<DistrictServiceException>().having(
+            (error) => error.message,
+            'message',
+            contains('internet connection'),
+          ),
+        ),
+      );
+      await expectLater(
+        fetchService.getFestivalsByDistrictId('kaski'),
+        throwsA(isA<DistrictServiceException>()),
+      );
+      await expectLater(
+        fetchService.getLocalDishesByDistrictId('kaski'),
+        throwsA(isA<DistrictServiceException>()),
+      );
+
+      final watchService = DistrictService(
+        repository: _FakeDistrictRepository()
+          ..watchError = FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'permission-denied',
+          ),
+      );
+      await expectLater(
+        watchService.watchCulturalInfo('kaski').first,
+        throwsA(
+          isA<DistrictServiceException>().having(
+            (error) => error.message,
+            'message',
+            contains('permission'),
+          ),
+        ),
+      );
+    });
+
     test('creates only normalized data at the stable canonical ID', () async {
       final repository = _FakeDistrictRepository();
       final service = DistrictService(repository: repository);
@@ -728,6 +899,9 @@ DistrictModel _district({
 class _FakeDistrictRepository implements DistrictRepository {
   final Map<String, DistrictModel> documents = {};
   Object? createError;
+  Object? readError;
+  Object? watchError;
+  Object? culturalReadError;
   int createCalls = 0;
   int updateCalls = 0;
   int deleteCalls = 0;
@@ -737,10 +911,54 @@ class _FakeDistrictRepository implements DistrictRepository {
       Stream.value(documents.values.toList());
 
   @override
-  Stream<DistrictModel?> watchById(String id) => Stream.value(documents[id]);
+  Stream<DistrictModel?> watchById(String id) => watchError == null
+      ? Stream.value(documents[id])
+      : Stream.error(watchError!);
 
   @override
-  Future<DistrictModel?> getById(String id) async => documents[id];
+  Future<DistrictModel?> getById(String id) async {
+    final error = readError;
+    if (error != null) throw error;
+    return documents[id];
+  }
+
+  @override
+  Future<DistrictCulturalInfo?> getCulturalInfoByDistrictId(
+    String districtId,
+  ) async {
+    final error = culturalReadError ?? readError;
+    if (error != null) throw error;
+    final district = documents[districtId];
+    return district == null
+        ? null
+        : DistrictCulturalInfo.fromDistrict(district);
+  }
+
+  @override
+  Stream<DistrictCulturalInfo?> watchCulturalInfoByDistrictId(
+    String districtId,
+  ) {
+    final error = culturalReadError ?? watchError;
+    if (error != null) return Stream.error(error);
+    final district = documents[districtId];
+    return Stream.value(
+      district == null ? null : DistrictCulturalInfo.fromDistrict(district),
+    );
+  }
+
+  @override
+  Future<List<Festival>> getFestivalsByDistrictId(String districtId) async {
+    final error = readError;
+    if (error != null) throw error;
+    return documents[districtId]?.festivals ?? const [];
+  }
+
+  @override
+  Future<List<LocalDish>> getLocalDishesByDistrictId(String districtId) async {
+    final error = readError;
+    if (error != null) throw error;
+    return documents[districtId]?.localFoods ?? const [];
+  }
 
   @override
   Future<bool> containsDistrict(

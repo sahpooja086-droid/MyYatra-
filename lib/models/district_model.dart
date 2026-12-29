@@ -55,6 +55,34 @@ class DistrictLocalFood {
   };
 }
 
+/// Short public alias for the existing district festival model.
+typedef Festival = DistrictFestival;
+
+/// Short public alias for the existing district local food model.
+typedef LocalDish = DistrictLocalFood;
+
+/// Both cultural collections fetched for one existing district.
+class DistrictCulturalInfo {
+  const DistrictCulturalInfo({
+    required this.districtId,
+    this.festivals = const [],
+    this.localDishes = const [],
+  });
+
+  final String districtId;
+  final List<Festival> festivals;
+  final List<LocalDish> localDishes;
+
+  factory DistrictCulturalInfo.fromDistrict(DistrictModel district) =>
+      DistrictCulturalInfo(
+        districtId: district.id,
+        festivals: List.unmodifiable(district.festivals),
+        localDishes: List.unmodifiable(district.localFoods),
+      );
+
+  bool get isEmpty => festivals.isEmpty && localDishes.isEmpty;
+}
+
 class DistrictModel {
   final String id;
   final DocumentReference<Map<String, dynamic>>? catalogRef;
