@@ -855,6 +855,17 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
     }
 
+    // District rewards are private to the account that earned them.
+    match /users/{uid}/districtBadges/{badgeId} {
+      allow get, list: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['title', 'description', 'earnedAt'])
+        && request.resource.data.title is string
+        && request.resource.data.description is string
+        && request.resource.data.earnedAt == request.time;
+      allow update, delete: if false;
+    }
+
     // Reviews are public, but only the display name is exposed alongside the
     // review content. Email addresses are rejected by validReview().
     match /reviews/{reviewId} {

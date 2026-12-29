@@ -45,19 +45,25 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
   String? _experience;
   RecommendationSeason? _season;
   RecommendationDistance? _distance;
+  TransportMode _transportMode = TransportMode.car;
   final _minimumBudgetController = TextEditingController();
   final _maximumBudgetController = TextEditingController();
   String? _budgetRangeError;
   bool _search = false;
   Stream<List<RankedRecommendation>>? _tripResults;
-  Map<String, GeoCoordinate> _routeCenters = verifiedDistrictCoordinates;
+  Map<String, GeoCoordinate> _routeCenters = const {};
+  final Map<String, List<RouteStopCandidate>> _routeWaypoints = {};
 
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.routeService.loadBoundaries != null) _loadRouteCenters();
+    if (widget.routeService.loadBoundaries != null) {
+      _loadRouteCenters();
+    } else {
+      _routeCenters = verifiedDistrictCoordinates;
+    }
     final habits = widget.habitsService;
     if (habits != null) _loadSavedPreferences(habits);
   }
@@ -201,8 +207,21 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
           .loadVerifiedDistrictCoordinates();
       if (mounted) setState(() => _routeCenters = centers);
     } catch (_) {
-      // Routes stay unavailable if verified coordinates cannot be loaded.
+      // Keep verified coordinates unavailable rather than fabricating a route.
+      if (mounted) setState(() => _routeCenters = const {});
     }
+  }
+
+  RouteStopCandidate _stopCandidate(String id, GeoCoordinate coordinate) {
+    final district = NepalDistrictDirectory.byId(id);
+    return RouteStopCandidate(
+      id: id,
+      name: district?.name ?? id,
+      location: district == null
+          ? id
+          : '${district.name}, ${district.province}',
+      coordinate: coordinate,
+    );
   }
 
   RouteEstimate? _routeFor(DistrictModel destination) {
@@ -211,7 +230,82 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
     final origin = _routeCenters[originId];
     final target = _routeCenters[destination.id];
     if (origin == null || target == null) return null;
-    return RouteEstimateService.estimate(origin: origin, destination: target);
+    final waypoints =
+        _routeWaypoints[destination.id] ?? const <RouteStopCandidate>[];
+    return RouteEstimateService.estimate(
+      origin: origin,
+      destination: target,
+      mode: _transportMode,
+      waypoints: waypoints,
+      stops: [
+        for (final entry in _routeCenters.entries)
+          if (entry.key != originId && entry.key != destination.id)
+            _stopCandidate(entry.key, entry.value),
+      ],
+    );
+  }
+
+  void _addRouteStop(String destinationId, RouteStopCandidate stop) {
+    final stops = _routeWaypoints.putIfAbsent(destinationId, () => []);
+    if (stops.any((existing) => existing.id == stop.id)) return;
+    setState(() => stops.add(stop));
+  }
+
+  void _removeRouteStop(String destinationId, String stopId) {
+    final stops = _routeWaypoints[destinationId];
+    if (stops == null || !stops.any((stop) => stop.id == stopId)) return;
+    setState(() => stops.removeWhere((stop) => stop.id == stopId));
+  }
+
+  Future<void> _showStopPicker(String destinationId) async {
+    final originId = _origin;
+    final selectedIds = {
+      for (final stop
+          in _routeWaypoints[destinationId] ?? const <RouteStopCandidate>[])
+        stop.id,
+    };
+    final options = [
+      for (final entry in _routeCenters.entries)
+        if (entry.key != originId &&
+            entry.key != destinationId &&
+            !selectedIds.contains(entry.key))
+          _stopCandidate(entry.key, entry.value),
+    ]..sort((a, b) => a.name.compareTo(b.name));
+    if (options.isEmpty) return;
+    final selected = await showModalBottomSheet<RouteStopCandidate>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Add a stop along the route',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+              ),
+            ),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: options.length,
+                itemBuilder: (context, index) {
+                  final option = options[index];
+                  return ListTile(
+                    key: ValueKey('stop-option-$destinationId-${option.id}'),
+                    leading: const Icon(Icons.place_outlined),
+                    title: Text(option.name),
+                    subtitle: Text(option.location),
+                    onTap: () => Navigator.pop(sheetContext, option),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (selected != null && mounted) _addRouteStop(destinationId, selected);
   }
 
   Future<void> _plan(DistrictModel district) async {
@@ -335,7 +429,10 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
                     child: Text(district.name, overflow: TextOverflow.ellipsis),
                   ),
               ],
-              onChanged: (value) => setState(() => _origin = value),
+              onChanged: (value) => setState(() {
+                _origin = value;
+                _routeWaypoints.clear();
+              }),
             ),
             const Padding(
               padding: EdgeInsets.only(top: 6),
@@ -398,6 +495,23 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
                   ],
                 ),
               ),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<TransportMode>(
+              key: const ValueKey('transport-mode'),
+              initialValue: _transportMode,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Transport mode'),
+              items: TransportMode.values
+                  .map(
+                    (mode) =>
+                        DropdownMenuItem(value: mode, child: Text(mode.label)),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value == null || value == _transportMode) return;
+                setState(() => _transportMode = value);
+              },
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<RecommendationDistance>(
@@ -527,8 +641,12 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
                                     ),
                                   ),
                                 Text(item.reasons.join(' ')),
-                                if (_routeFor(item.district) case final route?)
+                                if (_routeFor(item.district)
+                                    case final route?) ...[
                                   _routeSummary(item.district.id, route),
+                                  _routeStops(item.district.id, route),
+                                ] else
+                                  _routeUnavailable(item.district.id),
                                 _tickets(item.district),
                               ],
                             ),
@@ -547,6 +665,88 @@ class _YatraPlannerScreenState extends State<YatraPlannerScreen> {
       ),
     ),
   );
+
+  Widget _routeStops(String destinationId, RouteEstimate route) {
+    final selectedIds = {
+      for (final stop
+          in _routeWaypoints[destinationId] ?? const <RouteStopCandidate>[])
+        stop.id,
+    };
+    return Padding(
+      key: ValueKey('route-stops-$destinationId'),
+      padding: const EdgeInsets.only(top: 6, bottom: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                'Verified stops along the route',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              TextButton.icon(
+                key: ValueKey('add-stop-$destinationId'),
+                onPressed: () => _showStopPicker(destinationId),
+                icon: const Icon(Icons.add_location_alt_outlined, size: 18),
+                label: const Text('Add stop'),
+              ),
+            ],
+          ),
+          if (route.stops.isEmpty)
+            const Text('No verified stops along this route yet.')
+          else
+            for (final stop in route.stops)
+              Padding(
+                key: ValueKey('route-stop-$destinationId-${stop.id}'),
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 4),
+                      child: Icon(Icons.place_outlined, size: 18),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${stop.name} — ${stop.location} • ${stop.distanceLabel}',
+                      ),
+                    ),
+                    if (selectedIds.contains(stop.id))
+                      IconButton(
+                        key: ValueKey('remove-stop-$destinationId-${stop.id}'),
+                        tooltip: 'Remove stop ${stop.name}',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.remove_circle_outline, size: 20),
+                        onPressed: () =>
+                            _removeRouteStop(destinationId, stop.id),
+                      )
+                    else
+                      IconButton(
+                        key: ValueKey('add-stop-$destinationId-${stop.id}'),
+                        tooltip: 'Add stop ${stop.name}',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.add_circle_outline, size: 20),
+                        onPressed: () => _addRouteStop(
+                          destinationId,
+                          RouteStopCandidate(
+                            id: stop.id,
+                            name: stop.name,
+                            location: stop.location,
+                            coordinate: stop.coordinate,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+        ],
+      ),
+    );
+  }
 }
 
 Widget _routeSummary(String destinationId, RouteEstimate route) => Padding(
@@ -558,8 +758,22 @@ Widget _routeSummary(String destinationId, RouteEstimate route) => Padding(
       const SizedBox(width: 6),
       Expanded(
         child: Text(
-          'Route estimate: ${route.distanceLabel} • ${route.durationLabel}',
+          'Route estimate (${route.mode.label}): ${route.distanceLabel} • ${route.durationLabel}',
         ),
+      ),
+    ],
+  ),
+);
+
+Widget _routeUnavailable(String destinationId) => Padding(
+  key: ValueKey('route-unavailable-$destinationId'),
+  padding: const EdgeInsets.only(top: 6, bottom: 2),
+  child: const Row(
+    children: [
+      Icon(Icons.route_outlined, size: 18),
+      SizedBox(width: 6),
+      Expanded(
+        child: Text('Route estimate unavailable: coordinates not available.'),
       ),
     ],
   ),
