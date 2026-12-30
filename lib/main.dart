@@ -750,6 +750,7 @@ class _AuthGateState extends State<AuthGate> {
         builder: (_) => DistrictDetailScreen(
           district: district,
           watchDistrict: () => catalog.districts.watchDistrict(district.id),
+          watchCulturalInfo: catalog.districts.watchCulturalInfo,
           watchPlaces: () => catalog.places.getPlacesForDistrict(district.id),
           watchVisited: catalog.watchVisitedIds,
           onMarkVisited: catalog.allowVisitWrites
@@ -866,9 +867,10 @@ class _AuthGateState extends State<AuthGate> {
             () => DistrictManagementScreen(
               districtsStream: widget.districtsStream,
               districtsStreamFactory: widget.districtsStreamFactory,
-              mutationService: _useCloudFirebase && _placeMutations == null
-                  ? null
-                  : widget.districtMutationService,
+              // District writes are independently protected by the verified
+              // admin route and Firestore district rules. Place catalog
+              // preflight should not disable district editing.
+              mutationService: widget.districtMutationService,
               placesStreamFactory: widget.placesStreamFactory,
               placeMutations: _authorizedPlaceMutations,
               signOut: _signOut,
@@ -910,6 +912,7 @@ class _AuthGateState extends State<AuthGate> {
                 ),
           watchDistricts: catalog?.districts.getDistricts,
           watchRecommendations: catalog?.recommendations,
+          loadCulturalInfo: catalog?.districts.getCulturalInfo,
           onSignOut: _signOut,
           onRefreshAuthorization: () => _checkAdministrator(forceRefresh: true),
           watchVisitedDistrictSetupComplete:

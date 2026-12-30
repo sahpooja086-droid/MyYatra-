@@ -60,6 +60,139 @@ const _saved = RecommendationFilters(
 );
 
 void main() {
+  testWidgets(
+    'recommendation card fetches matching district culture only when expanded',
+    (tester) async {
+      final recommended = DistrictModel(
+        id: 'kaski',
+        name: 'Kaski',
+        province: 'Gandaki',
+        description: 'Fixture',
+        experienceTypes: const ['Culture'],
+      );
+      final requestedIds = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecommendationsScreen(
+            watchRanked: () =>
+                Stream.value([RankedRecommendation(district: recommended)]),
+            loadCulturalInfo: (districtId) async {
+              requestedIds.add(districtId);
+              return DistrictCulturalInfo(
+                districtId: districtId,
+                festivals: const [
+                  Festival(
+                    name: 'Test festival',
+                    usualMonth: 'May',
+                    description: 'Festival details.',
+                  ),
+                ],
+                localDishes: const [
+                  LocalDish(name: 'Test dish', description: 'Food details.'),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Test festival'), findsNothing);
+      expect(requestedIds, isEmpty);
+      await tester.tap(find.text('Festival and food preview'));
+      await tester.pumpAndSettle();
+      expect(requestedIds, ['kaski']);
+      expect(find.text('Test festival · May'), findsOneWidget);
+      expect(find.text('Festival details.'), findsOneWidget);
+      expect(find.text('Test dish'), findsOneWidget);
+      expect(find.text('Food details.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'recommendation culture is district scoped and omits empty groups',
+    (tester) async {
+      final requestedIds = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecommendationsScreen(
+            watchRanked: () => Stream.value([
+              RankedRecommendation(
+                district: _district('kaski', 'Kaski', 'Culture'),
+              ),
+              RankedRecommendation(
+                district: _district('mustang', 'Mustang', 'Nature'),
+              ),
+            ]),
+            loadCulturalInfo: (districtId) async {
+              requestedIds.add(districtId);
+              return districtId == 'kaski'
+                  ? const DistrictCulturalInfo(
+                      districtId: 'kaski',
+                      localDishes: [LocalDish(name: 'Kaski dish')],
+                    )
+                  : const DistrictCulturalInfo(districtId: 'mustang');
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('recommendation-culture-kaski')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Kaski dish'), findsOneWidget);
+      expect(find.text('Festivals'), findsNothing);
+      expect(requestedIds, ['kaski']);
+      await tester.tap(
+        find.byKey(const ValueKey('recommendation-culture-mustang')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Kaski dish'), findsOneWidget);
+      expect(find.text('Festivals'), findsNothing);
+      expect(find.text('Local food'), findsOneWidget);
+      expect(
+        find.text(
+          'Cultural information is not available for this district yet.',
+        ),
+        findsOneWidget,
+      );
+      expect(requestedIds, ['kaski', 'mustang']);
+    },
+  );
+
+  testWidgets(
+    'recommendation cultural loading and errors stay inside the card',
+    (tester) async {
+      final load = Completer<DistrictCulturalInfo?>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecommendationsScreen(
+            watchRanked: () => Stream.value([
+              RankedRecommendation(
+                district: _district('kaski', 'Kaski', 'Nature'),
+              ),
+            ]),
+            loadCulturalInfo: (_) => load.future,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Festival and food preview'));
+      await tester.pump();
+      expect(
+        find.byKey(const Key('recommendation-culture-loading')),
+        findsOneWidget,
+      );
+      load.completeError(StateError('permission denied'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kaski'), findsOneWidget);
+      expect(
+        find.text('Cultural information is temporarily unavailable.'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('live defaults update until the traveler edits their filters', (
     tester,
   ) async {

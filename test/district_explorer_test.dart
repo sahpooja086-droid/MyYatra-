@@ -161,7 +161,7 @@ void main() {
       expect(find.text('Nature'), findsOneWidget);
       expect(find.textContaining('Cost updated'), findsOneWidget);
       expect(find.text('Local bus'), findsOneWidget);
-      expect(find.text('Festival in October'), findsOneWidget);
+      expect(find.text('Festival in October'), findsNothing);
       expect(find.text('Local food'), findsNothing);
       expect(find.text(DistrictModel.unavailableInformation), findsOneWidget);
       await tester.tap(find.text('Mark as visited'));
@@ -198,6 +198,195 @@ void main() {
       expect(recordedPlace?.$3, 4);
     },
   );
+
+  testWidgets('district cultural section displays both fetched collections', (
+    tester,
+  ) async {
+    final district = NepalDistrictDirectory.byId('kaski')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DistrictDetailScreen(
+          district: district,
+          watchDistrict: () => Stream.value(
+            DistrictModel(
+              id: district.id,
+              name: district.name,
+              province: district.province,
+              description: 'Lake district',
+              experienceTypes: const ['Culture'],
+            ),
+          ),
+          watchCulturalInfo: (districtId) => Stream.value(
+            DistrictCulturalInfo(
+              districtId: districtId,
+              festivals: const [
+                Festival(
+                  name: 'Test festival',
+                  usualMonth: 'October',
+                  description: 'Festival note',
+                ),
+              ],
+              localDishes: const [
+                LocalDish(name: 'Test dish', description: 'Dish note'),
+              ],
+            ),
+          ),
+          watchPlaces: () => Stream.value(const []),
+          watchVisited: () => Stream.value(const {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('district-cultural-information')),
+      findsOneWidget,
+    );
+    expect(find.text('Test festival · October'), findsOneWidget);
+    expect(find.text('Festival note'), findsOneWidget);
+    expect(find.text('Test dish'), findsOneWidget);
+    expect(find.text('Dish note'), findsOneWidget);
+  });
+
+  testWidgets('district cultural section stays hidden when lists are empty', (
+    tester,
+  ) async {
+    final district = NepalDistrictDirectory.byId('kaski')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DistrictDetailScreen(
+          district: district,
+          watchDistrict: () => Stream.value(
+            DistrictModel(
+              id: district.id,
+              name: district.name,
+              province: district.province,
+              description: 'Lake district',
+              experienceTypes: const ['Nature'],
+            ),
+          ),
+          watchCulturalInfo: (districtId) =>
+              Stream.value(DistrictCulturalInfo(districtId: districtId)),
+          watchPlaces: () => Stream.value(const []),
+          watchVisited: () => Stream.value(const {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('district-cultural-information')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('district culture shows only the collection that has data', (
+    tester,
+  ) async {
+    final district = NepalDistrictDirectory.byId('kaski')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DistrictDetailScreen(
+          district: district,
+          watchDistrict: () => Stream.value(
+            DistrictModel(
+              id: district.id,
+              name: district.name,
+              province: district.province,
+              description: 'Lake district',
+              experienceTypes: const ['Culture'],
+            ),
+          ),
+          watchCulturalInfo: (districtId) => Stream.value(
+            DistrictCulturalInfo(
+              districtId: districtId,
+              localDishes: const [LocalDish(name: 'Only dish')],
+            ),
+          ),
+          watchPlaces: () => Stream.value(const []),
+          watchVisited: () => Stream.value(const {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Local food'), findsOneWidget);
+    expect(find.text('Only dish'), findsOneWidget);
+    expect(find.text('Festivals'), findsNothing);
+  });
+
+  testWidgets('district culture can show festivals without local foods', (
+    tester,
+  ) async {
+    final district = NepalDistrictDirectory.byId('kaski')!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DistrictDetailScreen(
+          district: district,
+          watchDistrict: () => Stream.value(
+            DistrictModel(
+              id: district.id,
+              name: district.name,
+              province: district.province,
+              description: 'Lake district',
+              experienceTypes: const ['Culture'],
+            ),
+          ),
+          watchCulturalInfo: (districtId) => Stream.value(
+            DistrictCulturalInfo(
+              districtId: districtId,
+              festivals: const [
+                Festival(name: 'Only festival', usualMonth: 'May'),
+              ],
+            ),
+          ),
+          watchPlaces: () => Stream.value(const []),
+          watchVisited: () => Stream.value(const {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Festivals'), findsOneWidget);
+    expect(find.text('Only festival · May'), findsOneWidget);
+    expect(find.text('Local food'), findsNothing);
+  });
+
+  testWidgets('district culture loading and errors do not block places', (
+    tester,
+  ) async {
+    final district = NepalDistrictDirectory.byId('kaski')!;
+    final culture = StreamController<DistrictCulturalInfo?>();
+    addTearDown(culture.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DistrictDetailScreen(
+          district: district,
+          watchDistrict: () => Stream.value(
+            DistrictModel(
+              id: district.id,
+              name: district.name,
+              province: district.province,
+              description: 'Lake district',
+              experienceTypes: const ['Culture'],
+            ),
+          ),
+          watchCulturalInfo: (_) => culture.stream,
+          watchPlaces: () => Stream.value(const []),
+          watchVisited: () => Stream.value(const {}),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('district-culture-loading')), findsOneWidget);
+    culture.addError(StateError('permission denied'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Cultural information is temporarily unavailable.'),
+      findsOneWidget,
+    );
+    expect(find.text('Places to visit'), findsOneWidget);
+    expect(
+      find.text('No places are listed for this district yet.'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('invalid district IDs are rejected before opening data streams', (
     tester,

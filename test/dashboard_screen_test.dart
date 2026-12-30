@@ -8,10 +8,102 @@ import 'package:myyatra/models/district_model.dart';
 import 'package:myyatra/screens/dashboard/dashboard_screen.dart';
 import 'package:myyatra/screens/dashboard/dashboard_sections.dart';
 import 'package:myyatra/screens/dashboard/paper_dashboard.dart';
+import 'package:myyatra/screens/culture/explore_culture_screen.dart';
 import 'package:myyatra/widgets/less_explored_label.dart';
 import 'package:myyatra/widgets/myyatra_logo.dart';
 
 void main() {
+  testWidgets(
+    'Explore Culture appears below Explore Places and opens district details',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 860));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final navigator = GlobalKey<NavigatorState>();
+      final kaski = DistrictModel(
+        id: 'kaski',
+        name: 'Kaski',
+        province: 'Gandaki',
+        description: 'District fixture',
+        experienceTypes: const ['Culture'],
+      );
+      DistrictModel? opened;
+      final loadedCultureDistrictIds = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          home: DashboardScreen(
+            onSignOut: () {},
+            watchDistricts: () => Stream.value([kaski]),
+            loadCulturalInfo: (districtId) async {
+              loadedCultureDistrictIds.add(districtId);
+              return DistrictCulturalInfo(
+                districtId: districtId,
+                festivals: const [
+                  Festival(
+                    name: 'Test festival',
+                    usualMonth: 'May',
+                    description: 'A verified fixture description.',
+                  ),
+                ],
+                localDishes: const [
+                  LocalDish(
+                    name: 'Test dish',
+                    description: 'A local fixture dish.',
+                  ),
+                ],
+              );
+            },
+            onOpenDistrict: (district) {
+              opened = district;
+              navigator.currentState!.push<void>(
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: Text('${district.name} details')),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('See All').first);
+      await tester.pumpAndSettle();
+
+      final placesTile = find.ancestor(
+        of: find.text('Explore Places'),
+        matching: find.byType(ListTile),
+      );
+      final cultureTile = find.ancestor(
+        of: find.text('Explore Culture'),
+        matching: find.byType(ListTile),
+      );
+      expect(
+        find.text('Discover local festivals and traditional foods'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.temple_buddhist_outlined), findsOneWidget);
+      expect(
+        tester.getTopLeft(placesTile).dy,
+        lessThan(tester.getTopLeft(cultureTile).dy),
+      );
+
+      await tester.tap(find.text('Explore Culture'));
+      await tester.pumpAndSettle();
+      expect(find.text('Explore Culture'), findsOneWidget);
+      expect(find.byType(ExploreCultureScreen), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('explore-culture-kaski')));
+      await tester.pumpAndSettle();
+      expect(loadedCultureDistrictIds, ['kaski']);
+      expect(find.text('Test festival · May'), findsOneWidget);
+      expect(find.text('Test dish'), findsOneWidget);
+      await tester.tap(find.byTooltip('Open Kaski details'));
+      await tester.pumpAndSettle();
+      expect(opened, same(kaski));
+      expect(find.text('Kaski details'), findsOneWidget);
+    },
+  );
+
   testWidgets('Dashboard balances cards at standard phone width', (
     tester,
   ) async {

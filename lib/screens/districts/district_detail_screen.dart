@@ -16,6 +16,7 @@ class DistrictDetailScreen extends StatefulWidget {
     required this.watchDistrict,
     required this.watchPlaces,
     required this.watchVisited,
+    this.watchCulturalInfo,
     this.onMarkVisited,
     this.onRecordPlaceVisit,
   });
@@ -24,6 +25,8 @@ class DistrictDetailScreen extends StatefulWidget {
   final Stream<DistrictModel?> Function() watchDistrict;
   final Stream<List<PlaceModel>> Function() watchPlaces;
   final Stream<Set<String>> Function() watchVisited;
+  final Stream<DistrictCulturalInfo?> Function(String districtId)?
+  watchCulturalInfo;
   final Future<void> Function()? onMarkVisited;
   final Future<void> Function(String placeId, DateTime date, int rating)?
   onRecordPlaceVisit;
@@ -290,7 +293,10 @@ class _DistrictDetailScreenState extends State<DistrictDetailScreen> {
                       title: 'Safety tips',
                       value: details['safetyTips'],
                     ),
-                  DistrictCultureDetails(details: details),
+                  DistrictCulturePanel(
+                    districtId: district.id,
+                    watchCulturalInfo: widget.watchCulturalInfo,
+                  ),
                   EntryRequirements(parent: item.catalogRef),
                 ],
               );
@@ -510,22 +516,171 @@ class _PlaceVisitDialogState extends State<_PlaceVisitDialog> {
   }
 }
 
-/// Reusable by recommendation previews, with absent sections omitted.
-class DistrictCultureDetails extends StatelessWidget {
-  const DistrictCultureDetails({super.key, required this.details});
+class DistrictCulturePanel extends StatefulWidget {
+  const DistrictCulturePanel({
+    super.key,
+    required this.districtId,
+    required this.watchCulturalInfo,
+  });
 
-  final Map<String, String> details;
+  final String districtId;
+  final Stream<DistrictCulturalInfo?> Function(String districtId)?
+  watchCulturalInfo;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (details['festivals']?.trim().isNotEmpty == true)
-        _DistrictFact(title: 'Local festivals', value: details['festivals']),
-      if (details['localFood']?.trim().isNotEmpty == true)
-        _DistrictFact(title: 'Local food', value: details['localFood']),
-    ],
-  );
+  State<DistrictCulturePanel> createState() => _DistrictCulturePanelState();
+}
+
+class _DistrictCulturePanelState extends State<DistrictCulturePanel> {
+  late Stream<DistrictCulturalInfo?> _culture;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  @override
+  void didUpdateWidget(covariant DistrictCulturePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.districtId != widget.districtId ||
+        oldWidget.watchCulturalInfo != widget.watchCulturalInfo) {
+      _refresh();
+    }
+  }
+
+  void _refresh() {
+    final watch = widget.watchCulturalInfo;
+    if (watch == null) {
+      _culture = const Stream.empty();
+      return;
+    }
+    try {
+      _culture = watch(widget.districtId);
+    } catch (error, stackTrace) {
+      _culture = Stream.error(error, stackTrace);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.watchCulturalInfo == null) return const SizedBox.shrink();
+    return StreamBuilder<DistrictCulturalInfo?>(
+      key: ValueKey('district-culture-${widget.districtId}'),
+      stream: _culture,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text('Cultural information is temporarily unavailable.'),
+          );
+        }
+        if (!snapshot.hasData &&
+            snapshot.connectionState == ConnectionState.waiting) {
+          return const LinearProgressIndicator(
+            key: Key('district-culture-loading'),
+          );
+        }
+        final info = snapshot.data;
+        if (info == null ||
+            info.districtId != widget.districtId ||
+            info.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return DistrictCultureDetails(
+          festivals: info.festivals,
+          localFoods: info.localDishes,
+        );
+      },
+    );
+  }
+}
+
+/// Reusable by recommendation previews, with absent sections omitted.
+class DistrictCultureDetails extends StatelessWidget {
+  const DistrictCultureDetails({
+    super.key,
+    required this.festivals,
+    required this.localFoods,
+    this.legacyFestivalText,
+    this.legacyFoodText,
+  });
+
+  final List<DistrictFestival> festivals;
+  final List<DistrictLocalFood> localFoods;
+  final String? legacyFestivalText;
+  final String? legacyFoodText;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasLegacyFestivals = legacyFestivalText?.trim().isNotEmpty == true;
+    final hasLegacyFoods = legacyFoodText?.trim().isNotEmpty == true;
+    if (festivals.isEmpty &&
+        localFoods.isEmpty &&
+        !hasLegacyFestivals &&
+        !hasLegacyFoods) {
+      return const SizedBox.shrink();
+    }
+    return Card(
+      key: const Key('district-cultural-information'),
+      margin: const EdgeInsets.only(bottom: 12),
+      color: Theme.of(context).colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Cultural information',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            if (festivals.isNotEmpty || hasLegacyFestivals) ...[
+              const SizedBox(height: 12),
+              Text('Festivals', style: Theme.of(context).textTheme.titleMedium),
+              for (final festival in festivals) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '${festival.name} · ${festival.usualMonth}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                if (festival.description case final String description)
+                  Text(description),
+              ],
+              if (hasLegacyFestivals)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(legacyFestivalText!.trim()),
+                ),
+            ],
+            if (localFoods.isNotEmpty || hasLegacyFoods) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Local food',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              for (final food in localFoods) ...[
+                const SizedBox(height: 6),
+                Text(
+                  food.name,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                if (food.description case final String description)
+                  Text(description),
+              ],
+              if (hasLegacyFoods)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(legacyFoodText!.trim()),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _DistrictFact extends StatelessWidget {

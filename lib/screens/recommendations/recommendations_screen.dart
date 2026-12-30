@@ -9,6 +9,8 @@ import '../../theme/app_theme.dart';
 import '../../theme/showcase_theme.dart';
 import '../../widgets/less_explored_label.dart';
 import '../../widgets/showcase_widgets.dart';
+import '../districts/district_detail_screen.dart' show DistrictCultureDetails;
+import '../culture/explore_culture_screen.dart' show LoadDistrictCulture;
 
 class RecommendationsScreen extends StatefulWidget {
   const RecommendationsScreen({
@@ -19,6 +21,7 @@ class RecommendationsScreen extends StatefulWidget {
     this.loadPreferences,
     this.watchPreferences,
     this.onOpenDistrict,
+    this.loadCulturalInfo,
   });
 
   final WatchRankedRecommendations? watchRanked;
@@ -27,6 +30,7 @@ class RecommendationsScreen extends StatefulWidget {
   final LoadRecommendationPreferences? loadPreferences;
   final Stream<RecommendationFilters> Function()? watchPreferences;
   final ValueChanged<DistrictModel>? onOpenDistrict;
+  final LoadDistrictCulture? loadCulturalInfo;
 
   @override
   State<RecommendationsScreen> createState() => _RecommendationsScreenState();
@@ -366,51 +370,62 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                     key: ValueKey(district.id),
                     onTap: detail == null ? null : () => detail(district),
                     padding: const EdgeInsets.all(AppSpace.gap),
-                    child: Row(
+                    child: Column(
                       children: [
-                        ShowcaseThumbnail(imageUrl: item.imageUrl),
-                        const SizedBox(width: AppSpace.gap),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(district.name, style: _heading(context, 19)),
-                              Text(district.province),
-                              if (district.lessExplored == true)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: LessExploredLabel(
-                                    key: ValueKey(
-                                      'less-explored-${district.id}',
+                        Row(
+                          children: [
+                            ShowcaseThumbnail(imageUrl: item.imageUrl),
+                            const SizedBox(width: AppSpace.gap),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    district.name,
+                                    style: _heading(context, 19),
+                                  ),
+                                  Text(district.province),
+                                  if (district.lessExplored == true)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: LessExploredLabel(
+                                        key: ValueKey(
+                                          'less-explored-${district.id}',
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
-                              if (labels.isNotEmpty)
-                                Text(
-                                  labels.join(' · '),
-                                  style: TextStyle(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                                ),
-                              for (final reason in item.reasons)
-                                Text(
-                                  reason,
-                                  style: TextStyle(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                                ),
-                            ],
-                          ),
+                                  if (labels.isNotEmpty)
+                                    Text(
+                                      labels.join(' · '),
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                    ),
+                                  for (final reason in item.reasons)
+                                    Text(
+                                      reason,
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            if (detail != null)
+                              Icon(
+                                Icons.chevron_right,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                          ],
                         ),
-                        if (detail != null)
-                          Icon(
-                            Icons.chevron_right,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
+                        _RecommendationCulturePreview(
+                          districtId: district.id,
+                          loadCulturalInfo: widget.loadCulturalInfo,
+                        ),
                       ],
                     ),
                   ),
@@ -427,6 +442,93 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
           ),
         ],
       );
+}
+
+class _RecommendationCulturePreview extends StatefulWidget {
+  const _RecommendationCulturePreview({
+    required this.districtId,
+    required this.loadCulturalInfo,
+  });
+
+  final String districtId;
+  final LoadDistrictCulture? loadCulturalInfo;
+
+  @override
+  State<_RecommendationCulturePreview> createState() =>
+      _RecommendationCulturePreviewState();
+}
+
+class _RecommendationCulturePreviewState
+    extends State<_RecommendationCulturePreview> {
+  Future<DistrictCulturalInfo?>? _load;
+
+  @override
+  void didUpdateWidget(covariant _RecommendationCulturePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.districtId != widget.districtId ||
+        oldWidget.loadCulturalInfo != widget.loadCulturalInfo) {
+      _load = null;
+    }
+  }
+
+  void _expand(bool expanded) {
+    if (!expanded || _load != null) return;
+    final fetch = widget.loadCulturalInfo;
+    setState(() {
+      _load = fetch == null
+          ? Future<DistrictCulturalInfo?>.value(null)
+          : Future.sync(() => fetch(widget.districtId));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    key: ValueKey('recommendation-culture-${widget.districtId}'),
+    tilePadding: EdgeInsets.zero,
+    childrenPadding: const EdgeInsets.only(top: 4),
+    title: const Text('Festival and food preview'),
+    onExpansionChanged: _expand,
+    children: [
+      if (_load != null)
+        FutureBuilder<DistrictCulturalInfo?>(
+          future: _load,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const LinearProgressIndicator(
+                key: Key('recommendation-culture-loading'),
+              );
+            }
+            if (snapshot.hasError) {
+              return const Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Cultural information is temporarily unavailable.'),
+              );
+            }
+            final info = snapshot.data;
+            if (info == null || info.districtId != widget.districtId) {
+              return const Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Cultural information is not available for this district yet.',
+                ),
+              );
+            }
+            if (info.isEmpty) {
+              return const Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Cultural information is not available for this district yet.',
+                ),
+              );
+            }
+            return DistrictCultureDetails(
+              festivals: info.festivals.take(3).toList(growable: false),
+              localFoods: info.localDishes.take(3).toList(growable: false),
+            );
+          },
+        ),
+    ],
+  );
 }
 
 TextStyle _heading(BuildContext context, double size) =>

@@ -29,6 +29,7 @@ import '../../models/visit_model.dart';
 import '../../widgets/myyatra_logo.dart';
 import '../auth/register_screen.dart' show showPrivacyPolicy;
 import '../recommendations/recommendations_screen.dart';
+import '../culture/explore_culture_screen.dart';
 import '../recommendations/yatra_planner_screen.dart';
 import '../insights/journey_insights_screen.dart';
 import '../journal/journal_screen.dart';
@@ -71,6 +72,7 @@ class DashboardScreen extends StatefulWidget {
     this.onVisitedDistrictSetup,
     this.onExploreDistricts,
     this.onOpenDistrict,
+    this.loadCulturalInfo,
     this.onOpenProfile,
   });
 
@@ -96,6 +98,7 @@ class DashboardScreen extends StatefulWidget {
   final VoidCallback? onVisitedDistrictSetup;
   final Future<void> Function()? onExploreDistricts;
   final ValueChanged<DistrictModel>? onOpenDistrict;
+  final LoadDistrictCulture? loadCulturalInfo;
   final VoidCallback? onOpenProfile;
 
   @override
@@ -252,6 +255,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       AppColors.rose,
     ),
     (
+      'Explore Culture',
+      'Discover local festivals and traditional foods',
+      Icons.temple_buddhist_outlined,
+      AppColors.sand,
+    ),
+    (
       'AI Recommendations',
       'Personalized places for your next trip',
       Icons.auto_awesome,
@@ -370,12 +379,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (mounted) setState(() => _tab = previous);
   }
 
-  void _explorePlaces() {
+  void _explorePlaces({String title = 'Explore Places'}) {
     final districts = widget.watchDistricts?.call();
     _push(
       (_) => Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: AppBar(title: const Text('Explore Places')),
+        appBar: AppBar(title: Text(title)),
         body: SafeArea(
           child: SingleChildScrollView(
             child: DashboardDestinations(
@@ -432,6 +441,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 1:
         Navigator.of(context).push<void>(
           MaterialPageRoute(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: const Text('Explore Culture')),
+              body: ExploreCultureScreen(
+                watchDistricts: widget.watchDistricts,
+                loadCulturalInfo: widget.loadCulturalInfo,
+                onOpenDistrict: widget.onOpenDistrict,
+              ),
+            ),
+          ),
+        );
+      case 2:
+        Navigator.of(context).push<void>(
+          MaterialPageRoute(
             builder: (_) => RecommendationsScreen(
               watchRanked: _recommendationWatch,
               watchSetupComplete: widget.watchVisitedDistrictSetupComplete,
@@ -445,10 +467,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       (saved) => saved.recommendations,
                     ),
               onOpenDistrict: widget.onOpenDistrict,
+              loadCulturalInfo: widget.loadCulturalInfo,
             ),
           ),
         );
-      case 2:
+      case 3:
         Navigator.of(context).push<void>(
           MaterialPageRoute(
             builder: (_) => JourneyDnaScreen(
@@ -463,7 +486,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
         );
-      case 3:
+      case 4:
         _push(
           (_) => JourneyInsightsScreen(
             initialIndex: 1,
@@ -476,13 +499,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
         );
-      case 4:
-        _beginYatra();
       case 5:
-        setState(() => _tab = 5);
+        _beginYatra();
       case 6:
-        _push((_) => VisitsScreen(service: _personalTravel()));
+        setState(() => _tab = 5);
       case 7:
+        _push((_) => VisitsScreen(service: _personalTravel()));
+      case 8:
         if (widget.onExploreDistricts != null) {
           widget.onExploreDistricts!();
         } else {
@@ -496,21 +519,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           );
         }
-      case 8:
-        _push((_) => JournalScreen(service: _personalTravel()));
       case 9:
-        _push((_) => PhotosScreen(service: _personalTravel()));
+        _push((_) => JournalScreen(service: _personalTravel()));
       case 10:
+        _push((_) => PhotosScreen(service: _personalTravel()));
+      case 11:
         _push(
           (_) => MyReviewsScreen(
             service: ReviewService(auth: _sessionAuth, firestore: _firestore),
           ),
         );
-      case 11:
-        _push((_) => TravelHabitsScreen(service: _travelHabits()));
       case 12:
-        _push((_) => _settings());
+        _push((_) => TravelHabitsScreen(service: _travelHabits()));
       case 13:
+        _push((_) => _settings());
+      case 14:
         _openRegionalProgress();
       default:
         _message(_features[index].$1);
@@ -788,8 +811,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               : 'Travel history unavailable',
           onEdit: _editProfile,
           onHistory: () => setState(() => _tab = 2),
-          onFavourites: () => _openFeature(5),
-          onTravelerType: () => _openFeature(2),
+          onFavourites: () => _openFeature(6),
+          onTravelerType: () => _openFeature(3),
           onSetup: widget.onVisitedDistrictSetup,
           onPreferences: _openPreferences,
           onSettings: () => _push((_) => _settings()),
@@ -832,7 +855,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ListTile(
         leading: const Icon(Icons.bookmark_border),
         title: const Text('Favourites'),
-        onTap: () => action(() => _openFeature(5)),
+        onTap: () => action(() => _openFeature(6)),
       ),
       ListTile(
         leading: const Icon(Icons.settings_outlined),
@@ -953,16 +976,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   travelerType: _journeyDna.travelerType,
                   result: _journeyDna.result,
                   hasError: _journeyDna.hasError,
-                  onTap: () => _openFeature(2),
+                  onTap: () => _openFeature(3),
                   key: const Key('dashboard-travel-style'),
                 ),
               ),
               const SizedBox(height: 22),
               PaperExploreSection(
                 onBegin: _beginYatra,
-                onRecommendations: () => _openFeature(1),
+                onRecommendations: () => _openFeature(2),
                 onDistricts: _explore,
-                onExplorationGaps: () => _openFeature(3),
+                onExplorationGaps: () => _openFeature(4),
                 onSeeAll: _directory,
               ),
             ],
